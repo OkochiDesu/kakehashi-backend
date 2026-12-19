@@ -17,6 +17,8 @@
   "mounts": [
     // Claude Code のログイン状態と設定を、コンテナを作り直しても残す
     "source=claude-code-config-${devcontainerId},target=/home/vscode/.claude,type=volume",
+    // gh コマンドのログイン状態を、コンテナを作り直しても残す
+    "source=gh-config-${devcontainerId},target=/home/vscode/.config/gh,type=volume",
     // mise がダウンロードしたツールを残し、作り直しを速くする
     "source=mise-data-${devcontainerId},target=/home/vscode/.local/share/mise,type=volume",
     // Gradle がダウンロードしたライブラリを、コンテナ内の速い領域に置き、作り直しても残す
