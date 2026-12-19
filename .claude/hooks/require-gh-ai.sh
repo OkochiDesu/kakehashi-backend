@@ -7,8 +7,14 @@
 
 command=$(jq -r '.tool_input.command // empty' 2> /dev/null) || exit 0
 
-# 行の先頭か、; & | ( の直後にある gh だけを対象にする（文章の中の「gh pr create」には反応しない）
-if grep -qE '(^|[;&|(])[[:space:]]*gh[[:space:]]+(pr[[:space:]]+(create|comment|review)|issue[[:space:]]+(create|comment))([[:space:]]|$)' <<< "$command"; then
+# 行の先頭か、; & | ( の直後にある gh だけを対象にする（文章の中の「gh pr create」には反応しない）。
+# GH_REPO=... や env が前に付いた形と、-R / --repo が途中に入った形も対象にする
+space='[[:space:]]+'
+value="(\"[^\"]*\"|'[^']*'|[^[:space:]\"'])*"
+prefix="((env|command|exec|time)${space}|[A-Za-z_][A-Za-z0-9_]*=${value}${space})*"
+repo="(${space}(-R|--repo)(${space}|=)?${value})*"
+post="(pr${repo}${space}(create|comment|review)|issue${repo}${space}(create|comment))"
+if grep -qE "(^|[;&|(])[[:space:]]*${prefix}gh${repo}${space}${post}([[:space:];&|)]|\$)" <<< "$command"; then
   jq -n '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny",
     permissionDecisionReason: "gh での投稿は人間の名前になります。gh を bash .claude/scripts/gh-ai.sh に置き換えて、同じ引数で実行し直してください（例: bash .claude/scripts/gh-ai.sh pr create ...）。"}}'
 fi

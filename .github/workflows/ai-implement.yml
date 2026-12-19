@@ -114,6 +114,13 @@ jobs:
           JOB_TOKEN: ${{ github.token }}
         run: |
           out="$RUNNER_TEMP/handoff"
+
+          # シンボリックリンクは拒否する。下の検索はリンク先を調べないが、保存するときはリンク先の中身が読まれるため
+          if [ -n "$(find "$out" ! -type f ! -type d)" ]; then
+            echo "::error::成果物に、通常のファイルではないもの（シンボリックリンクなど）が含まれているため、中止しました"
+            exit 1
+          fi
+
           # 変更したファイルそのものも調べる（patch の中のバイナリは圧縮されていて検索できない）
           mkdir -p "$RUNNER_TEMP/scan"
           git checkout-index -a --prefix="$RUNNER_TEMP/scan/"

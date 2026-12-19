@@ -45,9 +45,11 @@ export GH_TOKEN="$token" GH_REPO="$repo"
 
 if [ "${1:-}" = git ]; then
   shift
-  # 最初の空の指定で、人間のログインを使う設定を外してから、App のトークンを渡す
+  # SSH で push すると人間の鍵が使われるため、HTTPS だけを許可する
+  export GIT_ALLOW_PROTOCOL=https
+  # 最初の空の指定で、人間のログインを使う設定を外す。App のトークンは、github.com にだけ渡す
   exec git -c credential.helper= \
-    -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' "$@"
+    -c credential.https://github.com.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' "$@"
 fi
 
 exec gh "$@"
