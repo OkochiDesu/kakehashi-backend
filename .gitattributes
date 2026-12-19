@@ -19,3 +19,7 @@
 *.zip  binary
 *.woff  binary
 *.woff2 binary
+
+# 外部からコピーしたファイル。GitHub の PR 画面で差分を折りたたむ（開けば読める）
+.claude/skills/tech-writing/references/rules.md linguist-generated=true
+.claude/skills/tech-writing/LICENSE             linguist-generated=true
