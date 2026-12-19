@@ -7,6 +7,7 @@
 | ファイル | 内容 |
 | --- | --- |
 | [github-app.md](github-app.md) | Claude 用の GitHub App の仕組みと作り方 |
+| [repository-access.md](repository-access.md) | Issue と PR を作れる人を制限する設定の場所 |
 
 ## 書く基準
 
