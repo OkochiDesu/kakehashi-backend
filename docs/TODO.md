@@ -11,6 +11,7 @@
 ## GitHub 側の設定（手動対応が必要）
 
 - [ ] `main` ブランチに branch protection（PR レビュー必須）を設定
+  - GitHub Free の private リポジトリでは使えない。今は `.githooks/pre-push` で手元からの直接 push だけを止めている（`--no-verify` で回避できる）。AI のマージを有効にする時点で GitHub Pro を検討する
 - [ ] リポジトリに書き込めるアカウントの2段階認証を必須化（private でも良い習慣として）
 
 ## Kotlin プロジェクト本体（まだ雛形がない）
@@ -33,4 +34,6 @@
 
 - [ ] PR の影響度を評価し、影響が小さいものは AI がマージまで行えるようにする
   - 現状は「Issue 作成」「PR マージ」は人間が担当する前提
+  - 前提として、AI が書いたコードのビルド・テストを自動検証する CI が必要
+  - 設定を含む PR（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）は、AI だけではマージできないようにする。判定は PR から書き換えられないよう、`main` にあるワークフローで行う
 - [ ] `mise` 本体のバージョンや Claude Code インストーラ（`curl | sh`）のバージョン固定

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# main への直接 push を止める。変更はブランチに push し、PR で確認してからマージする。
+# GitHub Free の private リポジトリでは main を保護できないため、手元でうっかりを防ぐ。
+# .devcontainer/post-create.sh が core.hooksPath を設定して有効にする。
+while read -r _ _ remote_ref _; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "main への直接 push はできません。ブランチに push して PR を作ってください" >&2
+    exit 1
+  fi
+done
+exit 0
