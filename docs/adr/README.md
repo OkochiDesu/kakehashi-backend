@@ -6,7 +6,7 @@
 
 | 番号 | 判断 | 状態 |
 | --- | --- | --- |
-| [infra-0001](infra-0001-public-repository.md) | 新しい public リポジトリに移し、Claude の認証トークンは `main` のワークフローからだけ使えるようにする | 承認 |
+| [infra-0001](infra-0001-public-repository.md) | このリポジトリを public に変え、Claude の認証トークンは `main` のワークフローからだけ使えるようにする | 承認 |
 
 ## ファイル名
 
