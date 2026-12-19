@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # ボリュームの所有者を vscode ユーザーにそろえる（初回はルート所有で作られることがある）
-sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.local/share /home/vscode/.gradle
+sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.config /home/vscode/.local/share /home/vscode/.gradle
 
 # Windows のフォルダをマウントすると、ファイルの所有者がコンテナのユーザーと異なるため、
 # git が「dubious ownership」で止まる。このリポジトリを安全なディレクトリとして登録する
