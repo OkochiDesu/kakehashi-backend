@@ -9,6 +9,8 @@
     // gh コマンド（Issue や PR の操作）
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
+  // コンテナ名を固定する（指定しないと Docker がランダムな名前を付ける）
+  "runArgs": ["--name", "kakehashi-backend_devcontainer"],
   "remoteUser": "vscode",
   "remoteEnv": {
     // mise で入れたツール（java）を、VS Code の拡張機能からも見えるようにする
