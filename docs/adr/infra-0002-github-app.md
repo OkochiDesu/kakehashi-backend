@@ -5,7 +5,7 @@
 
 ## 決めたこと
 
-Claude が GitHub に書き込むときは、自分用の GitHub App `kakehashi-ai` の権限を使います。対象は、Issue からの自動実装と、手元の Claude Code による push、PR の作成、コメント、指摘への返信です。commit の作成者も `kakehashi-ai[bot]` にします。人間の名前は、人間が自分で直したときだけ使います。
+Claude が GitHub に書き込むときは、自分用の GitHub App `kakehashi-ai` の権限を使います。対象は、Issue からの自動実装と、手元の Claude Code による push、PR の作成、コメント、指摘への返信です。commit の作成者も `kakehashi-ai[bot]` にします。人間の名前は、人間が自分で行うレビュー、マージ、実装だけに使います。
 
 - App に「Workflows」と「Administration」の権限は付けません。App の権限では、ワークフローとリポジトリの設定を変えられません。
 - 自動実装では、App の秘密鍵を、Claude を動かさないジョブだけに渡します。

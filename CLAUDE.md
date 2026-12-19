@@ -13,7 +13,9 @@
 - 既存のファイルがある場合は、その書き方（見出し、命名、インデント）に合わせる。
 
 ## GitHub での名前
-- AI の作業は、commit、push、投稿のすべてを `kakehashi-ai[bot]` の名前で行う。人間の名前は、人間が自分で直したときだけ使う。
+- AI の作業は、commit、push、投稿のすべてを `kakehashi-ai[bot]` の名前で行う。
+- 人間の名前は、人間が自分で行う次の作業のためのもの。AI は代わりに行わない: PR のレビュー（指摘、承認）とマージ、自分で実装したコードの commit と push。
+- 人間が書いた未コミットの変更を見つけたら、AI の commit に混ぜない。
 - commit の作成者は `.claude/settings.json` で設定済み。`--author` や `git config` で変えない。
 - push は `bash .claude/scripts/gh-ai.sh git push ...` を使う。
 - PR や Issue の作成、コメント、返信（`gh api` での書き込みも含む）は、`gh` の代わりに `bash .claude/scripts/gh-ai.sh` を使う。
