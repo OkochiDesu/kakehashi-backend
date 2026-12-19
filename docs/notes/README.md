@@ -8,6 +8,7 @@
 | --- | --- |
 | [github-app.md](github-app.md) | Claude 用の GitHub App の仕組みと作り方 |
 | [repository-access.md](repository-access.md) | Issue と PR を作れる人を制限する設定の場所 |
+| [github-actions.md](github-actions.md) | ワークフローと Action の仕組み、Action の指定の仕方、トークンの守り方 |
 
 ## 書く基準
 
