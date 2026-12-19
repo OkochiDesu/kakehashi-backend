@@ -46,7 +46,7 @@ jobs:
       issues: read
     steps:
       - name: リポジトリを取得する
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -170,7 +170,7 @@ jobs:
           permission-issues: write          # Issue へのコメントと作成
 
       - name: リポジトリを取得する
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           # App のトークンで push すると、PR の CI が起動する（標準のトークンでは起動しない）
           token: ${{ steps.app.outputs.token }}
