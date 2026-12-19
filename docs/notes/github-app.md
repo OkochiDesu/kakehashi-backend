@@ -63,6 +63,7 @@ bash .claude/scripts/gh-ai.sh pr comment 5 --body "コメント"
 ## つまずいた点
 
 - **秘密鍵を作る場所が見つからない**: 「General」の画面にはない。古い説明には「Private keys」の「Generate a private key」と書かれているが、今は「Credentials」の中にある。
+- **`docker cp` で「no such file or directory」と出る**: VS Code のターミナルはコンテナの中なので、Windows のファイルが見えない。Windows 側の PowerShell で実行する。
 - **App の権限では `.github/workflows/` を変更できない**: 「Workflows」の権限を付けていないため。AI だけでワークフローを変えられないように、意図して外している。
 
 ## 参考

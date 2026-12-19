@@ -156,7 +156,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@v3
         with:
-          app-id: 6295109 # kakehashi-ai
+          client-id: Iv23liLuDGE0OQY8NFHG # kakehashi-ai（秘密ではない）
           private-key: ${{ secrets.KAKEHASHI_AI_PRIVATE_KEY }}
           permission-contents: write        # ブランチへの push
           permission-pull-requests: write   # PR の作成

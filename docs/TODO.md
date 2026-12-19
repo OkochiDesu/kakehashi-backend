@@ -19,7 +19,6 @@
 
 ### public にする前
 
-- [ ] 手元の Claude が `kakehashi-ai[bot]` の名前で投稿できることを確かめる（[鍵の置き方](notes/github-app.md)）
 - [ ] 使える Action を一覧で限定する（[指定の仕方](notes/github-actions.md)）
 - [ ] ログと成果物の保存期間を14日にする
 
