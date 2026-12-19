@@ -41,8 +41,19 @@ uses: <作者>/<リポジトリの名前>@<40桁のコミット ID> # v4.0.0
 ```
 
 - GitHub の「すべての Action をコミット ID で指定しないと動かない」設定は使えません。ラベルの Action も止まるためです。代わりに、使ってよい Action の一覧へ、そのほかの Action をコミット ID 付きで登録します。
+- 使ってよい Action の一覧は、Settings > Actions > General にあります。`oven-sh/setup-bun` も登録しています。`claude-code-action` が中で使うためです。
 - コミット ID を更新するときは、使ってよい Action の一覧も更新します。一覧にない ID の Action は動かず、CI が失敗します。
 - 更新の PR は、Dependabot が月1回作ります（`.github/dependabot.yml`）。
+
+## main の保護
+
+Settings > Rules > Rulesets の「main の保護」で設定しています。
+
+- PR を通さない変更、強制 push、削除を禁止する
+- マージには、1人の承認と、すべての指摘の解決が必要
+- 管理者（`OkochiDesu`）だけは、PR の画面から承認なしでマージできる。自分で作った PR は自分で承認できないため。直接の push は、管理者もできない
+
+Claude の PR は bot が作るので、この例外を使わず、承認してからマージします。
 
 ## Environment の作り方
 

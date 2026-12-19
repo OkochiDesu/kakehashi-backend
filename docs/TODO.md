@@ -13,23 +13,9 @@
 - [ ] Claude が生成した PR を検証する CI（`./gradlew build` 等）を用意する
   - 今は devcontainer/mise の定義変更時だけ動く `toolchain-check.yml` しかなく、AI が書いたコードのビルド・テストを自動検証する仕組みがない
 
-## public にするときの手順
+## 自動実装を動かすまでの手順
 
-理由は [infra-0001](adr/infra-0001-public-repository.md) を参照。上から順に行う。
-
-### public にする前
-
-- [ ] 使える Action を一覧で限定する（[指定の仕方](notes/github-actions.md)）
-- [ ] ログと成果物の保存期間を14日にする
-
-### public にした直後
-
-- [ ] Issue と PR を作れる人の制限が残っていることを確認する（[確かめ方](notes/repository-access.md)）
-- [ ] `main` を保護する（PR と1人の承認を必須、指摘の解決を必須、強制 push と削除の禁止）
-- [ ] `main` からしか使えない Environment を2つ作る（[作り方](notes/github-actions.md)）
-- [ ] 外部の人の PR は、承認するまでワークフローを動かさないようにする
-- [ ] Secret scanning と push protection を有効にする
-- [ ] ここまで終わってから、シークレットを Environment に登録する
+- [ ] `CLAUDE_CODE_OAUTH_TOKEN` を Environment `ai-implement` に、`KAKEHASHI_AI_PRIVATE_KEY` を `ai-publish` に登録する（[登録するもの](notes/github-actions.md)）
 
 ## 将来検討（今回は対応しない）
 
