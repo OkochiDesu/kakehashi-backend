@@ -12,6 +12,14 @@
 - ドキュメントとコメントは日本語で書く。
 - 既存のファイルがある場合は、その書き方（見出し、命名、インデント）に合わせる。
 
+## GitHub での名前
+- AI の作業は、commit、push、投稿のすべてを `kakehashi-ai[bot]` の名前で行う。人間の名前は、人間が自分で直したときだけ使う。
+- commit の作成者は `.claude/settings.json` で設定済み。`--author` や `git config` で変えない。
+- push は `bash .claude/scripts/gh-ai.sh git push ...` を使う。
+- PR や Issue の作成、コメント、返信（`gh api` での書き込みも含む）は、`gh` の代わりに `bash .claude/scripts/gh-ai.sh` を使う。
+- PR を作るときは `--assignee` に、作業を頼んだ人の GitHub のアカウント名を指定する。
+- 次のときだけ人間のアカウントを使う: 鍵がないとき、`.github/workflows/` の変更を含む push が App の権限不足で拒否されたとき。
+
 ## PR の分け方
 - 設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）とビジネスロジックは、必ず別の PR にする。
 - 関連する小さな設定変更は、1つの PR にまとめる。
@@ -21,8 +29,7 @@
 ## PR の指摘への対応
 - 指摘には、対応しない場合も含めて、1件ずつ必ず PR 上で返信する。返信するまで、対応は完了としない。
 - 返信は、変更を push した後に書く。対応したかどうか、変更した内容とコミットを書き、対応しない場合は理由を書く。
-- PR の作成、コメント、返信には、`gh` の代わりに `bash .claude/scripts/gh-ai.sh` を使う（`kakehashi-ai[bot]` の名前になる）。
-- 使えないときだけ人間のアカウントで投稿し、先頭に「Claude Code からの返信です。」と書く。
+- 人間のアカウントで投稿したときは、先頭に「Claude Code からの返信です。」と書く。
 - 作業を終える前に、その PR に未返信の指摘がないことを確認する。
 
 ## 判断に迷ったとき

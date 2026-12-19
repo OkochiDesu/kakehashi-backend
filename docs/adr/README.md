@@ -7,7 +7,7 @@
 | 番号 | 判断 | 状態 |
 | --- | --- | --- |
 | [infra-0001](infra-0001-public-repository.md) | このリポジトリを public に変え、Claude の認証トークンは `main` のワークフローからだけ使えるようにする | 承認 |
-| [infra-0002](infra-0002-github-app.md) | Claude の push、PR の作成、コメントには、自分用の GitHub App を使う | 承認 |
+| [infra-0002](infra-0002-github-app.md) | Claude の commit、push、PR の作成、コメントには、自分用の GitHub App を使う | 承認 |
 
 ## ファイル名
 

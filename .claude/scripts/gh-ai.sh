@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# gh コマンドを、GitHub App「kakehashi-ai」の権限で実行する。投稿は kakehashi-ai[bot] の名前になる。
+# gh と git を、GitHub App「kakehashi-ai」の権限で実行する。投稿と push は kakehashi-ai[bot] の名前になる。
 # 使い方: bash .claude/scripts/gh-ai.sh pr comment 5 --body "..."
+#         bash .claude/scripts/gh-ai.sh git push -u origin <ブランチ>
 # 秘密鍵の置き方は docs/notes/github-app.md を参照
 set -euo pipefail
 
@@ -40,4 +41,13 @@ if ! token=$(call -X POST "$api/app/installations/$installation/access_tokens" \
   exit 1
 fi
 
-GH_TOKEN="$token" GH_REPO="$repo" exec gh "$@"
+export GH_TOKEN="$token" GH_REPO="$repo"
+
+if [ "${1:-}" = git ]; then
+  shift
+  # 最初の空の指定で、人間のログインを使う設定を外してから、App のトークンを渡す
+  exec git -c credential.helper= \
+    -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' "$@"
+fi
+
+exec gh "$@"

@@ -1,16 +1,16 @@
-# infra-0002: Claude の push、PR の作成、コメントには、自分用の GitHub App を使う
+# infra-0002: Claude の commit、push、PR の作成、コメントには、自分用の GitHub App を使う
 
 - 状態: 承認
 - 日付: 2026-12-19
 
 ## 決めたこと
 
-Claude が GitHub に書き込むときは、自分用の GitHub App `kakehashi-ai` の権限を使います。対象は、Issue からの自動実装と、手元の Claude Code による PR の作成、コメント、指摘への返信です。
+Claude が GitHub に書き込むときは、自分用の GitHub App `kakehashi-ai` の権限を使います。対象は、Issue からの自動実装と、手元の Claude Code による push、PR の作成、コメント、指摘への返信です。commit の作成者も `kakehashi-ai[bot]` にします。人間の名前は、人間が自分で直したときだけ使います。
 
 - App に「Workflows」と「Administration」の権限は付けません。App の権限では、ワークフローとリポジトリの設定を変えられません。
 - 自動実装では、App の秘密鍵を、Claude を動かさないジョブだけに渡します。
 - 開発者が増えても、全員が手元の Claude Code で App を使えるようにします。秘密鍵は使い回さず、1人に1つずつ発行します。
-- 手元からの `git push` は、今までどおり人間の権限で行います。`.github/workflows/` の変更も push できるようにするためです。
+- `.github/workflows/` の変更を含む push だけは、人間の権限で行います。App に「Workflows」の権限がないためです。
 
 設定と使い方は [notes](../notes/github-app.md) にあります。
 
@@ -43,10 +43,10 @@ Claude が GitHub に書き込むときは、自分用の GitHub App `kakehashi-
 
 - 守るものに、App の秘密鍵が加わります。漏れると、コード、Issue、PR を書き換えられます。漏れたときは、鍵を作り直し、古い鍵を消します。
 - App には PR をマージできる権限も含まれます。AI だけでのマージは、`main` の保護で承認を必須にして防ぎます。
-- 手元の Claude Code は、人間の `gh` のログインも使えます。App を使うことは `CLAUDE.md` のルールで決めていて、技術的には強制していません。
+- 手元の Claude Code は、人間の `gh` のログインも使えます。PR や Issue の作成とコメントは hook で App に切り替えますが、push と `gh api` は `CLAUDE.md` のルールだけです。
 - App が作ったフォローアップの Issue でも、ワークフローの起動の判定は行われます。起動できる人を制限しているため、自動実装は続けて動きません。
 - 鍵を持つ人は、bot の名前で PR を作り、自分のアカウントで承認できます。開発者を増やすときは、先に CODEOWNERS で `OkochiDesu` の承認を必須にして防ぎます。
-- 誰の Claude が作った PR かは、コミットの作成者で見分けます。手元からの `git push` は、各自のアカウントで行うためです。
+- commit も PR も bot の名前になるため、誰が頼んだ作業かは、PR の Assignees で見分けます。
 
 ## 見直す条件
 

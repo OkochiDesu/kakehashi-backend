@@ -54,10 +54,17 @@ sudo chown vscode:vscode ~/.config/gh/kakehashi-ai.pem && chmod 600 ~/.config/gh
 
 ## 手元での使い方
 
-`gh` の代わりに `bash .claude/scripts/gh-ai.sh` を使います。引数は `gh` と同じです。
+Claude Code が次の仕組みで使います。人間が自分で実行する `gh` と `git` には影響しません。
+
+| 操作 | bot の名前にする仕組み |
+| --- | --- |
+| commit | `.claude/settings.json` の `env` で、作成者を設定している |
+| PR や Issue の作成、コメント | `gh` を使おうとすると hook（`.claude/hooks/require-gh-ai.sh`）が止め、`gh-ai.sh` を使うよう Claude に伝える |
+| push、`gh api` での返信 | `CLAUDE.md` のルールで `gh-ai.sh` を使う |
 
 ```bash
-bash .claude/scripts/gh-ai.sh pr comment 5 --body "コメント"
+bash .claude/scripts/gh-ai.sh pr comment 5 --body "コメント"   # 引数は gh と同じ
+bash .claude/scripts/gh-ai.sh git push -u origin <ブランチ>    # git も使える
 ```
 
 ## 招待した人が使うとき
