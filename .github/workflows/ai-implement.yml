@@ -81,6 +81,7 @@ jobs:
             - リポジトリの CLAUDE.md のルールに従ってください。
             - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、要約の「確認したい点」に書いてください（内容があれば後続の処理がフォローアップの Issue を自動で作成します）。
             - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「変更したファイル」「やったこと」「確認したい点」の3つにしてください。
+            - 要約は人間が PR の本文として読みます。書く前に tech-writing スキル（.claude/skills/tech-writing/SKILL.md）を読み、それに従ってください。
           claude_args: |
             --max-turns 30
             --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**)"
