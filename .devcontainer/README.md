@@ -26,7 +26,8 @@ flowchart TB
 
     subgraph init["③ 初期化（post-create.sh）"]
         C1["ボリュームの所有者を\nvscodeユーザーに揃える"] --> C2["git safe.directory を登録\n（Windowsマウント対策）"]
-        C2 --> C3["CRLFのシェルスクリプトが\nないか警告チェック"]
+        C2 --> C2b["git フックを有効化\n（mainへの直接pushを止める）"]
+        C2b --> C3["CRLFのシェルスクリプトが\nないか警告チェック"]
         C3 --> C4["mise install で\nmise.toml通りのJDKを導入"]
         C4 --> C5["Claude Code CLIを\nインストール"]
         C5 --> C6["入ったツールの\nバージョンを表示"]
