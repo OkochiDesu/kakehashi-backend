@@ -13,10 +13,6 @@
 - [ ] Claude が生成した PR を検証する CI（`./gradlew build` 等）を用意する
   - 今は devcontainer/mise の定義変更時だけ動く `toolchain-check.yml` しかなく、AI が書いたコードのビルド・テストを自動検証する仕組みがない
 
-## 自動実装を動かすまでの手順
-
-- [ ] `CLAUDE_CODE_OAUTH_TOKEN` を Environment `ai-implement` に、`KAKEHASHI_AI_PRIVATE_KEY` を `ai-publish` に登録する（[登録するもの](notes/github-actions.md)）
-
 ## 将来検討（今回は対応しない）
 
 - [ ] 開発者を増やす前に、CODEOWNERS と `main` の保護で `OkochiDesu` の承認を必須にする（理由は [infra-0002](adr/infra-0002-github-app.md)）
