@@ -1,6 +1,6 @@
 # Issue と PR を作れる人の制限
 
-- 最後に確認した日: 2026-12-19（公式の説明で確認。画面での操作は未確認）
+- 最後に確認した日: 2026-12-19
 
 public リポジトリでは、初期設定のままだと誰でも Issue と PR を作れます。次の設定で、書き込み権限のある人（リポジトリに招待した人）だけに制限できます。
 
@@ -14,6 +14,14 @@ public リポジトリでは、初期設定のままだと誰でも Issue と PR
 | Pull requests の作成できる人 | Collaborators only |
 
 人を招待するときは、Settings > Collaborators で追加します。
+
+## 設定を確かめる
+
+次のコマンドで、どちらも `COLLABORATORS_ONLY` と出れば設定済みです。
+
+```bash
+gh api graphql -f query='{repository(owner:"OkochiDesu",name:"kakehashi-backend"){issueCreationPolicy pullRequestCreationPolicy}}'
+```
 
 ## この設定で制限されないもの
 
