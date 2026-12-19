@@ -1,0 +1,40 @@
+{
+  "name": "kakehashi-backend (Kotlin)",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    // コンテナ内に Docker を用意する（Testcontainers で DB などをテスト用に起動するため）
+    "ghcr.io/devcontainers/features/docker-in-docker:4.1.4": {},
+    // gh コマンド（Issue や PR の操作）
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "remoteUser": "vscode",
+  "remoteEnv": {
+    // mise で入れたツール（java）を、VS Code の拡張機能からも見えるようにする
+    "PATH": "/home/vscode/.local/share/mise/shims:/home/vscode/.local/bin:${containerEnv:PATH}"
+  },
+  "mounts": [
+    // Claude Code のログイン状態と設定を、コンテナを作り直しても残す
+    "source=claude-code-config-${devcontainerId},target=/home/vscode/.claude,type=volume",
+    // mise がダウンロードしたツールを残し、作り直しを速くする
+    "source=mise-data-${devcontainerId},target=/home/vscode/.local/share/mise,type=volume",
+    // Gradle がダウンロードしたライブラリを、コンテナ内の速い領域に置き、作り直しても残す
+    "source=gradle-cache-${devcontainerId},target=/home/vscode/.gradle,type=volume"
+  ],
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "vscjava.vscode-java-pack",
+        "vscjava.vscode-gradle",
+        "fwcd.kotlin",
+        "github.vscode-github-actions",
+        "GitHub.vscode-pull-request-github",
+        "redhat.vscode-yaml",
+        "EditorConfig.EditorConfig"
+      ]
+    }
+  }
+}

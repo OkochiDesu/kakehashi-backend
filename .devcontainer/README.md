@@ -1,0 +1,42 @@
+# .devcontainer/
+
+人間が VS Code で開発するための環境定義。個人の設定は含めず、全員・将来の CI でも共通して使える最小構成にしています。
+
+| ファイル | 役割 |
+| --- | --- |
+| [Dockerfile](Dockerfile) | コンテナのベースイメージ。JDK 本体は入れず、バージョン管理ツール `mise` だけを用意する |
+| [devcontainer.json](devcontainer.json) | VS Code の devcontainer 設定（feature・ボリューム・拡張機能） |
+| [post-create.sh](post-create.sh) | コンテナ作成後に1回だけ走る初期化スクリプト |
+
+JDK のバージョン自体は `.devcontainer/` の外、リポジトリ直下の [mise.toml](../mise.toml) に1か所だけ定義されています。ここを変えれば devcontainer と GitHub Actions の両方に反映されます。
+
+## できあがるまでの流れ
+
+```mermaid
+flowchart TB
+    subgraph image["① イメージビルド（Dockerfile）"]
+        A1["ubuntu-24.04 ベース"] --> A2["jq, unzip を apt install"]
+        A2 --> A3["mise 本体をインストール\n（curl https://mise.run）"]
+    end
+
+    subgraph create["② コンテナ作成（devcontainer.json）"]
+        B1["feature を追加\ndocker-in-docker / github-cli"] --> B2["ボリュームをmount\n.claude, mise, .gradle のキャッシュ"]
+        B2 --> B3["postCreateCommand を実行"]
+    end
+
+    subgraph init["③ 初期化（post-create.sh）"]
+        C1["ボリュームの所有者を\nvscodeユーザーに揃える"] --> C2["git safe.directory を登録\n（Windowsマウント対策）"]
+        C2 --> C3["CRLFのシェルスクリプトが\nないか警告チェック"]
+        C3 --> C4["mise install で\nmise.toml通りのJDKを導入"]
+        C4 --> C5["Claude Code CLIを\nインストール"]
+        C5 --> C6["入ったツールの\nバージョンを表示"]
+    end
+
+    image --> create --> init
+```
+
+## 補足
+
+- `.claude` / `mise` のダウンロードキャッシュ / `.gradle` は名前付きボリュームに保存されるため、コンテナを作り直してもログイン状態やキャッシュは消えません。
+- Windows からマウントした場合に git が「dubious ownership」で止まる問題を [post-create.sh](post-create.sh) 内で回避しています。
+- 同じ `Dockerfile` ベースの構成が壊れていないかは、`.github/workflows/toolchain-check.yml` が PR ごとに確認します（詳細: [../.github/workflows/README.md](../.github/workflows/README.md)）。

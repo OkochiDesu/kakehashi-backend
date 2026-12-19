@@ -1,0 +1,38 @@
+# 開発環境の定義（mise.toml、.devcontainer/）を変えたときに、
+# 1) GitHub Actions で同じバージョンのツールが入ること
+# 2) devcontainer のイメージがビルドできること
+# を確認する。手元の環境が壊れた状態で main に入るのを防ぐ。
+
+name: Toolchain check
+
+on:
+  pull_request:
+    paths:
+      - mise.toml
+      - .devcontainer/**
+      - .github/actions/setup-toolchain/**
+      - .github/workflows/toolchain-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  actions-toolchain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-toolchain
+
+  devcontainer-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: devcontainer をビルドしてツールを確認する
+        uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            ~/.local/bin/mise exec -- java -version

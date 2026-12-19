@@ -1,0 +1,223 @@
+# Issue を登録すると Claude Code が成果物を作り、ブランチへ push して PR を作る最小構成。
+#
+# 前提
+#   - シークレット CLAUDE_CODE_OAUTH_TOKEN（claude setup-token で作成。Pro プランの利用枠を使う）
+#   - Settings > Actions > General で「Allow GitHub Actions to create and approve pull requests」を有効化
+#   - Claude GitHub App は不要。GitHub の操作はすべてこのファイルのステップが GITHUB_TOKEN で行う
+#   - リポジトリは private で、Issue を作れるのは招待したユーザーだけ（public に戻すときは docs/TODO.md を参照）
+
+name: AI implement from issue
+
+on:
+  issues:
+    types: [opened]
+  # 失敗したときなどに、Issue 番号を指定して手動で再実行する
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "対象の Issue 番号"
+        required: true
+        type: number
+
+# 権限はジョブごとに、必要な分だけ付ける
+permissions: {}
+
+env:
+  ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+
+jobs:
+  # Claude Code を動かすジョブ。Claude はこのジョブのトークンを読めるため、読み取り権限だけにする。
+  # 書き込みが必要な処理は publish ジョブで行い、ここからは変更内容と要約のファイルだけを渡す
+  implement:
+    # Pro プランの利用枠を使い切らないよう、同時に動くのは1件だけ。後続は順番待ちにする
+    concurrency:
+      group: ai-implement
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Issue を読み込む
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue view "$ISSUE_NUMBER" --json title,body > "$RUNNER_TEMP/issue.json"
+
+          delim="EOF_$(openssl rand -hex 8)"
+          {
+            echo "title<<$delim"
+            jq -r '.title' "$RUNNER_TEMP/issue.json"
+            echo "$delim"
+            echo "body<<$delim"
+            jq -r '.body // ""' "$RUNNER_TEMP/issue.json"
+            echo "$delim"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Claude Code で成果物を作る
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Claude GitHub App を使わず、このジョブのトークン（読み取り専用）で動かす
+          github_token: ${{ github.token }}
+          prompt: |
+            あなたはこのリポジトリの開発者です。次の GitHub Issue の内容に沿って、必要なファイルを作成・編集してください。
+
+            ## Issue #${{ env.ISSUE_NUMBER }}: ${{ steps.issue.outputs.title }}
+
+            ${{ steps.issue.outputs.body }}
+
+            ## 守ること
+            - 作業はファイルの作成と編集だけにしてください。git commit、git push、PR の作成は後続のジョブが行うので、実行しないでください。
+            - リポジトリの CLAUDE.md のルールに従ってください。
+            - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、要約の「確認したい点」に書いてください（内容があれば後続の処理がフォローアップの Issue を自動で作成します）。
+            - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「変更したファイル」「やったこと」「確認したい点」の3つにしてください。
+          claude_args: |
+            --max-turns 30
+            --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**)"
+
+      - name: 変更内容と要約をファイルにまとめる
+        run: |
+          out="$RUNNER_TEMP/handoff"
+          mkdir -p "$out"
+
+          # 要約は PR 本文に使い、コミットには含めない
+          if [ -f .ai/summary.md ]; then
+            mv .ai/summary.md "$out/summary.md"
+            rmdir .ai 2> /dev/null || true
+          else
+            echo "（要約は作成されませんでした）" > "$out/summary.md"
+          fi
+
+          git add -A
+          git diff --cached --binary --no-ext-diff --no-textconv "$GITHUB_SHA" > "$out/changes.patch"
+
+      - name: publish ジョブに渡す
+        uses: actions/upload-artifact@v7
+        with:
+          name: handoff
+          path: ${{ runner.temp }}/handoff
+          if-no-files-found: error
+          retention-days: 7
+
+  # コミット・push・PR 作成・Issue 操作を行うジョブ。書き込み権限を持つので、Claude は動かさない
+  publish:
+    needs: implement
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write        # ブランチへの push
+      pull-requests: write   # PR の作成
+      issues: write          # Issue へのコメントと作成
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: 変更内容と要約を受け取る
+        uses: actions/download-artifact@v8
+        with:
+          name: handoff
+          path: ${{ runner.temp }}/handoff
+
+      - name: コミットして PR を作る
+        env:
+          BRANCH: ai/issue-${{ env.ISSUE_NUMBER }}-${{ github.run_number }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          patch="$RUNNER_TEMP/handoff/changes.patch"
+          summary="$RUNNER_TEMP/handoff/summary.md"
+          ISSUE_TITLE=$(gh issue view "$ISSUE_NUMBER" --json title --jq '.title')
+
+          # 「確認したい点」の中身（判断できなかったこと・今回対応しなかったこと・
+          # 見つけたバグ）を抜き出す。中身があれば後でフォローアップの Issue を起票する。
+          # Claude 自身には gh コマンドを渡さず、このスクリプト側だけで Issue を作る
+          confirm_points=$(awk '
+            /^#+[[:space:]].*確認したい点/ { capture=1; next }
+            /^#+[[:space:]]/ { if (capture) exit }
+            capture { print }
+          ' "$summary" | sed '/^[[:space:]]*$/d')
+
+          create_followup_issue() {
+            local extra_body="$1"
+            local body="$RUNNER_TEMP/followup-body.md"
+            {
+              echo "Issue #${ISSUE_NUMBER}（${ISSUE_TITLE}）の実装中に AI が報告した、確認・判断待ちの点です。"
+              echo
+              echo "$confirm_points"
+              echo
+              echo "$extra_body"
+            } > "$body"
+            local followup_url
+            followup_url=$(gh issue create --title "要確認: ${ISSUE_TITLE} (#${ISSUE_NUMBER} より)" --body-file "$body")
+            gh issue comment "$ISSUE_NUMBER" --body "確認が必要な点があったため、Issue を作成しました: ${followup_url}"
+          }
+
+          if [ ! -s "$patch" ]; then
+            gh issue comment "$ISSUE_NUMBER" --body "AI が作業しましたが、ファイルの変更はありませんでした。Issue の内容を見直し、Actions の「AI implement from issue」から Issue 番号を指定して再実行してください。"
+            if [ -n "$confirm_points" ]; then
+              create_followup_issue "元の Issue #${ISSUE_NUMBER} 由来（ファイルの変更なし）"
+            fi
+            exit 0
+          fi
+
+          # コミット対象（インデックス）にだけ取り込み、作業フォルダのファイルは書き換えない
+          git switch -c "$BRANCH"
+          git apply --cached "$patch"
+
+          if ! git diff --cached --quiet -- .github; then
+            echo "::error::.github/ 配下の変更が含まれているため、中止しました"
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "AI: ${ISSUE_TITLE} (#${ISSUE_NUMBER})"
+          git push origin "HEAD:refs/heads/${BRANCH}"
+
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          body="$RUNNER_TEMP/pr-body.md"
+          {
+            echo "Closes #${ISSUE_NUMBER}"
+            echo
+            echo "## AI による作業の要約"
+            echo
+            cat "$summary"
+            echo
+            echo "---"
+            echo "この PR は GitHub Actions 上の Claude Code が作成しました（[実行ログ](${run_url})）。マージ前に内容を確認してください。"
+          } > "$body"
+
+          pr_url=$(gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "AI: ${ISSUE_TITLE}" --body-file "$body")
+          gh issue comment "$ISSUE_NUMBER" --body "PR を作成しました: ${pr_url}"
+
+          if [ -n "$confirm_points" ]; then
+            create_followup_issue "元の PR: ${pr_url}"
+          fi
+
+  # implement は読み取り専用で Issue にコメントできないため、失敗の通知は別のジョブで行う
+  notify-failure:
+    needs: [implement, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: 失敗を Issue に知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --body "AI の作業が失敗しました。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"

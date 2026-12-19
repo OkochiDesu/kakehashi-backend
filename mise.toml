@@ -1,0 +1,6 @@
+# 開発ツールのバージョンをここで1か所に定義する。
+# 手元の devcontainer（.devcontainer/post-create.sh）と GitHub Actions（.github/actions/setup-toolchain）の両方がこのファイルを読む。
+# バージョンを変えたら、devcontainer の中で `mise install` を実行して動作を確かめてからコミットする。
+
+[tools]
+java = "temurin-21"   # Kotlin のビルドに使う JDK。Gradle と Kotlin 本体は Gradle Wrapper（gradlew）で固定する

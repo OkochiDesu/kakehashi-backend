@@ -1,0 +1,13 @@
+name: Setup toolchain
+description: mise.toml に書かれたバージョンの JDK を入れる。devcontainer と同じ定義を使う
+
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@v4
+      with:
+        cache: true
+    - name: バージョンを表示する
+      shell: bash
+      run: |
+        java -version 2>&1 | head -1

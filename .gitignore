@@ -1,0 +1,29 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+
+# IDE
+.idea/
+*.iml
+out/
+.vscode/*
+!.vscode/extensions.json
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 秘密情報
+.env
+.env.*
+*.pem
+local.properties
+
+# AI の作業用（ワークフローが PR 本文に使い、コミットしない）
+.ai/
+
+# Claude Code の個人設定（チーム共通設定は .claude/settings.json 側）
+.claude/settings.local.json
