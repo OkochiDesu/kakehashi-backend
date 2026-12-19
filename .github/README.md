@@ -29,4 +29,4 @@ flowchart LR
 
 ## 自動実行できるユーザー
 
-このリポジトリは現在 private で、Issue を作れるのは招待されたコラボレーターだけです。そのため、許可ユーザーの一覧は持たず、`ai-implement.yml` は作成された Issue すべてを対象にします。public に戻す場合は誰でも Issue を作れるようになるため、先に [../docs/TODO.md](../docs/TODO.md) の「public に戻す場合の注意点」を確認してください。
+このリポジトリは現在 private で、Issue を作れるのは招待されたコラボレーターだけです。そのため、許可ユーザーの一覧は持たず、`ai-implement.yml` は作成された Issue すべてを対象にします。public に戻す場合は誰でも Issue を作れるようになるため、先に [../docs/TODO.md](../docs/TODO.md) の「public にするときの手順」を確認してください。
