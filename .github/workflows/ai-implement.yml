@@ -1,10 +1,10 @@
 # Issue を登録すると Claude Code が成果物を作り、ブランチへ push して PR を作る最小構成。
 #
 # 前提
-#   - シークレット CLAUDE_CODE_OAUTH_TOKEN（claude setup-token で作成。Pro プランの利用枠を使う）
-#   - Settings > Actions > General で「Allow GitHub Actions to create and approve pull requests」を有効化
-#   - Claude GitHub App は不要。GitHub の操作はすべてこのファイルのステップが GITHUB_TOKEN で行う
-#   - リポジトリは private で、Issue を作れるのは招待したユーザーだけ（public に戻すときは docs/TODO.md を参照）
+#   - main からしか使えない Environment を2つ作り、シークレットを登録する（手順は docs/notes/github-actions.md）
+#       ai-implement: CLAUDE_CODE_OAUTH_TOKEN（claude setup-token で作成。Pro プランの利用枠を使う）
+#       ai-publish:   KAKEHASHI_AI_PRIVATE_KEY（GitHub App「kakehashi-ai」の秘密鍵）
+#   - 起動できる人は、implement ジョブの if に書いた人だけ
 
 name: AI implement from issue
 
@@ -29,6 +29,11 @@ jobs:
   # Claude Code を動かすジョブ。Claude はこのジョブのトークンを読めるため、読み取り権限だけにする。
   # 書き込みが必要な処理は publish ジョブで行い、ここからは変更内容と要約のファイルだけを渡す
   implement:
+    # Issue の作成者と、実行した人の両方を確かめる。ほかの人の Issue は、許可した人が手動で実行したときだけ動く
+    if: >-
+      github.triggering_actor == 'OkochiDesu' &&
+      (github.event_name == 'workflow_dispatch' || github.event.issue.user.login == 'OkochiDesu')
+    environment: ai-implement
     # Pro プランの利用枠を使い切らないよう、同時に動くのは1件だけ。後続は順番待ちにする
     concurrency:
       group: ai-implement
@@ -102,6 +107,34 @@ jobs:
           git add -A
           git diff --cached --binary --no-ext-diff --no-textconv "$GITHUB_SHA" > "$out/changes.patch"
 
+      # 成果物は他人も見られ、ログと違って自動では伏せ字にならない。保存する前に調べて、含まれていれば止める
+      - name: 成果物にトークンが含まれていないか調べる
+        env:
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          JOB_TOKEN: ${{ github.token }}
+        run: |
+          out="$RUNNER_TEMP/handoff"
+          # 変更したファイルそのものも調べる（patch の中のバイナリは圧縮されていて検索できない）
+          mkdir -p "$RUNNER_TEMP/scan"
+          git checkout-index -a --prefix="$RUNNER_TEMP/scan/"
+
+          # トークンそのものと、base64 に変換したものを探す
+          patterns="$RUNNER_TEMP/patterns.txt"
+          if [ -z "$CLAUDE_TOKEN" ] || [ -z "$JOB_TOKEN" ]; then
+            echo "::error::トークンが空のため、調べられません"
+            exit 1
+          fi
+          for token in "$CLAUDE_TOKEN" "$JOB_TOKEN"; do
+            printf '%s\n' "$token"
+            printf '%s' "$token" | base64 -w0
+            echo
+          done > "$patterns"
+
+          if grep -rqaF -f "$patterns" "$out" "$RUNNER_TEMP/scan"; then
+            echo "::error::成果物にトークンが含まれているため、中止しました。トークンを無効にして作り直してください"
+            exit 1
+          fi
+
       - name: publish ジョブに渡す
         uses: actions/upload-artifact@v7
         with:
@@ -113,16 +146,27 @@ jobs:
   # コミット・push・PR 作成・Issue 操作を行うジョブ。書き込み権限を持つので、Claude は動かさない
   publish:
     needs: implement
+    environment: ai-publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write        # ブランチへの push
-      pull-requests: write   # PR の作成
-      issues: write          # Issue へのコメントと作成
+    # 書き込みは GitHub App のトークンで行うので、標準のトークンには権限を付けない
+    permissions: {}
     steps:
+      - name: GitHub App のトークンを作る
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: 6295109 # kakehashi-ai
+          private-key: ${{ secrets.KAKEHASHI_AI_PRIVATE_KEY }}
+          permission-contents: write        # ブランチへの push
+          permission-pull-requests: write   # PR の作成
+          permission-issues: write          # Issue へのコメントと作成
+
       - name: リポジトリを取得する
         uses: actions/checkout@v6
         with:
+          # App のトークンで push すると、PR の CI が起動する（標準のトークンでは起動しない）
+          token: ${{ steps.app.outputs.token }}
           fetch-depth: 1
 
       - name: 変更内容と要約を受け取る
@@ -135,10 +179,17 @@ jobs:
         env:
           BRANCH: ai/issue-${{ env.ISSUE_NUMBER }}-${{ github.run_number }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           patch="$RUNNER_TEMP/handoff/changes.patch"
           summary="$RUNNER_TEMP/handoff/summary.md"
+
+          # トークンや秘密鍵の形をした文字列があれば、公開せずに止める（implement の検査との二重の確認）
+          if grep -qaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$patch" "$summary"; then
+            echo "::error::変更または要約に、トークンや秘密鍵のような文字列が含まれているため、中止しました"
+            exit 1
+          fi
+
           ISSUE_TITLE=$(gh issue view "$ISSUE_NUMBER" --json title --jq '.title')
 
           # 「確認したい点」の中身（判断できなかったこと・今回対応しなかったこと・
@@ -182,8 +233,8 @@ jobs:
             exit 1
           fi
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "kakehashi-ai[bot]"
+          git config user.email "370975753+kakehashi-ai[bot]@users.noreply.github.com"
           git commit -m "AI: ${ISSUE_TITLE} (#${ISSUE_NUMBER})"
           git push origin "HEAD:refs/heads/${BRANCH}"
 

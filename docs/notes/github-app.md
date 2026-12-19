@@ -4,7 +4,7 @@
 
 `kakehashi-ai` は、Claude が GitHub に投稿するときの身分として使う GitHub App です。App の権限で投稿すると、人間のアカウントではなく `kakehashi-ai[bot]` と表示されます。
 
-今は App を作っただけで、Claude はまだこの App を使っていません。
+自動実装（`.github/workflows/ai-implement.yml`）と、手元の Claude Code の投稿で使います。
 
 ## 仕組み
 
@@ -30,6 +30,35 @@
 3. 左のメニューの「Install App」で、「Only select repositories」を選び、`kakehashi-backend` だけにインストールする
 
 秘密鍵は、リポジトリのフォルダに置かず、チャットや Issue にも貼りません。
+
+## 秘密鍵の置き場所
+
+| 使う場所 | 置き場所 |
+| --- | --- |
+| 自動実装 | Environment `ai-publish` のシークレット `KAKEHASHI_AI_PRIVATE_KEY` |
+| 手元の Claude Code | devcontainer の `~/.config/gh/kakehashi-ai.pem`。このフォルダは、コンテナを作り直しても残る |
+
+手元に置くときは、Windows の PowerShell で次を実行します。ファイルの場所は、実際のものに変えてください。
+
+```powershell
+docker cp "$HOME\Downloads\kakehashi-ai.2026-12-18.private-key.pem" kakehashi-backend_devcontainer:/home/vscode/.config/gh/kakehashi-ai.pem
+```
+
+続けて、devcontainer のターミナルで、自分だけが読めるようにします。
+
+```bash
+sudo chown vscode:vscode ~/.config/gh/kakehashi-ai.pem && chmod 600 ~/.config/gh/kakehashi-ai.pem
+```
+
+両方に置いたら、ダウンロードしたファイルは消します。なくしても、新しい鍵を作れば使えます。
+
+## 手元での使い方
+
+`gh` の代わりに `bash .claude/scripts/gh-ai.sh` を使います。引数は `gh` と同じです。
+
+```bash
+bash .claude/scripts/gh-ai.sh pr comment 5 --body "コメント"
+```
 
 ## つまずいた点
 

@@ -11,18 +11,20 @@ GitHub Actions のワークフロー本体。2つあります。
 
 ```mermaid
 flowchart TD
-    Start(["Issueが開かれる\nor 手動実行(issue_number指定)"]) --> B1
+    Start(["Issueが開かれる\nor 手動実行(issue_number指定)"]) --> B0{"起動できる人?"}
+    B0 -- はい --> B1
+    B0 -- いいえ --> Skip(["動かさない"])
 
     subgraph job1["ジョブ: implement\n(contents/issues: read のみ)"]
         direction TB
         B1["リポジトリを取得する\n(認証情報を残さない)"] --> B2["Issueのtitle/bodyを読み込む"]
         B2 --> B3["Claude Code で実装\n（git commit・push・ghコマンド禁止）"]
-        B3 --> B4["変更内容(changes.patch)と\n要約(summary.md)を保存"]
+        B3 --> B4["トークンが含まれていないか調べ、\n変更内容と要約を保存"]
     end
 
     B4 -->|ファイルだけを渡す| C1
 
-    subgraph job2["ジョブ: publish\n(contents/pull-requests/issues: write)\n※Claudeは動かさない"]
+    subgraph job2["ジョブ: publish\n(GitHub App の権限で書き込む)\n※Claudeは動かさない"]
         direction TB
         C1["変更内容と要約を受け取る"] --> C2{"変更はある?"}
         C2 -- なし --> C3["Issueにコメント"]
@@ -42,11 +44,13 @@ flowchart TD
 
 ### 設計上のポイント（人間向け）
 
-- **Claude Code には書き込みできるトークンを渡さない。** `claude-code-action` は受け取ったトークンを Claude の環境変数や git の設定に入れるため、Claude の Bash ツールから読めます。そこで、Claude を動かす `implement` ジョブのトークンは読み取り専用にし、書き込み権限は Claude が動かない `publish` ジョブだけに付けています。`git push` や `gh` の禁止を `curl` などで迂回されても、リポジトリには書き込めません。
+- **Claude Code には書き込みできるトークンを渡さない。** `claude-code-action` は受け取ったトークンを Claude の環境変数や git の設定に入れるため、Claude の Bash ツールから読めます。そこで、Claude を動かす `implement` ジョブのトークンは読み取り専用にし、書き込みに使う GitHub App の秘密鍵は、Claude が動かない `publish` ジョブだけに渡しています。`git push` や `gh` の禁止を `curl` などで迂回されても、リポジトリには書き込めません。
 - **コミット・push・PR作成・Issueコメントは、すべてスクリプト側（人間が書いた固定ロジック）が行う。** `implement` から `publish` に渡すのは、変更内容と要約のファイルだけです。変更に `.github/` 配下が含まれていれば、push せずに失敗させます。
-- **実行者の制限はリポジトリの権限で行う。** private なので、Issue を作れるのは招待したユーザーだけです。加えて `claude-code-action` も、Issue を作成した人に書き込み権限があるかを確認します。
+- **起動できる人を制限する。** `implement` ジョブの `if` で、Issue の作成者と実行した人が許可した人かを確かめます。加えて `claude-code-action` も、書き込み権限があるかを確認します。
+- **トークンは `main` のワークフローからしか読めない場所に置く。** Environment を `ai-implement` と `ai-publish` に分けています（[作り方](../../docs/notes/github-actions.md)）。
+- **成果物にトークンが含まれていれば止める。** 保存する前に `implement` がトークンそのものを探し、`publish` がトークンの形をした文字列を探します。文字を分けて書くなど、形を変えられたものは見つけられません。
 - **Claude の同時実行は1件まで。** `concurrency` で直列化し、Claude Code Pro プランの利用枠を使い切らないようにしています。
-- **フォローアップIssueの自動作成。** `.ai/summary.md` の「確認したい点」に書かれた内容（判断できなかったこと・今回対応しなかったこと・範囲外で見つけたバグ）を、`publish` ジョブがawkで抜き出し、中身があれば新しいIssueを起票します。`GITHUB_TOKEN` で作成したIssueはワークフローを起動しないため、自動では次の実装が走りません（人間が内容を見て判断します）。
+- **フォローアップIssueの自動作成。** `.ai/summary.md` の「確認したい点」に書かれた内容（判断できなかったこと・今回対応しなかったこと・範囲外で見つけたバグ）を、`publish` ジョブがawkで抜き出し、中身があれば新しいIssueを起票します。Issue を作るのは GitHub App で、起動できる人ではないため、自動では次の実装が走りません（人間が内容を見て判断します）。
 
 ## toolchain-check.yml
 

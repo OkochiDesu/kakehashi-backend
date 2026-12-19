@@ -33,7 +33,7 @@ uses: anthropics/claude-code-action@v1
 
 | 作者 | 指定 | 今使っているもの |
 | --- | --- | --- |
-| GitHub（`actions/`）と Anthropic（`anthropics/`） | ラベル | `actions/checkout`、`actions/upload-artifact`、`actions/download-artifact`、`anthropics/claude-code-action` |
+| GitHub（`actions/`）と Anthropic（`anthropics/`） | ラベル | `actions/checkout`、`actions/upload-artifact`、`actions/download-artifact`、`actions/create-github-app-token`、`anthropics/claude-code-action` |
 | そのほか（個人、OSS、ベンチャーなど） | コミット ID。後ろに版をコメントで書く | `jdx/mise-action`、`devcontainers/ci` |
 
 ```yaml
@@ -41,7 +41,19 @@ uses: <作者>/<リポジトリの名前>@<40桁のコミット ID> # v4.0.0
 ```
 
 - GitHub の「すべての Action をコミット ID で指定しないと動かない」設定は使えません。ラベルの Action も止まるためです。代わりに、使ってよい Action の一覧へ、そのほかの Action をコミット ID 付きで登録します。
-- コミット ID を更新するときは、使ってよい Action の一覧も更新します。
+- コミット ID を更新するときは、使ってよい Action の一覧も更新します。一覧にない ID の Action は動かず、CI が失敗します。
+- 更新の PR は、Dependabot が月1回作ります（`.github/dependabot.yml`）。
+
+## Environment の作り方
+
+リポジトリの Settings > Environments で、次の2つを作ります。どちらも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
+
+| Environment | シークレット | 使うジョブ |
+| --- | --- | --- |
+| `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かす `implement` |
+| `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App の `.pem` の中身すべて） | push と PR の作成をする `publish` |
+
+2つに分けるのは、Claude を動かすジョブから App の秘密鍵を使えないようにするためです。リポジトリ全体のシークレットには登録しません。どのブランチのワークフローからも読めてしまうためです。
 
 ## 誰から、何で守るか
 
