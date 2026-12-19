@@ -1,0 +1,15 @@
+# 外部の Action の新しい版を月1回調べ、更新を1つの PR にまとめる
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+    # 公開直後の版は問題が見つかることがあるため、7日待つ
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
