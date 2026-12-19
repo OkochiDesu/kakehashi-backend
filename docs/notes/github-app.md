@@ -60,6 +60,16 @@ sudo chown vscode:vscode ~/.config/gh/kakehashi-ai.pem && chmod 600 ~/.config/gh
 bash .claude/scripts/gh-ai.sh pr comment 5 --body "コメント"
 ```
 
+## 招待した人が使うとき
+
+秘密鍵は、App の持ち主（`OkochiDesu`）だけが発行できます。
+
+1. 持ち主が、先に CODEOWNERS と `main` の保護で、`OkochiDesu` の承認を必須にする
+2. 持ち主が、「Credentials」>「Key pairs」>「New key」で、その人専用の鍵を作る。1つの App に25個まで作れる
+3. 持ち主が、どの鍵を誰に渡したかを控え、パスワード管理アプリの共有機能などで渡す。メールやチャットでは送らない
+4. 受け取った人が、上の「秘密鍵の置き場所」のとおりに、自分の devcontainer に置く
+5. その人が抜けるときは、持ち主がその人の鍵だけを消す
+
 ## つまずいた点
 
 - **秘密鍵を作る場所が見つからない**: 「General」の画面にはない。古い説明には「Private keys」の「Generate a private key」と書かれているが、今は「Credentials」の中にある。
