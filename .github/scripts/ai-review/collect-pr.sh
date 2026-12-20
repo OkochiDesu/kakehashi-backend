@@ -11,6 +11,7 @@
 #     1. PR と、PR が閉じる Issue の、タイトルと本文を書く … request.md
 #     2. main からの差分を書く                              … changes.diff
 #     3. 前にレビューしていれば、その後の差分と、前の指摘と返信を書く … since-last-review.diff、previous.md
+#        手動の実行では、その後の差分は書かない。前に見落とした問題も見つけられるように、PR 全体を見直させるため
 #   結果: main からの差分を、publish ジョブに渡すために $RUNNER_TEMP/handoff/ にも書く
 #
 # 使い方: bash .github/scripts/ai-review/collect-pr.sh
@@ -40,7 +41,7 @@ last=$(gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews?per_page=1
   | jq -rs --arg reviewer "$REVIEWER" '[add[] | select(.user.login == $reviewer) | .commit_id] | last // ""')
 if [ -n "$last" ]; then
   # 履歴が書き換えられていると、前の版は残っていないことがある
-  if git -C pr merge-base --is-ancestor "$last" "$HEAD_SHA" 2> /dev/null; then
+  if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git -C pr merge-base --is-ancestor "$last" "$HEAD_SHA" 2> /dev/null; then
     diff_pr "$last" "$HEAD_SHA" > "$out/since-last-review.diff"
   fi
   gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/comments?per_page=100" \
@@ -50,5 +51,6 @@ if [ -n "$last" ]; then
         | "## \(.path):\(.line // .original_line // "?")（\(.user.login)）\n\n\(.body)\n"
           + ([$all[] | select(.in_reply_to_id == $first.id) | "\n返信（\(.user.login)）: \(.body)\n"] | join(""))' \
     > "$out/previous.md"
+  [ -s "$out/previous.md" ] || echo "前のレビューでは、指摘がありませんでした。" > "$out/previous.md"
 fi
 ls -l "$out"

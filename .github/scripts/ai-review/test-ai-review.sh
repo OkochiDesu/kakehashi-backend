@@ -91,6 +91,7 @@ echo '[{"filename":"docs/a.md","previous_filename":"src/a.kt"}]' > "$work/files.
 echo '[]' > "$work/files.json"; selected "変更されたファイルが分からなければ opus で見る" "$(go 1 opus)"
 
 echo "--- 材料を集める"
+export GITHUB_EVENT_NAME=workflow_run
 mkdir "$work/repo" && cd "$work/repo" || exit 1
 git init -q -b main pr
 git -C pr remote add origin "$work/none"
@@ -108,6 +109,13 @@ echo '[{"id":1,"path":"a","line":2,"user":{"login":"r"},"body":"前の指摘"},{
 HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
 check "2回目: 前回の後の差分だけを書く" "+e" "$(grep '^+[^+]' .ai/review/since-last-review.diff)"
 check "2回目: 前の指摘と返信を書く" 2 "$(grep -cE '前の指摘|直しました' .ai/review/previous.md)"
+rm -r .ai
+GITHUB_EVENT_NAME=workflow_dispatch HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
+check "手動: 前の指摘は渡し、前回の後の差分は渡さない" "0/changes.diff previous.md request.md" "$?/$(cd .ai/review && echo *)"
+rm -r .ai; mv "$work/comments.json" "$work/c.bak"; echo "[]" > "$work/comments.json"
+HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
+check "前の指摘が0件だったことを伝える" 1 "$(grep -c 指摘がありませんでした .ai/review/previous.md)"
+mv "$work/c.bak" "$work/comments.json"
 rm -r .ai; reviews 0000000000000000000000000000000000000000
 HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
 check "前の版が残っていなくても続ける" "0/なし" "$?/$([ -e .ai/review/since-last-review.diff ] && echo あり || echo なし)"
