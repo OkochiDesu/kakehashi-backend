@@ -17,7 +17,7 @@ if [ -n "$pr_url" ]; then
   gh issue comment "$ISSUE_NUMBER" --body "この Issue から作った PR が開いているため、実装を始めませんでした: ${pr_url}
 
 作り直すときは、先にその PR を閉じてから、「${START_LABEL}」ラベルをもう一度付けてください。"
-  bash "$(dirname "$0")/set-status.sh" "PR作成済み"
+  bash "$(dirname "$0")/set-status.sh" "05_PR作成済み"
   exit 0
 fi
 
