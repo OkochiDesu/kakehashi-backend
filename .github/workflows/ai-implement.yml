@@ -34,6 +34,8 @@ jobs:
       github.triggering_actor == 'OkochiDesu' &&
       (github.event_name == 'workflow_dispatch' || github.event.issue.user.login == 'OkochiDesu')
     environment: ai-implement
+    outputs:
+      reason: ${{ steps.issue.outputs.reason }}
     # Pro プランの利用枠を使い切らないよう、同時に動くのは1件だけ。後続は順番待ちにする
     concurrency:
       group: ai-implement
@@ -57,6 +59,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh issue view "$ISSUE_NUMBER" --json title,body > "$RUNNER_TEMP/issue.json"
+
+          # 確認用の Issue は、回答欄にチェックも補足もなければ、AI が勝手に決めないように止める
+          answer=$(jq -r '.body // ""' "$RUNNER_TEMP/issue.json" | tr -d '\r' \
+            | awk '/^### 回答欄[[:space:]]*$/ { found=1; print "found"; next } /^### / { found=0 } /^---/ { found=0 } found { print }')
+          if [ -n "$answer" ] && ! printf '%s\n' "$answer" | grep -qE '^[[:space:]]*- \[[xX]\]' \
+            && ! printf '%s\n' "$answer" | sed -n '/^補足:/,$p' | sed '1s/^補足://' | grep -q '[^[:space:]]'; then
+            message="Issue の「回答欄」が空のため、実装を始めませんでした。選択肢にチェックを付けるか、補足を書いてから、もう一度実行してください。"
+            echo "reason=${message}" >> "$GITHUB_OUTPUT"
+            echo "::error::${message}"
+            exit 1
+          fi
 
           delim="EOF_$(openssl rand -hex 8)"
           {
@@ -84,7 +97,8 @@ jobs:
             ## 守ること
             - 作業はファイルの作成と編集だけにしてください。git commit、git push、PR の作成は後続のジョブが行うので、実行しないでください。
             - リポジトリの CLAUDE.md のルールに従ってください。
-            - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、1件につき1つのファイルを .ai/followups/1.md、.ai/followups/2.md のように作って書いてください。形式は .github/followup-issue.md に合わせ、見出しは変えないでください。後続の処理が、1つのファイルから1つの Issue を作ります。書くことがなければ、ファイルを作らないでください。
+            - Issue に「回答欄」があれば、チェックの付いた選択肢と補足が人間の決定です。それに従ってください。
+            - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、1件につき1つのファイルを .ai/followups/1.md、.ai/followups/2.md のように作って書いてください。形式は .github/followup-issue.md に合わせ、見出しは変えないでください。「回答欄」は人間が記入する場所なので、選択肢の名前だけを書き換え、チェックは付けず、補足も空のままにしてください。後続の処理が、1つのファイルから1つの Issue を作ります。書くことがなければ、ファイルを作らないでください。
             - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「見てほしい点」「変更したファイル」「やったこと」の3つにしてください。「見てほしい点」には、この PR をマージしてよいかを決めるために見てほしいことだけを、重要な順に書いてください。なければ「なし」と書いてください。マージした後に人間が決めることや、次の作業が必要になることは、ここではなく .ai/followups/ に書いてください（PR をマージすると見えなくなり、次の作業につながらないため）。選択肢の報告を頼まれたときも同じです。
             - 要約は PR の本文として、.ai/followups/ のファイルは Issue として、人間が読みます。書く前に tech-writing スキル（.claude/skills/tech-writing/SKILL.md）を読み、それに従ってください。
           claude_args: |
@@ -291,14 +305,19 @@ jobs:
                 missing=""
                 while IFS= read -r heading; do
                   grep -qxF -- "$heading" "$file" || missing="${missing}「${heading#\#\#\# }」"
-                done < <(grep '^### ' .github/followup-issue.md)
+                done < <(grep '^### ' .github/followup-issue.md | grep -v '回答欄')
                 if [ -n "$missing" ]; then
                   echo "> AI が書いた内容に、次の見出しがありませんでした: ${missing}"
                   echo
                 fi
 
+                # 回答欄がなければ、ここで足す
+                if ! grep -qxF '### 回答欄' "$file"; then
+                  printf '### 回答欄\n\n- [ ] 上の内容のとおりに進める\n- [ ] その他（補足に書く）\n\n補足:\n\n'
+                fi
+
                 echo "---"
-                echo "**進め方**: 決めたことを、この本文の「判断してほしいこと」に書き加えてください（コメントは AI に渡りません）。その後、[Actions の画面](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/ai-implement.yml)の「Run workflow」で、この Issue の番号を指定すると実装が始まります。対応しない場合は、この Issue を閉じてください。"
+                echo "**進め方**: 「回答欄」の選択肢にチェックを付けてください（押すだけで保存されます）。条件を足すときは、本文を編集して「補足:」の後に書きます（コメントは AI に渡りません）。その後、[Actions の画面](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/ai-implement.yml)の「Run workflow」で、この Issue の番号を指定すると実装が始まります。対応しない場合は、この Issue を閉じてください。"
               } > "$body"
 
               # 1件失敗しても残りを続け、一覧を知らせた後でジョブを失敗にする
@@ -375,5 +394,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          REASON: ${{ needs.implement.outputs.reason }}
         run: |
-          gh issue comment "$ISSUE_NUMBER" --body "AI の作業が失敗しました。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh issue comment "$ISSUE_NUMBER" --body "${REASON:-AI の作業が失敗しました。}実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
