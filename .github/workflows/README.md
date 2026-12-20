@@ -1,11 +1,13 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。5つあります。
+GitHub Actions のワークフロー本体。7つあります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
 | [ai-implement.yml](ai-implement.yml) | Issueに「03_Workflows実行依頼」ラベルを付ける / 手動実行 | Issueの内容をClaude Codeが実装し、PRを作る |
 | [ai-review.yml](ai-review.yml) | CIの成功 / 手動実行 | PRをClaudeがレビューし、指摘をコメントする |
+| [review-submitted.yml](review-submitted.yml) | PRのレビューの送信 | 次の `ai-fix.yml` を始めるきっかけを作る |
+| [ai-fix.yml](ai-fix.yml) | `review-submitted.yml` の成功 / 手動実行 | PRの指摘をClaudeが直し、返信する |
 | [label-new-issue.yml](label-new-issue.yml) | Issue作成 | 人間が登録したIssueを、最初の状態「01_作成中」にする |
 | [ci.yml](ci.yml) | すべてのPR / 手動実行 | スクリプト、ワークフロー、文書を検査する |
 | [toolchain-check.yml](toolchain-check.yml) | `mise.toml`/`.devcontainer/**` を変更するPR | 開発環境の定義が壊れていないか確認する |
@@ -95,6 +97,39 @@ flowchart TD
 - **CI が成功してから始める。** 機械で見つかる問題を先に直し、Claude の利用枠を節約するためです。
 - **2回目は、前の指摘が直ったかと、新しい差分だけを見る。** 同じ指摘の繰り返しを防ぐためです。
 - **失敗したら PR に知らせる。** レビューされていないことに気づかないまま、マージするのを防ぐためです。レビューの成功は、マージの条件にはしていません。
+
+## ai-fix.yml
+
+```mermaid
+flowchart TD
+    R(["人間か kakehashi-reviewer が\nPR のレビューを送信"]) --> N["review-submitted.yml\n(権限なし。知らせるだけ)"]
+    N --> S{"ジョブ: select\n(読み取りのみ)\n返信していない指摘がある?"}
+    M(["手動実行(pr_number指定)"]) --> S
+    S -- いいえ --> Skip(["何もしない"])
+    S -- はい --> F["ジョブ: fix\n(読み取りのみ)\nClaude が指摘を確かめて直し、\n別の Claude が1回確かめる"]
+    F -->|変更内容と返信のファイルだけを渡す| P["ジョブ: publish\n(kakehashi-ai の権限で書き込む)\n※Claudeは動かさない\nPR のブランチに push し、1件ずつ返信する"]
+    P --> CI(["CI → ai-review.yml"])
+    F -.失敗時.-> E["ジョブ: notify-failure\nPR に知らせる"]
+    P -.失敗時.-> E
+```
+
+| 項目 | 内容 |
+| --- | --- |
+| 対応する PR | `kakehashi-ai[bot]` が作り、`main` 向けで、設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）を変えないもの |
+| 対応する指摘 | リポジトリの持ち主と `kakehashi-reviewer[bot]` が、PR の行かレビューの本文に書いたもの。返信済みと解決済みのものは除く |
+| 対応しない指摘 | ほかの人やほかの bot が書いたもの、承認と一緒に書いたもの、PR の会話欄に直接書いたコメント |
+| 返信の種類 | 対応した、対応しない（理由を書く）、確認したい（選択肢を書く） |
+
+「確認させてください」と返信が来たら、その指摘に答えを返信すると、もう一度始まります。始まらないとき（PR が `main` と競合しているときなど）は、Actions の「AI fix」の「Run workflow」に PR の番号を入力します。
+
+### 設計上のポイント（人間向け）
+
+- **きっかけを2つのワークフローに分ける。** レビューの送信で動くワークフローは、`main` ではなく PR の版で動くため、`main` からしか使えないシークレットを読めません。`review-submitted.yml` は何もせずに終わり、その完了をきっかけに、`main` の版の `ai-fix.yml` が動きます。`review-submitted.yml` は PR の中で書き換えられるので、`ai-fix.yml` は、PR と指摘を書いた人を GitHub に問い合わせて確かめ直します。
+- **信用する人の文章だけを Claude に渡す。** 公開のリポジトリでは、知らない人も PR にコメントできます。同じ会話の中でも、知らない人の返信は取り除きます。
+- **Claude には書き込みをさせない。** `ai-implement.yml` と同じ守り方です。返信の宛先は、Claude が動いたジョブを通さずに渡すので、Claude が別の場所に書き込ませることはできません。設定の変更が含まれていれば、push せずに止めます。
+- **AI 同士で直し続けない。** 自動のレビューは1つの PR で2回までなので、AI の指摘への自動の対応も2回で終わります。`kakehashi-ai` の返信では始まりません。人間の指摘には、上限がありません。
+- **人間の指摘は、人間が解決する。** 直ったかを確かめてもらうためです。AI の指摘は、直したときだけ自動で解決済みにします。直さなかったものは、人間が判断できるように残します。
+- **直している間に新しい push があれば、上書きせずに止める。** 手元の作業と重なっても、どちらの変更も失わないためです。
 
 ## ci.yml
 

@@ -7,6 +7,8 @@ CI/CD と、「Issue に『03_Workflows実行依頼』ラベルを付けると C
 ├── workflows/                 GitHub Actions のワークフロー本体
 │   ├── ai-implement.yml         Issue → Claude Code → PR の自動化
 │   ├── ai-review.yml            CI が成功した PR を Claude がレビューする
+│   ├── review-submitted.yml     レビューの送信を ai-fix.yml に知らせる
+│   ├── ai-fix.yml               PR の指摘を Claude が直し、返信する
 │   ├── ci.yml                   すべての PR で、スクリプト、ワークフロー、文書を検査する
 │   ├── label-new-issue.yml      人間が登録した Issue を「01_作成中」にする
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
@@ -46,3 +48,7 @@ flowchart LR
 ### ai-review.yml
 
 CI が成功すると自動で動きます。対象は、リポジトリの持ち主か `kakehashi-ai[bot]` が push した PR だけです。手動で起動できるのは、リポジトリの持ち主だけです。
+
+### ai-fix.yml
+
+リポジトリの持ち主か `kakehashi-reviewer[bot]` が、PR にレビューを書くと動きます。ほかの人が書いても動かず、その文章は Claude に渡りません。手動で起動できるのは、リポジトリの持ち主だけです。

@@ -61,8 +61,8 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 
 | Environment | シークレット | 使うジョブ |
 | --- | --- | --- |
-| `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かすジョブ（`ai-implement.yml` の `implement` と `ai-review.yml` の `review`） |
-| `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App `kakehashi-ai` の `.pem` の中身すべて） | push と PR の作成をする、`ai-implement.yml` の `publish` |
+| `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かすジョブ（`ai-implement.yml` の `implement`、`ai-review.yml` の `review`、`ai-fix.yml` の `fix`） |
+| `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App `kakehashi-ai` の `.pem` の中身すべて） | push、PR の作成、返信をする、`ai-implement.yml` と `ai-fix.yml` の `publish` |
 | `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY`（GitHub App `kakehashi-reviewer` の `.pem` の中身すべて） | PR に指摘を書く、`ai-review.yml` の `publish` |
 
 分けるのは、Claude を動かすジョブから App の秘密鍵を使えないようにし、書き込むジョブにも自分の App の鍵だけを渡すためです。リポジトリ全体のシークレットには登録しません。どのブランチのワークフローからも読めてしまうためです。
@@ -86,7 +86,7 @@ Action の作者を            ラベルを付け替える               コミ�
 知らない人                 Issue を作って Claude を動かす   作れる人と起動できる人の制限
 ```
 
-Issue から起動するときと、CI の終了をきっかけに起動するとき（`workflow_run`）は、どのブランチで作業していても、必ず `main` のワークフローが使われます。
+Issue から起動するときと、CI の終了をきっかけに起動するとき（`workflow_run`）は、どのブランチで作業していても、必ず `main` のワークフローが使われます。PR のレビューの送信（`pull_request_review`）で起動するときは、PR の版が使われ、上の Environment は使えません。
 
 ## 参考
 

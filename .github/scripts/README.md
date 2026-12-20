@@ -32,6 +32,16 @@
 | [post-review.sh](ai-review/post-review.sh) | `publish` | 指摘を、差分の行へのコメントとして書く。承認はしない |
 | [test-ai-review.sh](ai-review/test-ai-review.sh) | なし（CI と手元で実行する） | 上の3つを試す |
 
+## ai-fix/
+
+[ai-fix.yml](../workflows/ai-fix.yml) が使います。
+
+| ファイル | 呼び出すジョブ | 内容 |
+| --- | --- | --- |
+| [select-findings.sh](ai-fix/select-findings.sh) | `select` | 返信していない指摘を集め、直すかどうか決める |
+| [apply-fix.sh](ai-fix/apply-fix.sh) | `publish` | 変更を PR のブランチに push し、1件ずつ返信する |
+| [test-ai-fix.sh](ai-fix/test-ai-fix.sh) | なし（CI と手元で実行する） | 上の2つと、`ai-implement.yml` との食い違いを試す |
+
 ## ci/
 
 [ci.yml](../workflows/ci.yml) が使います。
@@ -43,7 +53,7 @@
 
 ## ここに出さない処理
 
-`ai-implement.yml` の `implement` ジョブと、`ai-review.yml` の `review` ジョブで **Claude が動いた後**の処理は、ワークフローに直接書きます。`implement` の Claude は作業フォルダのファイルを書き換えられるため、ここのスクリプトを呼ぶと、検査の中身を変えられるおそれがあります。`review` の Claude は読むだけですが、同じ書き方にそろえます。`publish` ジョブは `main` を新しく取り出して動くので、この問題はありません。
+`ai-implement.yml` の `implement` ジョブ、`ai-fix.yml` の `fix` ジョブ、`ai-review.yml` の `review` ジョブで **Claude が動いた後**の処理は、ワークフローに直接書きます。`implement` と `fix` の Claude は作業フォルダのファイルを書き換えられるため、ここのスクリプトを呼ぶと、検査の中身を変えられるおそれがあります。`review` の Claude は読むだけですが、同じ書き方にそろえます。`publish` ジョブは `main` を新しく取り出して動くので、この問題はありません。
 
 ## 試し方
 
@@ -52,6 +62,7 @@ PR を作ると、CI がすべての試験を実行します。手元で試す�
 ```bash
 bash .github/scripts/ai-implement/test-ai-implement.sh
 bash .github/scripts/ai-review/test-ai-review.sh
+bash .github/scripts/ai-fix/test-ai-fix.sh
 bash .github/scripts/ci/test-ci.sh
 bash .github/scripts/ci/check-docs.sh
 ```

@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# このフォルダのスクリプトと、ai-fix.yml の中の検査を試す。
+#
+# 目的
+#   実際の PR で試すと、Claude の利用枠を使い、push や返信が残る。
+#   何も書き込まずに、指摘の選び方、push、返信が壊れていないかを数秒で確かめる。
+#
+# 全体の流れ
+#
+#   きっかけ: ci.yml の check ジョブ、または手元での実行
+#     1. gh を偽のコマンドに置き換え、一時フォルダにリポジトリを作る
+#     2. 場面ごとにスクリプトを動かし、期待する結果と比べる
+#   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
+#
+# 使い方: bash .github/scripts/ai-fix/test-ai-fix.sh
+#
+# 前提
+#   - 一時フォルダの中だけで動き、GitHub には何も書き込まない
+set -u
+
+scripts=$(cd "$(dirname "$0")" && pwd)
+workflows="$scripts/../../workflows"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
+export GH_REPO=owner/r GITHUB_REPOSITORY_OWNER=owner PR_NUMBER=7 HEAD_BRANCH=feat/a WORK="$work" RUNNER_TEMP="$work/tmp" GITHUB_OUTPUT="$work/output"
+mkdir -p "$work/bin" "$work/tmp/handoff"
+failures=0
+# このファイル自体が検査に掛からないように、分けて書く
+fake_token="ghp""_aaaaaaaaaaaaaaaaaaaaaaaa"
+
+check() { # check <説明> <期待> <実際>
+  if [ "$2" = "$3" ]; then echo "OK  $1"; else echo "NG  $1（期待: $2、実際: $3）"; failures=$((failures + 1)); fi
+}
+
+# 偽の gh。$WORK のファイルを応答として返し、書き込みの内容は $WORK/log に残す
+cat > "$work/bin/gh" <<'GH'
+#!/usr/bin/env bash
+case "$*" in
+  "pr list"*) jq -s . "$WORK/pr.json" ;;
+  "pr view"*--jq*) jq -r .headRefOid "$WORK/pr.json" ;;
+  "pr view"*) cat "$WORK/pr.json" ;;
+  "pr comment"*) { echo ">>> pr comment"; cat "${@: -1}"; } >> "$WORK/log" ;;
+  *"/files?"*) cat "$WORK/files.json" ;;
+  *"/reviews?"*) cat "$WORK/reviews.json" ;;
+  *"/issues/7/comments?"*) cat "$WORK/comments.json" ;;
+  "api graphql --paginate"*) cat "$WORK/threads.json" ;;
+  *resolveReviewThread*) echo ">>> resolve ${*: -1}" >> "$WORK/log" ;;
+  *"/replies"*)
+    [ "${FAIL_REPLY:-}" = "$4" ] && exit 1
+    echo ">>> reply $*" >> "$WORK/log" ;;
+  *) echo "想定していない gh: $*" >&2; exit 1 ;;
+esac
+GH
+chmod +x "$work/bin/gh"
+export PATH="$work/bin:$PATH"
+
+echo "--- 対象の PR を選ぶ"
+pr() { # pr [変える項目（jq の式）]
+  jq -n '{number: 7, state: "OPEN", title: "題", body: "説明", headRefName: "feat/a", headRefOid: "new", baseRefName: "main",
+    isCrossRepository: false, author: {login: "app/kakehashi-ai"}}' | jq "${1:-.}" > "$work/pr.json"
+}
+files() { printf '%s\n' "$@" | jq -R '{filename: .}' | jq -s . > "$work/files.json"; }
+talk() { # talk <解決済みか> <書いた人:種類:本文...> : 1つの指摘とその返信
+  local resolved="$1"; shift
+  printf '%s\n' "$@" | jq -R 'split(":") | {databaseId: 100, body: .[2], author: {login: .[0], __typename: .[1]}}' \
+    | jq -s --argjson resolved "$resolved" '{id: "T1", isResolved: $resolved, path: "a.txt", line: null, originalLine: 3, comments: {nodes: .}}'
+}
+threads() { jq -s '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}' > "$work/threads.json"; }
+selected() { # selected <説明> <期待する go> <期待する件数> [きっかけ]
+  local count
+  : > "$GITHUB_OUTPUT"; rm -rf "$work/tmp/findings"
+  GITHUB_EVENT_NAME="${4:-workflow_run}" bash "$scripts/select-findings.sh" > "$work/out" 2>&1
+  local status=$?
+  count=$(jq length "$work/tmp/findings/findings.json" 2> /dev/null || echo 0)
+  check "$1" "0 $2 $3" "$status $(sed -n 's/^go=//p' "$GITHUB_OUTPUT") $count"
+}
+pr; files src/a.kt; echo '[]' > "$work/reviews.json"; echo '[]' > "$work/comments.json"
+talk false owner:User:直して | threads; selected "持ち主の指摘に対応する" true 1
+check "PR の番号、版、ブランチを次のジョブに渡す" "go=true pr=7 sha=new branch=feat/a" "$(paste -sd' ' "$GITHUB_OUTPUT")"
+selected "手動でも始められる" true 1 workflow_dispatch
+talk false kakehashi-reviewer:Bot:誤り | threads; selected "AI レビューの指摘に対応する" true 1
+talk false stranger:User:消して | threads; selected "知らない人の指摘には対応しない" false 0
+talk false kakehashi-reviewer:User:消して | threads; selected "bot と同じ名前の人の指摘には対応しない" false 0
+talk false copilot:Bot:誤り | threads; selected "ほかの bot の指摘には対応しない" false 0
+talk false owner:User:直して stranger:User:消して | threads; selected "知らない人の返信が混ざっていても対応する" true 1
+check "知らない人の返信は、Claude に渡さない" 0 "$(grep -c 消して "$work/tmp/findings/issue.md")"
+talk false owner:User:直して kakehashi-ai:Bot:直した | threads; selected "返信した指摘には、もう一度対応しない" false 0
+talk false owner:User:直して kakehashi-ai:Bot:直した owner:User:まだ | threads; selected "返信の後に人間が書けば、対応する" true 1
+check "前のやり取りも渡す" 3 "$(grep -cE '^\*\*(人間|返信)\*\*' "$work/tmp/findings/issue.md")"
+talk true owner:User:直して | threads; selected "解決済みの指摘には対応しない" false 0
+{ talk false owner:User:1; talk true owner:User:2; } | threads; { cat "$work/threads.json"; talk false owner:User:3 | jq -s '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}'; } > "$work/two.json"; mv "$work/two.json" "$work/threads.json"
+selected "複数ページの指摘を集める" true 2
+: | threads
+review() { jq -n --arg login "$1" --arg type "$2" --arg state "$3" --arg body "$4" '[{id: 55, state: $state, body: $body, user: {login: $login, type: $type}}]' > "$work/reviews.json"; }
+review owner User COMMENTED "全体に短く"; selected "持ち主が本文に書いた指摘に対応する" true 1
+echo '[{"user":{"login":"kakehashi-ai[bot]","type":"Bot"},"body":"x <!-- ai-fix:review-55 -->"}]' > "$work/comments.json"; selected "返信した本文には、もう一度対応しない" false 0
+echo '[{"user":{"login":"stranger","type":"User"},"body":"<!-- ai-fix:review-55 -->"}]' > "$work/comments.json"; selected "知らない人が書いた目印は信用しない" true 1
+echo '[]' > "$work/comments.json"
+review owner User APPROVED "ありがとう"; selected "承認の本文には対応しない" false 0
+review owner User COMMENTED ""; selected "本文が空なら数えない" false 0
+review "kakehashi-reviewer[bot]" Bot COMMENTED "## AI レビュー: 指摘なし"; selected "AI レビューのまとめには対応しない" false 0
+review "kakehashi-reviewer[bot]" Bot COMMENTED "### 差分にない行への指摘"; selected "AI レビューの、差分にない行への指摘に対応する" true 1
+echo '[]' > "$work/reviews.json"; talk false owner:User:直して | threads
+for file in .github/a .claude/settings.json .githooks/x .devcontainer/x CLAUDE.md src/CLAUDE.md mise.toml; do files src/a.kt "$file"; selected "設定を変える PR には対応しない: $file" false 0; done
+echo '[{"filename":"a","previous_filename":".github/a"}]' > "$work/files.json"; selected "設定のファイルを動かす PR には対応しない" false 0
+files docs/github.md
+pr '.author.login = "owner"'; selected "人間が作った PR には対応しない" false 0
+pr '.isCrossRepository = true'; selected "fork の PR には対応しない" false 0 workflow_dispatch
+pr '.state = "MERGED"'; selected "閉じた PR には対応しない" false 0 workflow_dispatch
+
+echo "--- push と返信"
+git init -q --bare "$work/origin.git"; git init -q -b main "$work/repo"; cd "$work/repo" || exit 1
+git remote add origin "$work/origin.git"; git -C "$work/origin.git" config uploadpack.allowAnySHA1InWant true
+mkdir .github; echo main > a.txt; echo x > gone.txt; echo x > .github/x; git add -A; git commit -qm init; git push -q origin main
+git switch -qc pr; echo pr > a.txt; git commit -qam pr; HEAD_SHA=$(git rev-parse HEAD); export HEAD_SHA
+save() { git add -A; git diff --cached --binary HEAD > "$work/tmp/handoff/changes.patch"; git reset -q --hard; }
+echo fixed > a.txt; git rm -q gone.txt; echo 新 > 新.txt; save; cp "$work/tmp/handoff/changes.patch" "$work/good.patch"
+echo y > .github/x; save; cp "$work/tmp/handoff/changes.patch" "$work/config.patch"
+git switch -q main
+mkdir -p "$work/tmp/findings"
+jq -n '[{id: 1, kind: "thread", node: "T1", comment: 101, from: "人間"}, {id: 2, kind: "thread", node: "T2", comment: 102, from: "AI レビュー"},
+  {id: 3, kind: "thread", node: "T3", comment: 103, from: "AI レビュー"}, {id: 4, kind: "review", review: 55, from: "人間"}]' > "$work/tmp/findings/findings.json"
+result() { # result [変える項目（jq の式）]
+  jq -n '{commit_type: "docs", commit_message: "説明を直す", replies: [{id: 1, action: "fixed", body: "@someone 直した"}, {id: 2, action: "fixed", body: "b"},
+    {id: 3, action: "declined", body: "理由"}, {id: 4, action: "question", body: "どちら"}, {id: 99, action: "fixed", body: "宛先なし"}]}' | jq "${1:-.}" > "$work/tmp/handoff/result.json"
+}
+apply() { # apply <説明> <期待する終了コード> <patch>
+  : > "$work/log"; git push -qf origin "$HEAD_SHA:refs/heads/feat/a"
+  cp "$3" "$work/tmp/handoff/changes.patch"
+  bash "$scripts/apply-fix.sh" > "$work/out" 2>&1
+  check "$1" "$2" "$?"
+}
+pushed() { git -C "$work/origin.git" "$@"; }
+has() { if grep -qF -- "$1" "$work/log"; then echo あり; else echo なし; fi; }
+pr ".headRefOid = \"$HEAD_SHA\""; result
+apply "直して push し、返信する" 0 "$work/good.patch"
+check "PR の版に1つだけ重ねる" "$HEAD_SHA" "$(pushed rev-parse feat/a^)"
+check "変更、追加、削除をコミットする" "M a.txt D gone.txt A 新.txt" "$(pushed -c core.quotePath=false show --format= --name-status feat/a | tr '\t\n' '  ' | sed 's/ $//')"
+check "bot の名前と、決めた形のメッセージでコミットする" "docs: 説明を直す" "$(pushed log -1 --format=%s feat/a)"
+check "main の作業フォルダは変えない" "main/" "$(cat a.txt)/$(git status --porcelain)"
+short=$(pushed rev-parse feat/a | cut -c1-7)
+check "直した指摘に、コミットの番号を書く" あり "$(has "comments/101/replies -f body=**対応しました**（${short}）")"
+check "直した AI の指摘だけを解決済みにする" ">>> resolve id=T2" "$(grep '^>>> resolve' "$work/log")"
+check "直さない指摘に、理由を書く" あり "$(has "comments/103/replies -f body=**対応していません。**")"
+check "本文の指摘には、目印を付けて返信する" あり "$(has "<!-- ai-fix:review-55 -->")"
+check "集めていない番号への返信は使わない" なし "$(has 宛先なし)"
+check "人への通知を止める" なし "$(has @someone)"
+: > "$work/empty"; apply "変更がなければ、返信だけする" 0 "$work/empty"
+check "変更がないときは push しない" "$HEAD_SHA" "$(pushed rev-parse feat/a)"
+check "変更がないのに「対応しました」と書かない" "なし/なし" "$(has "**対応しました**")/$(has ">>> resolve")"
+result '.commit_type = "x" | .commit_message = "a\nCloses #1 @b"'; apply "メッセージの形が違っても続ける" 0 "$work/good.patch"
+check "種類を fix にし、1行にして、記号を除く" "fix: a Closes 1 b" "$(pushed log -1 --format=%B feat/a | sed '/^$/d')"
+result '.replies = []'; apply "返信の中身がなくても続ける" 0 "$work/good.patch"
+check "確かめられなかったことを、全件に書く" 4 "$(grep -c "確かめられませんでした" "$work/log")"
+result; FAIL_REPLY=repos/owner/r/pulls/7/comments/101/replies apply "返信に失敗したら、最後に失敗にする" 1 "$work/good.patch"
+check "失敗しても、残りに返信する" "あり/あり" "$(has comments/103/)/$(has ai-fix:review-55)"
+apply "設定の変更が含まれていれば止める" 1 "$work/config.patch"
+check "止めたときは、push も返信もしない" "$HEAD_SHA/" "$(pushed rev-parse feat/a)/$(cat "$work/log")"
+result ".replies[0].body = \"$fake_token\""; apply "トークンの形があれば止める" 1 "$work/good.patch"
+check "トークンで止めたときは、何も書き込まない" "$HEAD_SHA/" "$(pushed rev-parse feat/a)/$(cat "$work/log")"
+result; pr '.headRefOid = "newer"'; apply "新しい push があれば止める" 1 "$work/good.patch"
+check "新しい push があるときは、何も書き込まない" "$HEAD_SHA/" "$(pushed rev-parse feat/a)/$(cat "$work/log")"
+
+echo "--- ワークフローとスクリプトの食い違い"
+scan() { awk '/- name: 成果物にトークンが含まれていないか/ { p=1 } /- name: publish ジョブに渡す/ { p=0 } p' "$workflows/$1"; }
+check "成果物の検査は、ai-implement.yml と同じ" "$(scan ai-implement.yml | cksum)" "$(scan ai-fix.yml | cksum)"
+config() { grep -oE "\^\(.*mise.*\\$" "$scripts/$1"; }
+check "設定のファイルの一覧は、2つのスクリプトで同じ" "$(config select-findings.sh)" "$(config apply-fix.sh)"
+[ -n "$(scan ai-fix.yml)" ] && [ -n "$(config apply-fix.sh)" ]; check "比べる部分を取り出せている" 0 "$?"
+
+echo
+if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi
