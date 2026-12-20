@@ -26,7 +26,8 @@
 #   [notify-failure]  上のどれかが失敗したときだけ、PR に知らせる。権限は PR への書き込み
 #
 # 前提
-#   - 自動のレビューは、1つの PR で2回まで（select と publish の MAX_REVIEWS）。手動の実行には上限がない
+#   - 自動のレビューは、1つの PR で2回まで（select と publish の MAX_REVIEWS）。手動の実行には上限がなく、自動の回数にも数えない。
+#     手動の実行のレビューは、本文の MANUAL_MARKER で見分ける
 #   - 指摘の項目や「影響の種類」を変えるときは、--json-schema、指示の文章、post-review.sh を一緒に直す
 #   - 起動できる人は、リポジトリの持ち主と kakehashi-ai[bot] だけ。持ち主の Claude の利用枠を使うため
 #   - main からしか使えない Environment に、シークレットを登録する（手順は docs/notes/github-actions.md）
@@ -59,6 +60,8 @@ concurrency:
 env:
   REVIEWER: kakehashi-reviewer[bot]
   MAX_REVIEWS: 2
+  # 手動の実行のレビューの本文に入れる印。画面には出ない
+  MANUAL_MARKER: "<!-- ai-review: manual -->"
 
 jobs:
   select:
@@ -291,6 +294,7 @@ jobs:
           PR_NUMBER: ${{ needs.select.outputs.pr }}
           HEAD_SHA: ${{ needs.select.outputs.sha }}
           ROUND: ${{ needs.select.outputs.round }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: bash .github/scripts/ai-review/post-review.sh
 
   # レビューされていないことに、人間が気づけるようにする

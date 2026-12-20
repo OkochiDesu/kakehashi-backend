@@ -22,7 +22,7 @@ scripts=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
-export GH_REPO=o/r REVIEWER="kakehashi-reviewer[bot]" MAX_REVIEWS=2 PR_NUMBER=7 WORK="$work" RUNNER_TEMP="$work/tmp"
+export GH_REPO=o/r REVIEWER="kakehashi-reviewer[bot]" MAX_REVIEWS=2 MANUAL_MARKER="<!-- ai-review: manual -->" PR_NUMBER=7 WORK="$work" RUNNER_TEMP="$work/tmp"
 export GITHUB_OUTPUT="$work/output" GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=1
 mkdir -p "$work/bin" "$work/tmp/handoff"
 failures=0
@@ -56,8 +56,9 @@ pr() { # pr [変える項目（jq の式）]
   jq -n '{number: 7, state: "OPEN", headRefName: "feat/a", headRefOid: "new", baseRefName: "main", isCrossRepository: false, isDraft: false,
     author: {login: "app/kakehashi-ai"}, title: "題", body: "本文", closingIssuesReferences: [{number: 5}]}' | jq "${1:-.}" > "$work/pr.json"
 }
-reviews() { # reviews <レビュー役が見た版...>
-  printf '%s\n' "$@" | jq -R 'select(. != "") | {user: {login: "kakehashi-reviewer[bot]"}, commit_id: .}' | jq -s '. + [{user: {login: "owner"}, commit_id: "new"}]' > "$work/reviews.json"
+reviews() { # reviews <レビュー役が見た版...>。「版:manual」は手動の実行のレビュー
+  printf '%s\n' "$@" | jq -R 'select(. != "") | split(":") | {user: {login: "kakehashi-reviewer[bot]"}, commit_id: .[0],
+    body: ("本文" + (if .[1] == "manual" then "\n" + env.MANUAL_MARKER else "" end))}' | jq -s '. + [{user: {login: "owner"}, commit_id: "new"}]' > "$work/reviews.json"
 }
 
 echo "--- レビューする PR を選ぶ"
@@ -74,6 +75,8 @@ reviews old; selected "新しい版は、2回目のレビューをする" "$(go 
 reviews new; selected "同じ版は、もう一度見ない" go=false
 reviews a b; selected "上限に達したら見ない" go=false
 selected "手動なら、上限を超えても見る" "$(go 3)" workflow_dispatch
+reviews a b:manual; selected "手動の実行のレビューは、自動の回数に数えない" "$(go 2)"
+reviews new:manual; selected "手動の実行で見た版も、自動ではもう一度見ない" go=false
 reviews; pr '.headRefOid = "newer"'; selected "CI の後に push があれば見ない" go=false
 pr '.isDraft = true'; selected "下書きは見ない" go=false
 pr '.baseRefName = "other"'; selected "main 向けでなければ見ない" go=false
@@ -128,7 +131,7 @@ finding() { # finding <行> [問題] [影響の種類]
 post() { # post <説明> <期待する終了コード> : 標準入力の指摘を書き込む
   jq -s '{summary: "まとめ", findings: .}' > "$work/tmp/handoff/review.json"
   rm -f "$work/posted.json"
-  HEAD_SHA=new ROUND="${ROUND:-1}" bash "$scripts/post-review.sh" > "$work/out" 2>&1
+  HEAD_SHA=new ROUND="${ROUND:-1}" MANUAL="${MANUAL:-false}" bash "$scripts/post-review.sh" > "$work/out" 2>&1
   check "$1" "$2" "$?"
 }
 posted() { jq -r "$1" "$work/posted.json" 2> /dev/null || echo なし; }
@@ -150,6 +153,8 @@ missing=$(while IFS= read -r impact; do grep -qF "| $impact |" "$scripts/../../w
 check "説明の表にも、すべての種類がある" "" "$missing"
 : | ROUND=2 post "指摘がなくても書き込む" 0
 check "指摘なしと、自動レビューの終わりを知らせる" true "$(posted '.body | contains("指摘なし") and contains("これで終わりです")')"
+: | ROUND=2 MANUAL=true post "手動の実行の結果を書き込む" 0
+check "手動の実行と分かる見出しと印を書き、終わりの案内は書かない" "## AI レビュー（手動の実行）: 指摘なし/true/false" "$(posted '(.body | split("\n")[0]) + "/" + (.body | contains(env.MANUAL_MARKER) | tostring) + "/" + (.body | contains("これで終わりです") | tostring)')"
 for i in $(seq 12); do finding 2 "$i"; done | post "12件" 0
 check "10件で止め、残りがあることを知らせる" "10/true" "$(posted '(.comments | length | tostring) + "/" + (.body | contains("10件を超えた") | tostring)')"
 finding 2 '@someone が actions/checkout@v7 を使う' | post "@ を含む指摘" 0
