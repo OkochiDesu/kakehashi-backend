@@ -4,7 +4,7 @@
 
 `kakehashi-ai` は、Claude が GitHub に投稿するときの身分として使う GitHub App です。App の権限で投稿すると、人間のアカウントではなく `kakehashi-ai[bot]` と表示されます。
 
-自動実装（`.github/workflows/ai-implement.yml`）と、手元の Claude Code の投稿で使います。PR のレビューには、別の App を使います（[レビュー用の App](#レビュー用の-app)）。
+自動実装（`.github/workflows/ai-implement.yml`）、指摘への自動の対応（`ai-fix.yml`）、手元の Claude Code の投稿で使います。PR のレビューには、別の App を使います（[レビュー用の App](#レビュー用の-app)）。
 
 ## 仕組み
 
@@ -35,7 +35,7 @@
 
 | 使う場所 | 置き場所 |
 | --- | --- |
-| 自動実装 | Environment `ai-publish` のシークレット `KAKEHASHI_AI_PRIVATE_KEY` |
+| 自動実装と、指摘への自動の対応 | Environment `ai-publish` のシークレット `KAKEHASHI_AI_PRIVATE_KEY` |
 | 手元の Claude Code | devcontainer の `~/.config/gh/kakehashi-ai.pem`。このフォルダは、コンテナを作り直しても残る |
 
 手元に置くときは、Windows の PowerShell で次を実行します。ファイルの場所は、実際のものに変えてください。

@@ -10,7 +10,7 @@
 #   きっかけ: ai-review.yml の publish ジョブ。review ジョブの成果物を受け取った後
 #     1. トークンや秘密鍵の形をした文字列があれば、公開せずに止める
 #     2. レビューの間に新しい push があれば、書かずに終わる
-#     3. 指摘を、差分にある行へのコメントにする。差分にない行への指摘は、レビューの本文に書く
+#     3. 「影響の種類」から重大度を決め、指摘を重大度の順に並べ、決まった見出しの形に直す。差分にある行へのコメントにし、差分にない行への指摘は、レビューの本文に書く
 #     4. 1つのレビューとしてまとめて書き込む
 #
 # 使い方: bash .github/scripts/ai-review/post-review.sh
@@ -48,10 +48,24 @@ jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA
   --argjson round "$ROUND" --argjson max "$MAX_REVIEWS" '
   # 「@名前」で無関係の人に通知しないように、間に見えない文字を入れる
   def safe: gsub("(?<a>^|[^A-Za-z0-9_/`.-])@(?<b>[A-Za-z0-9])"; "\(.a)@\u200b\(.b)");
-  def text: "**[\(.severity)] \(.title | safe)**\n\n\(.body | safe)";
+  # Claude が選んだ「影響の種類」から、重大度を決める。種類の説明は ai-review.yml の指示にあり、一覧は README.md にもある
+  def severity: {
+      "情報漏えい・不正な操作": "high", "確認のすり抜け": "high", "データの消失": "high", "主な機能の停止": "high",
+      "条件付きの誤動作": "medium", "誤った案内": "medium", "依頼とのずれ": "medium", "試験の不足": "medium",
+      "文書の誤り": "low", "ルール違反": "low"
+    }[.] // error("知らない影響の種類: \(.)");
+  def level: {high: "High（高）", medium: "Medium（中）", low: "Low（低）"}[.];
+  def list: map("- " + (safe | gsub("\\s*\n\\s*"; " ") | gsub("</?details>"; ""))) | join("\n");
+  def text: "### \(.severity | level): \(.title | safe)\n\n**影響**: \(.impact)\n\n"
+    + "**問題**\n\n\(.problem | safe)\n\n**起きる場面**\n\n\(.scenario | safe)\n\n**直し方**\n\n\(.fix | safe)\n\n"
+    # 直す AI は、この項目を作業の範囲と終わりの基準にする（ai-fix.yml の指示）
+    + "<details>\n<summary>直す AI への指示（変える場所と、完了の条件）</summary>\n\n"
+    + "**変える場所**\n\n\(.targets | list)\n\n**完了の条件**\n\n\(.done | list)\n\n</details>";
   ($lines | split("\n") | map(select(. != "") | {(.): true}) | add // {}) as $valid
   | $review[0] as $r
-  | [$r.findings[:10][] | . + {inline: ($valid["\(.path)\t\(.line)"] // false)}] as $findings
+  | {high: 0, medium: 1, low: 2} as $order
+  | ($r.findings | map(. + {severity: (.impact | severity)}) | sort_by($order[.severity])) as $sorted
+  | [$sorted[:10][] | . + {inline: ($valid["\(.path)\t\(.line)"] // false)}] as $findings
   | [$findings[] | select(.inline | not)] as $others
   | {
       commit_id: $sha,
@@ -60,7 +74,13 @@ jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA
       body: (
         "## AI レビュー（\($round)回目）: "
         + (if ($findings | length) == 0 then "指摘なし" else "指摘 \($findings | length)件" end)
-        + "\n\n\($r.summary | safe)\n"
+        + "\n\n"
+        + (if ($findings | length) > 0 then
+            "| 重大度 | 件数 | 内容 |\n| --- | --- | --- |\n"
+            + ([("high", "medium", "low") as $s | [$findings[] | select(.severity == $s)] | select(length > 0)
+                | "| \($s | level) | \(length) | \(map(.title | safe | gsub("\\|"; "\\|") | gsub("\\s*\n\\s*"; " ")) | join("<br>")) |\n"] | join("")) + "\n"
+          else "" end)
+        + "\($r.summary | safe)\n"
         + (if ($others | length) > 0 then
             "\n### 差分にない行への指摘\n\n" + ([$others[] | "`\(.path):\(.line)`\n\n\(text)\n"] | join("\n"))
           else "" end)
