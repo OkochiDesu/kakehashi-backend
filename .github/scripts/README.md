@@ -1,13 +1,23 @@
 # .github/scripts/
 
-[ai-implement.yml](../workflows/ai-implement.yml) が呼び出すシェルスクリプト。ワークフローには順番、権限、シークレットを書き、処理の中身はここに書きます。
+ワークフローが呼び出すシェルスクリプト。ワークフローには順番、権限、シークレットを書き、処理の中身はここに書きます。
+
+## 名前の付け方
+
+- 呼び出すワークフローと同じ名前のフォルダに入れます（例: `ai-implement.yml` → `ai-implement/`）。ワークフローが増えても、名前が重なりません。
+- ファイル名は「何をするか」が分かる、動詞で始まる名前にします（例: `create-pr.sh`）。`run.sh` のような、目的の分からない名前は付けません。
+- 試験は `test-<ワークフローの名前>.sh` とし、同じフォルダに置きます。
+
+## ai-implement/
+
+[ai-implement.yml](../workflows/ai-implement.yml) が使います。
 
 | ファイル | 呼び出すジョブ | 内容 |
 | --- | --- | --- |
-| [read-issue.sh](read-issue.sh) | `implement`（Claude が動く前） | Issue を読み込む。回答欄が空なら止める |
-| [publish.sh](publish.sh) | `publish` | 変更を検査し、コミットして PR を作る |
-| [create-followups.sh](create-followups.sh) | `publish`（`publish.sh` から） | Claude の報告から確認用の Issue を作る |
-| [tests/run.sh](tests/run.sh) | なし（手元で実行する） | 上の3つと、成果物の検査を試す |
+| [read-issue.sh](ai-implement/read-issue.sh) | `implement`（Claude が動く前） | Issue を読み込む。回答欄が空なら止める |
+| [create-pr.sh](ai-implement/create-pr.sh) | `publish` | 変更を検査し、コミットして PR を作る |
+| [create-followup-issues.sh](ai-implement/create-followup-issues.sh) | `publish`（`create-pr.sh` から） | Claude の報告から確認用の Issue を作る |
+| [test-ai-implement.sh](ai-implement/test-ai-implement.sh) | なし（手元で実行する） | 上の3つと、成果物の検査を試す |
 
 ## ここに出さない処理
 
@@ -18,5 +28,5 @@
 変更したら実行します。`gh` を偽のコマンドに置き換えるので、GitHub には何も書き込みません。数秒で終わります。
 
 ```bash
-bash .github/scripts/tests/run.sh
+bash .github/scripts/ai-implement/test-ai-implement.sh
 ```

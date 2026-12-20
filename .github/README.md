@@ -9,7 +9,7 @@ CI/CD と、「Issue を登録すると Claude Code が実装して PR を作る
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
 ├── dependabot.yml             外部の Action の更新を月1回調べる設定
 ├── actions/setup-toolchain/   上記2ワークフローが共有する「JDKを入れる」処理
-├── scripts/                   ai-implement.yml が呼び出すシェルスクリプトと、その試験
+├── scripts/                   ワークフローが呼び出すシェルスクリプト（ワークフローごとにフォルダを分ける）
 └── ISSUE_TEMPLATE/ai-task.yml  AI に作業を頼むときのIssueフォーム
 ```
 

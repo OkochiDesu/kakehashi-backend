@@ -3,7 +3,7 @@
 # 書くことがなければ、何も出力しない。作れなかったものがあれば、残りを作った後で失敗（終了コード 1）にする。
 # Claude 自身には gh コマンドを渡さず、このスクリプトだけで Issue を作る。
 #
-# 使い方: create-followups.sh <ファイルのフォルダ> <報告の元（PR の URL など）> <元の Issue のタイトル>
+# 使い方: create-followup-issues.sh <ファイルのフォルダ> <報告の元（PR の URL など）> <元の Issue のタイトル>
 # 使う環境変数: GH_TOKEN、ISSUE_NUMBER、RUNNER_TEMP と、GitHub Actions が用意する GITHUB_*
 set -eu
 

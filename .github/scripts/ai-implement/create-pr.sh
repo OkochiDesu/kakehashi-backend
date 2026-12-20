@@ -43,7 +43,7 @@ run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
 followup_comment="$RUNNER_TEMP/followup-comment.md"
 followup_failed=0
 create_followups() {
-  bash .github/scripts/create-followups.sh "$handoff/followups" "$1" "$title" > "$followup_comment" || followup_failed=1
+  bash .github/scripts/ai-implement/create-followup-issues.sh "$handoff/followups" "$1" "$title" > "$followup_comment" || followup_failed=1
 }
 
 if [ ! -s "$patch" ]; then

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# .github/scripts/ と、ai-implement.yml の「成果物にトークンが含まれていないか調べる」を試す。
+# このフォルダのスクリプトと、ai-implement.yml の「成果物にトークンが含まれていないか調べる」を試す。
 # gh を偽のコマンドに置き換え、一時フォルダの中だけで動くので、GitHub には何も書き込まない。
 #
-# 使い方: bash .github/scripts/tests/run.sh
+# 使い方: bash .github/scripts/ai-implement/test-ai-implement.sh
 set -u
 
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -45,7 +45,7 @@ esac
 GH
 chmod +x "$work/bin/gh"
 
-# 新しいリポジトリと受け渡しのフォルダを用意する。続けて handoff の中身を作り、publish を呼ぶ
+# 新しいリポジトリと受け渡しのフォルダを用意する。続けて handoff の中身を作り、create_pr を呼ぶ
 setup() {
   dir="$work/$1"
   handoff="$dir/tmp/handoff"
@@ -60,53 +60,53 @@ setup() {
 save_patch() { git add -A && git diff --cached --binary > "$handoff/changes.patch" && git reset -q --hard; }
 change_docs() { echo x >> docs/TODO.md; git rm -q docs/notes/README.md; save_patch; }
 followup() { mkdir -p "$handoff/followups"; cat > "$handoff/followups/$1"; }
-publish() { # publish <Issue のタイトル>
+create_pr() { # create_pr <Issue のタイトル>
   LOG="$dir/log"
   : > "$LOG"
-  LOG="$LOG" ISSUE_TITLE="$1" RUNNER_TEMP="$dir/tmp" PATH="$work/bin:$PATH" bash "$root/.github/scripts/publish.sh" > "$dir/out" 2>&1
+  LOG="$LOG" ISSUE_TITLE="$1" RUNNER_TEMP="$dir/tmp" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/create-pr.sh" > "$dir/out" 2>&1
   status=$?
   created=$(grep -c '^>>> gh issue create' "$LOG")
 }
 log_has() { if grep -qF -- "$1" "$LOG"; then echo あり; else echo なし; fi; }
 
 echo "--- PR を作る"
-setup normal; change_docs; publish "[AI] 手順を消す"
+setup normal; change_docs; create_pr "[AI] 手順を消す"
 check "確認なし: 成功する" "0/0" "$status/$created"
 check "タイトルから [AI] を除く" あり "$(log_has '--title AI: 手順を消す --body-file')"
 check "ファイルの削除もコミットする" "docs/notes/README.md" "$(git -C "$dir/origin.git" show --diff-filter=D --name-only --format= ai/test)"
-setup prefix; change_docs; publish "要確認: [AI] 手順"
+setup prefix; change_docs; create_pr "要確認: [AI] 手順"
 check "続いている接頭辞をまとめて除く" あり "$(log_has '--title AI: 手順 --body-file')"
-setup nochange; publish t
+setup nochange; create_pr t
 check "変更も確認もなし: 再実行を案内する" "0/あり" "$status/$(log_has '再実行してください')"
-setup github; echo x >> .github/README.md; save_patch; publish t
+setup github; echo x >> .github/README.md; save_patch; create_pr t
 check ".github/ の変更: 何も公開せずに止まる" "1/" "$status/$(cat "$LOG")"
 
 echo "--- 確認用の Issue を作る"
-setup one; change_docs; followup 1.md < .github/followup-issue.md; publish t
+setup one; change_docs; followup 1.md < .github/followup-issue.md; create_pr t
 check "1件: Issue を作り、PR で知らせる" "0/1/あり" "$status/$created/$(log_has '- https://example.com/issues/1')"
 check "見出しがそろっていれば警告しない" なし "$(log_has '見出しがありませんでした')"
-setup only; followup 1.md < .github/followup-issue.md; publish t
+setup only; followup 1.md < .github/followup-issue.md; create_pr t
 check "変更なしで1件: 確認用の Issue へ案内する" "0/1/なし" "$status/$created/$(log_has '再実行してください')"
-setup many; change_docs; for i in 1 2 3 4 5 6 7; do echo "# t$i" | followup "$i.md"; done; publish t
+setup many; change_docs; for i in 1 2 3 4 5 6 7; do echo "# t$i" | followup "$i.md"; done; create_pr t
 check "7件: 5件で止め、残りがあることを知らせる" "0/5/あり" "$status/$created/$(log_has '5件を超えた')"
-setup empty; change_docs; echo なし | followup 1.md; echo なし。 | followup 2.md; printf ' \n\n' | followup 3.md; : | followup 4.md; publish t
+setup empty; change_docs; echo なし | followup 1.md; echo なし。 | followup 2.md; printf ' \n\n' | followup 3.md; : | followup 4.md; create_pr t
 check "「なし」や空だけのファイル: 作らない" "0/0" "$status/$created"
-setup fail; change_docs; for i in 1 2 3; do echo "# t$i" | followup "$i.md"; done; FAIL_AT=2 publish t
+setup fail; change_docs; for i in 1 2 3; do echo "# t$i" | followup "$i.md"; done; FAIL_AT=2 create_pr t
 check "2件目の作成に失敗: 残りを作り、知らせてから失敗にする" "1/2/あり/あり" "$status/$created/$(log_has '- https://example.com/issues/3')/$(log_has 'Issue を作れませんでした: t2')"
-setup allfail; echo "# t1" | followup 1.md; FAIL_AT=1 publish t
+setup allfail; echo "# t1" | followup 1.md; FAIL_AT=1 create_pr t
 check "すべて作成に失敗: Issue へ案内しない" "1/0/なし" "$status/$created/$(log_has '次の Issue で判断し')"
 
 echo "--- 公開する前の検査"
-setup token; change_docs; echo "$fake_token" | followup 1.md; publish t
+setup token; change_docs; echo "$fake_token" | followup 1.md; create_pr t
 check "中身にトークンの形" "1/" "$status/$(cat "$LOG")"
-setup name; change_docs; echo x | followup "$fake_token.md"; publish t
+setup name; change_docs; echo x | followup "$fake_token.md"; create_pr t
 check "ファイル名にトークンの形" "1/" "$status/$(cat "$LOG")"
-setup unreadable; change_docs; echo x | followup 1.md; chmod 000 "$handoff/followups/1.md"; publish t
+setup unreadable; change_docs; echo x | followup 1.md; chmod 000 "$handoff/followups/1.md"; create_pr t
 check "読み取れないファイル" "1/" "$status/$(cat "$LOG")"
 
 echo "--- 回答欄"
 read_issue() { # read_issue <本文のファイル>
-  ISSUE_BODY="$1" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/output" PATH="$work/bin:$PATH" bash "$root/.github/scripts/read-issue.sh" > /dev/null 2>&1
+  ISSUE_BODY="$1" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/output" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/read-issue.sh" > /dev/null 2>&1
   echo $?
 }
 answer() { # answer <説明> : 直前に作った Issue の本文で、未回答なら止まり、回答すれば進むことを確かめる
@@ -119,11 +119,11 @@ answer() { # answer <説明> : 直前に作った Issue の本文で、未回答
   sed 's/$/\r/' "$dir/body.md" > "$dir/crlf.md"
   check "$1: GitHub の画面で編集した本文（CRLF）でも止まる" 1 "$(read_issue "$dir/crlf.md")"
 }
-setup form; followup 1.md < .github/followup-issue.md; publish t; answer "ひな形どおり"
-setup crlf; sed 's/$/\r/' .github/followup-issue.md | followup 1.md; publish t; answer "AI が CRLF で書いた"
-setup space; sed 's/^### .*/&  /' .github/followup-issue.md | followup 1.md; publish t; answer "見出しの末尾に空白"
-setup short; sed '/^### 目的/,$d' .github/followup-issue.md | followup 1.md; publish t; answer "「補足:」で終わる"
-setup missing; printf '# t\n\n### 目的\nx\n' | followup 1.md; publish t; answer "回答欄を書き忘れた"
+setup form; followup 1.md < .github/followup-issue.md; create_pr t; answer "ひな形どおり"
+setup crlf; sed 's/$/\r/' .github/followup-issue.md | followup 1.md; create_pr t; answer "AI が CRLF で書いた"
+setup space; sed 's/^### .*/&  /' .github/followup-issue.md | followup 1.md; create_pr t; answer "見出しの末尾に空白"
+setup short; sed '/^### 目的/,$d' .github/followup-issue.md | followup 1.md; create_pr t; answer "「補足:」で終わる"
+setup missing; printf '# t\n\n### 目的\nx\n' | followup 1.md; create_pr t; answer "回答欄を書き忘れた"
 printf '### 目的\nx\n' > "$dir/plain.md"
 check "回答欄のない普通の Issue は進む" 0 "$(read_issue "$dir/plain.md")"
 
