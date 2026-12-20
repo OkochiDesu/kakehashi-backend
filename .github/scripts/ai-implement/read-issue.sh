@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Issue を読み込み、タイトルと本文をステップの出力に渡す（ai-implement.yml の implement ジョブ）。
+# Issue を読み込み、タイトルと本文を、ステップの出力と .ai/review/issue.md に書く（ai-implement.yml の implement ジョブ）。
 # Claude が動く前に実行する。
 #
 # 使う環境変数: GH_TOKEN、ISSUE_NUMBER、RUNNER_TEMP、GITHUB_OUTPUT
@@ -27,3 +27,7 @@ delim="EOF_$(openssl rand -hex 8)"
   jq -r '.body // ""' "$RUNNER_TEMP/issue.json"
   echo "$delim"
 } >> "$GITHUB_OUTPUT"
+
+# レビュー役（.claude/agents/goldfish-review.md）が、依頼の内容をそのまま読めるようにする。.ai/ はコミットされない
+mkdir -p .ai/review
+jq -r '"# " + .title + "\n\n" + (.body // "")' "$RUNNER_TEMP/issue.json" > .ai/review/issue.md

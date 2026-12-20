@@ -80,6 +80,7 @@ jobs:
         run: bash .github/scripts/ai-implement/read-issue.sh
 
       - name: Claude Code で成果物を作る
+        id: claude
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -97,11 +98,39 @@ jobs:
             - リポジトリの CLAUDE.md のルールに従ってください。
             - Issue に「回答欄」があれば、チェックの付いた選択肢と補足が人間の決定です。それに従ってください。
             - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、1件につき1つのファイルを .ai/followups/1.md、.ai/followups/2.md のように作って書いてください。形式は .github/followup-issue.md に合わせ、見出しは変えないでください。「回答欄」は人間が記入する場所なので、選択肢の名前だけを書き換え、チェックは付けず、補足も空のままにしてください。後続の処理が、1つのファイルから1つの Issue を作ります。書くことがなければ、ファイルを作らないでください。
-            - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「見てほしい点」「変更したファイル」「やったこと」の3つにしてください。「見てほしい点」には、この PR をマージしてよいかを決めるために見てほしいことだけを、重要な順に書いてください。なければ「なし」と書いてください。マージした後に人間が決めることや、次の作業が必要になることは、ここではなく .ai/followups/ に書いてください（PR をマージすると見えなくなり、次の作業につながらないため）。選択肢の報告を頼まれたときも同じです。
+            - ファイルを変更したら、要約を書く前に、次の「レビュー」を行ってください。ファイルを変更していなければ、行いません。
+            - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「見てほしい点」「変更したファイル」「やったこと」「別の Claude によるレビュー」の4つにしてください。「見てほしい点」には、この PR をマージしてよいかを決めるために見てほしいことだけを、重要な順に書いてください。なければ「なし」と書いてください。マージした後に人間が決めることや、次の作業が必要になることは、ここではなく .ai/followups/ に書いてください（PR をマージすると見えなくなり、次の作業につながらないため）。選択肢の報告を頼まれたときも同じです。
             - 要約は PR の本文として、.ai/followups/ のファイルは Issue として、人間が読みます。書く前に tech-writing スキル（.claude/skills/tech-writing/SKILL.md）を読み、それに従ってください。
+
+            ## レビュー
+            あなたの経緯を知らない別の Claude に、変更を確かめさせます。最大2往復です。
+            1. `git add -N . && git diff > .ai/review/changes.diff` で、差分をファイルに書く。
+            2. goldfish-review エージェントを呼び出す。渡す指示は「`.ai/review/issue.md` と `.ai/review/changes.diff` をレビューしてください」だけにし、あなたの考え、変更の説明、前回のレビューの結果は書かない。結果が返るまで待つ。
+            3. 報告された問題を、自分でもファイルを見て確かめる。正しければ直す。正しくない、または Issue の範囲外なら、直さずに理由を残す。
+            4. 3で直したときだけ、1と2をもう1回行う。2回目は、必ず新しいエージェントを呼び出し、1回目のエージェントを続けて使わない。2回目の後は、明らかな誤りだけを直し、3回目は行わない。
+            要約の「別の Claude によるレビュー」には、行った回数、見つかった問題と対応（直した、直さなかった理由）を書いてください。直さずに残った問題で、マージの判断に関わるものは「見てほしい点」にも書いてください。レビューできなかったときは、その理由を書いてください。
+          # 実装とレビューのどちらも sonnet を使う（レビュー役の指定は .claude/agents/goldfish-review.md）
           claude_args: |
-            --max-turns 30
+            --model sonnet
+            --max-turns 60
             --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**)"
+
+      # 上限やモデルを見直す材料にする。誰でも見られるので、数字だけを書く
+      - name: 使用量とレビューの回数を記録する
+        if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          jq -r '
+            (map(select(.type == "result")) | last) as $result
+            | [.[] | select(.type == "assistant") | .message.content[]?
+                | select(.type == "tool_use" and .input.subagent_type? == "goldfish-review")] as $reviews
+            | "| 項目 | 値 |", "| --- | --- |",
+              "| やり取りの回数（上限 60） | \($result.num_turns | tonumber) |",
+              "| レビューの回数（上限 2） | \($reviews | length) |",
+              "| API の料金に換算した使用量（実際の請求ではない） | $\($result.total_cost_usd | tonumber) |"
+          ' "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 変更内容と要約をファイルにまとめる
         run: |
