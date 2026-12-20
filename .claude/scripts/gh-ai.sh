@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # gh と git を、GitHub App「kakehashi-ai」の権限で実行する。投稿と push は kakehashi-ai[bot] の名前になる。
 #
+# 目的
+#   手元の Claude の投稿と push が人間の名前になると、人間の操作と見分けられず、自分の PR を自分で承認できない問題も起きる。
+#   bot の名前で行い、人間が承認できるようにする。
+#
 # 全体の流れ
 #
 #   きっかけ: 手元の Claude Code が、PR や Issue に投稿するときと push するとき

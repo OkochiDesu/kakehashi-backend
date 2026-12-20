@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # devcontainer を使えるように、権限、git、開発ツールを設定する。
 #
+# 目的
+#   コンテナを作り直すたびに手作業で設定すると、抜けや、人による違いが出る。
+#   作成時に自動で設定し、誰の環境も同じ状態にする。
+#
 # 全体の流れ
 #
 #   きっかけ: devcontainer の作成時に1回だけ（devcontainer.json の postCreateCommand）

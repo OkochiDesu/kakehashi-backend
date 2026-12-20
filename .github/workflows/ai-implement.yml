@@ -1,5 +1,9 @@
 # Issue に「03_Workflows実行依頼」ラベルを付けると、Claude Code が変更を作り、PR を作る。
 #
+# 目的
+#   人間が実装の途中に入らず、Issue で頼むことと、PR の確認だけを行えるようにする。
+#   Issue の内容や Claude の誤りでリポジトリを壊さないように、Claude には読み取りの権限だけを渡し、書き込みは別のジョブで行う。
+#
 # 全体の流れ（図と設計の理由は .github/workflows/README.md）
 #
 #   きっかけ: 「03_Workflows実行依頼」ラベルを付ける、または Issue 番号を指定した手動の実行

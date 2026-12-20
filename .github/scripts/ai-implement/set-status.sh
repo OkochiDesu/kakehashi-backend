@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Issue の状態を表すラベルを、指定した1つに付け替える。
 #
+# 目的
+#   状態のラベルを別々の場所で付け外しすると、2つ付いたり、古いものが残ったりして、今の状態が分からなくなる。
+#   付け替えを1か所にまとめ、いつも1つだけにする。
+#
 # 全体の流れ
 #
 #   きっかけ: ai-implement.yml の start と finish、confirm-start.sh、label-new-issue.yml

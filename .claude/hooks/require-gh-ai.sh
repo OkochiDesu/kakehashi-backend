@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Claude が gh で PR や Issue に投稿しようとしたら止め、gh-ai.sh（bot の名前で投稿する）を使うよう Claude に伝える。
 #
+# 目的
+#   手元の Claude が gh をそのまま使うと、人間のアカウントで投稿され、誰が書いたか分からなくなる。
+#   ルールに書くだけでは忘れることがあるので、仕組みで止める。
+#
 # 全体の流れ
 #
 #   きっかけ: Claude が Bash でコマンドを実行する直前（.claude/settings.json の PreToolUse）
