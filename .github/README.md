@@ -6,8 +6,10 @@ CI/CD と、「Issue に『03_Workflows実行依頼』ラベルを付けると C
 .github/
 ├── workflows/                 GitHub Actions のワークフロー本体
 │   ├── ai-implement.yml         Issue → Claude Code → PR の自動化
+│   ├── ci.yml                   すべての PR で、スクリプト、ワークフロー、文書を検査する
 │   ├── label-new-issue.yml      人間が登録した Issue を「01_作成中」にする
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
+├── actionlint.yaml            ワークフローの検査で、対象から外すもの
 ├── dependabot.yml             外部の Action の更新を月1回調べる設定
 ├── actions/setup-toolchain/   ワークフローが共有する「JDKを入れる」処理
 ├── scripts/                   ワークフローが呼び出すシェルスクリプト（ワークフローごとにフォルダを分ける）

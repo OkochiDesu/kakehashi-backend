@@ -1,6 +1,6 @@
 # すべての PR で動かす検査。1つでも失敗したら、PR の画面に失敗と表示する。
 #
-#   1. ワークフローの書き方     … actionlint（中のシェルスクリプトは shellcheck で調べる）
+#   1. ワークフローの書き方     … actionlint（中のシェルスクリプトは shellcheck で調べる）。対象外にしたものは .github/actionlint.yaml
 #   2. シェルスクリプトの書き方 … shellcheck
 #   3. スクリプトの試験         … scripts/ の test-*.sh
 #   4. 文書のリンク切れと、目次への載せ忘れ … scripts/ci/check-docs.sh
@@ -52,7 +52,8 @@ jobs:
 
       - name: シェルスクリプトの書き方を調べる
         if: ${{ !cancelled() }}
-        run: git ls-files -z -- '*.sh' '.githooks/*' | xargs -0 shellcheck
+        # 一番軽い「参考」（info と style）は、意図した書き方も指摘するので出さない
+        run: git ls-files -z -- '*.sh' '.githooks/*' | xargs -0 shellcheck --severity=warning
 
       - name: スクリプトの試験を行う
         if: ${{ !cancelled() }}
