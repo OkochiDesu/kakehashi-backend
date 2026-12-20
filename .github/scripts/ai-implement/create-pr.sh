@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Claude が書いた変更を検査し、コミットして PR を作る（ai-implement.yml の publish ジョブ）。
+# 書き込みの権限を持つので、main から取り出したこのファイルだけを実行し、Claude の変更は作業フォルダに展開しない。
+#
+# 使う環境変数: GH_TOKEN、ISSUE_NUMBER、BRANCH、BASE_BRANCH、RUNNER_TEMP と、GitHub Actions が用意する GITHUB_*
+set -eu
+
+handoff="$RUNNER_TEMP/handoff"
+patch="$handoff/changes.patch"
+summary="$handoff/summary.md"
+
+# ファイル名も調べる（成果物をダウンロードした人に見えるため）
+names="$RUNNER_TEMP/names.txt"
+find "$handoff" > "$names"
+
+# 見つからなかったとき（grep の終了コードが 1）だけ先へ進む。読み取りに失敗したとき（2 以上）も止める
+stop_if_found() {
+  local message="$1" status=0
+  shift
+  grep -rqa "$@" || status=$?
+  if [ "$status" -eq 0 ]; then
+    echo "::error::${message}"
+    exit 1
+  elif [ "$status" -ne 1 ]; then
+    echo "::error::成果物を調べられなかったため、中止しました"
+    exit 1
+  fi
+}
+
+# トークンや秘密鍵の形をした文字列があれば、公開せずに止める（implement の検査との二重の確認）
+stop_if_found "成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました" \
+  -E 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+  "$handoff" "$names"
+
+# 先頭の「[AI]」と「要確認:」は、PR のタイトルでは重複するので除く
+title=$(gh issue view "$ISSUE_NUMBER" --json title --jq '.title')
+title=$(printf '%s' "$title" | sed -E 's/^((\[AI\]|要確認:)[[:space:]]*)+//')
+title="${title:-Issue #${ISSUE_NUMBER} の対応}"
+
+run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+# 確認が必要な点から Issue を作り、知らせる文を $followup_comment に書く。作れなかったものがあっても先へ進み、最後に失敗にする
+followup_comment="$RUNNER_TEMP/followup-comment.md"
+followup_failed=0
+create_followups() {
+  bash .github/scripts/ai-implement/create-followup-issues.sh "$handoff/followups" "$1" "$title" > "$followup_comment" || followup_failed=1
+}
+
+if [ ! -s "$patch" ]; then
+  create_followups "ファイルの変更なし"
+  comment="$RUNNER_TEMP/comment.md"
+  {
+    echo "AI が作業しましたが、ファイルの変更はありませんでした。"
+    echo
+    if [ -s "$followup_comment" ]; then
+      cat "$followup_comment"
+    else
+      echo "Issue の内容を見直し、Actions の「AI implement from issue」から Issue 番号を指定して再実行してください。"
+    fi
+  } > "$comment"
+  gh issue comment "$ISSUE_NUMBER" --body-file "$comment"
+  exit "$followup_failed"
+fi
+
+# コミット対象（インデックス）にだけ取り込み、作業フォルダのファイルは書き換えない
+git switch -c "$BRANCH"
+git apply --cached "$patch"
+
+if ! git diff --cached --quiet -- .github; then
+  echo "::error::.github/ 配下の変更が含まれているため、中止しました"
+  exit 1
+fi
+
+git config user.name "kakehashi-ai[bot]"
+git config user.email "370975753+kakehashi-ai[bot]@users.noreply.github.com"
+git commit -m "AI: ${title} (#${ISSUE_NUMBER})"
+git push origin "HEAD:refs/heads/${BRANCH}"
+
+body="$RUNNER_TEMP/pr-body.md"
+{
+  echo "Closes #${ISSUE_NUMBER}"
+  echo
+  cat "$summary"
+  echo
+  echo "---"
+  echo "この PR は GitHub Actions 上の Claude Code が作成しました（[実行ログ](${run_url})）。マージ前に内容を確認してください。"
+} > "$body"
+
+pr_url=$(gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "AI: ${title}" --body-file "$body" --assignee "$GITHUB_TRIGGERING_ACTOR")
+gh issue comment "$ISSUE_NUMBER" --body "PR を作成しました: ${pr_url}"
+
+# 人間は PR だけを見ればよいように、作った Issue は PR で知らせる
+create_followups "$pr_url"
+if [ -s "$followup_comment" ]; then
+  gh pr comment "$pr_url" --body-file "$followup_comment"
+fi
+exit "$followup_failed"
