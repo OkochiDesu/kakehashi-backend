@@ -59,6 +59,7 @@ PR の指摘への対応を自動で始める仕組みと、影響の小さい P
 ### Claude の権限と、従うルール
 
 - Claude Code を動かすジョブには読み取り専用のトークンだけを渡し、`git commit` / `git push` / `gh` コマンドの実行も禁止しています。コミット・push・PR 作成・Issue 操作は、すべて別ジョブのスクリプトが行います（詳細: [.github/workflows/README.md](.github/workflows/README.md)）。
+- PR を出す前に、変更を作った経緯を知らない別の Claude が変更を確かめます（最大2往復）。結果は PR の「別の Claude によるレビュー」に書かれます。
 - 自動実装の Claude は、`main` にある [CLAUDE.md](CLAUDE.md) に従います。マージ前の変更は反映されません。手元の Claude Code は、開いているブランチの CLAUDE.md に従います。
 
 ## Issue の使い方
