@@ -48,6 +48,7 @@ jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA
   --argjson round "$ROUND" --argjson max "$MAX_REVIEWS" '
   # 「@名前」で無関係の人に通知しないように、間に見えない文字を入れる
   def safe: gsub("(?<a>^|[^A-Za-z0-9_/`.-])@(?<b>[A-Za-z0-9])"; "\(.a)@\u200b\(.b)");
+  # 判断の基準は ai-review.yml の指示（severity）にあり、Claude が選ぶ。ここでは表示の名前に変えるだけ
   def level: {high: "High（高）", medium: "Medium（中）", low: "Low（低）"}[.];
   def list: map("- " + (safe | gsub("\\s*\n\\s*"; " ") | gsub("</?details>"; ""))) | join("\n");
   def text: "### \(.severity | level): \(.title | safe)\n\n"
