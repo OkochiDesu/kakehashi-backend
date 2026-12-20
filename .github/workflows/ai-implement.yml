@@ -84,9 +84,9 @@ jobs:
             ## 守ること
             - 作業はファイルの作成と編集だけにしてください。git commit、git push、PR の作成は後続のジョブが行うので、実行しないでください。
             - リポジトリの CLAUDE.md のルールに従ってください。
-            - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、要約の「確認したい点」に書いてください（内容があれば後続の処理がフォローアップの Issue を自動で作成します）。
-            - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「見てほしい点」「変更したファイル」「やったこと」「確認したい点」の4つにしてください。「見てほしい点」には、PR を見る人に判断してほしいことを重要な順に書き、なければ「なし」と書いてください。
-            - 要約は人間が PR の本文として読みます。書く前に tech-writing スキル（.claude/skills/tech-writing/SKILL.md）を読み、それに従ってください。
+            - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、1件につき1つのファイルを .ai/followups/1.md、.ai/followups/2.md のように作って書いてください。形式は .github/followup-issue.md に合わせ、見出しは変えないでください。後続の処理が、1つのファイルから1つの Issue を作ります。書くことがなければ、ファイルを作らないでください。
+            - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「見てほしい点」「変更したファイル」「やったこと」の3つにしてください。「見てほしい点」には、PR を見る人に判断してほしいことを重要な順に書き、なければ「なし」と書いてください。
+            - 要約は PR の本文として、.ai/followups/ のファイルは Issue として、人間が読みます。書く前に tech-writing スキル（.claude/skills/tech-writing/SKILL.md）を読み、それに従ってください。
           claude_args: |
             --max-turns 30
             --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**)"
@@ -102,6 +102,11 @@ jobs:
             rmdir .ai 2> /dev/null || true
           else
             echo "（要約は作成されませんでした）" > "$out/summary.md"
+          fi
+
+          # 確認が必要な点（1ファイルが1つの Issue になる）。なければフォルダは作られない
+          if [ -d .ai/followups ]; then
+            mv .ai/followups "$out/followups"
           fi
 
           git add -A
@@ -188,46 +193,77 @@ jobs:
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
-          patch="$RUNNER_TEMP/handoff/changes.patch"
-          summary="$RUNNER_TEMP/handoff/summary.md"
+          handoff="$RUNNER_TEMP/handoff"
+          patch="$handoff/changes.patch"
+          summary="$handoff/summary.md"
 
           # トークンや秘密鍵の形をした文字列があれば、公開せずに止める（implement の検査との二重の確認）
-          if grep -qaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$patch" "$summary"; then
-            echo "::error::変更または要約に、トークンや秘密鍵のような文字列が含まれているため、中止しました"
+          if grep -rqaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$handoff"; then
+            echo "::error::成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました"
             exit 1
           fi
 
-          ISSUE_TITLE=$(gh issue view "$ISSUE_NUMBER" --json title --jq '.title')
+          # 先頭の「[AI]」と「要確認:」は、PR のタイトルでは重複するので除く
+          title=$(gh issue view "$ISSUE_NUMBER" --json title --jq '.title')
+          title=$(printf '%s' "$title" | sed -E 's/^(\[AI\]|要確認:)[[:space:]]*//')
+          title="${title:-Issue #${ISSUE_NUMBER} の対応}"
 
-          # 「確認したい点」の中身（判断できなかったこと・今回対応しなかったこと・
-          # 見つけたバグ）を抜き出す。中身があれば後でフォローアップの Issue を起票する。
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          # Claude が書いた確認が必要な点（1ファイル1件）から Issue を作り、一覧を $followup_list に書く。
           # Claude 自身には gh コマンドを渡さず、このスクリプト側だけで Issue を作る
-          confirm_points=$(awk '
-            /^#+[[:space:]].*確認したい点/ { capture=1; next }
-            /^#+[[:space:]]/ { if (capture) exit }
-            capture { print }
-          ' "$summary" | sed '/^[[:space:]]*$/d')
-
-          create_followup_issue() {
-            local extra_body="$1"
+          followup_list="$RUNNER_TEMP/followup-list.md"
+          : > "$followup_list"
+          create_followup_issues() {
+            local source="$1" max=5 count=0 file heading missing followup_title url
             local body="$RUNNER_TEMP/followup-body.md"
-            {
-              echo "Issue #${ISSUE_NUMBER}（${ISSUE_TITLE}）の実装中に AI が報告した、確認・判断待ちの点です。"
-              echo
-              echo "$confirm_points"
-              echo
-              echo "$extra_body"
-            } > "$body"
-            local followup_url
-            followup_url=$(gh issue create --title "要確認: ${ISSUE_TITLE} (#${ISSUE_NUMBER} より)" --body-file "$body")
-            gh issue comment "$ISSUE_NUMBER" --body "確認が必要な点があったため、Issue を作成しました: ${followup_url}"
+            for file in "$handoff"/followups/*.md; do
+              [ -s "$file" ] || continue
+              count=$((count + 1))
+              if [ "$count" -gt "$max" ]; then
+                echo "- ほかにもありますが、${max}件を超えたため Issue を作っていません（[実行ログ](${run_url})の成果物を確認してください）" >> "$followup_list"
+                break
+              fi
+
+              # 1行目の「# 」の後をタイトルにする。なければ元の Issue のタイトルを使う
+              followup_title=$(sed -nE '1s/^#[[:space:]]+//p' "$file")
+              {
+                echo "#${ISSUE_NUMBER} の作業中に、AI が報告した内容です（${source}）。"
+                echo
+                sed -E '1{/^#[[:space:]]/d}' "$file"
+                echo
+
+                # 見出しが足りなくても、報告を失わないように Issue は作り、足りないことを書く
+                missing=""
+                while IFS= read -r heading; do
+                  grep -qxF -- "$heading" "$file" || missing="${missing}「${heading#\#\#\# }」"
+                done < <(grep '^### ' .github/followup-issue.md)
+                if [ -n "$missing" ]; then
+                  echo "> AI が書いた内容に、次の見出しがありませんでした: ${missing}"
+                  echo
+                fi
+
+                echo "---"
+                echo "**進め方**: 決めたことを、この本文の「判断してほしいこと」に書き加えてください（コメントは AI に渡りません）。その後、[Actions の画面](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/ai-implement.yml)の「Run workflow」で、この Issue の番号を指定すると実装が始まります。対応しない場合は、この Issue を閉じてください。"
+              } > "$body"
+              url=$(gh issue create --title "要確認: ${followup_title:-$title}" --body-file "$body" --assignee "$GITHUB_TRIGGERING_ACTOR")
+              echo "- ${url}" >> "$followup_list"
+            done
           }
 
           if [ ! -s "$patch" ]; then
-            gh issue comment "$ISSUE_NUMBER" --body "AI が作業しましたが、ファイルの変更はありませんでした。Issue の内容を見直し、Actions の「AI implement from issue」から Issue 番号を指定して再実行してください。"
-            if [ -n "$confirm_points" ]; then
-              create_followup_issue "元の Issue #${ISSUE_NUMBER} 由来（ファイルの変更なし）"
-            fi
+            create_followup_issues "ファイルの変更なし"
+            comment="$RUNNER_TEMP/comment.md"
+            {
+              echo "AI が作業しましたが、ファイルの変更はありませんでした。Issue の内容を見直し、Actions の「AI implement from issue」から Issue 番号を指定して再実行してください。"
+              if [ -s "$followup_list" ]; then
+                echo
+                echo "確認が必要な点があったため、Issue を作成しました。"
+                echo
+                cat "$followup_list"
+              fi
+            } > "$comment"
+            gh issue comment "$ISSUE_NUMBER" --body-file "$comment"
             exit 0
           fi
 
@@ -242,15 +278,12 @@ jobs:
 
           git config user.name "kakehashi-ai[bot]"
           git config user.email "370975753+kakehashi-ai[bot]@users.noreply.github.com"
-          git commit -m "AI: ${ISSUE_TITLE} (#${ISSUE_NUMBER})"
+          git commit -m "AI: ${title} (#${ISSUE_NUMBER})"
           git push origin "HEAD:refs/heads/${BRANCH}"
 
-          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           body="$RUNNER_TEMP/pr-body.md"
           {
             echo "Closes #${ISSUE_NUMBER}"
-            echo
-            echo "## AI による作業の要約"
             echo
             cat "$summary"
             echo
@@ -258,11 +291,18 @@ jobs:
             echo "この PR は GitHub Actions 上の Claude Code が作成しました（[実行ログ](${run_url})）。マージ前に内容を確認してください。"
           } > "$body"
 
-          pr_url=$(gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "AI: ${ISSUE_TITLE}" --body-file "$body")
+          pr_url=$(gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "AI: ${title}" --body-file "$body" --assignee "$GITHUB_TRIGGERING_ACTOR")
           gh issue comment "$ISSUE_NUMBER" --body "PR を作成しました: ${pr_url}"
 
-          if [ -n "$confirm_points" ]; then
-            create_followup_issue "元の PR: ${pr_url}"
+          # 人間は PR だけを見ればよいように、作った Issue は PR で知らせる
+          create_followup_issues "$pr_url"
+          if [ -s "$followup_list" ]; then
+            {
+              echo "この PR とは別に、確認が必要な点があったため、Issue を作成しました。"
+              echo
+              cat "$followup_list"
+            } > "$RUNNER_TEMP/comment.md"
+            gh pr comment "$pr_url" --body-file "$RUNNER_TEMP/comment.md"
           fi
 
   # implement は読み取り専用で Issue にコメントできないため、失敗の通知は別のジョブで行う
