@@ -104,8 +104,9 @@ HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
 check "前の版が残っていなくても続ける" "0/なし" "$?/$([ -e .ai/review/since-last-review.diff ] && echo あり || echo なし)"
 
 echo "--- コメントを書く"
-finding() { # finding <行> [本文] [パス]
-  jq -n --argjson line "$1" --arg body "${2:-本文}" --arg path "${3:-日本語.txt}" '{path: $path, line: $line, severity: "高", title: "題", body: $body}'
+finding() { # finding <行> [問題] [重大度]
+  jq -n --argjson line "$1" --arg body "${2:-本文}" --arg severity "${3:-high}" \
+    '{path: "日本語.txt", line: $line, severity: $severity, title: "題\($line)", problem: $body, scenario: "場面", fix: "直す", targets: ["a.txt: 変える", "b.txt: 試す"], done: ["0 になる"]}'
 }
 post() { # post <説明> <期待する終了コード> : 標準入力の指摘を書き込む
   jq -s '{summary: "まとめ", findings: .}' > "$work/tmp/handoff/review.json"
@@ -120,6 +121,10 @@ check "差分にある行だけを、行へのコメントにする" "2,3" "$(po
 check "差分にない行への指摘は、本文に書く" true "$(posted '.body | contains("日本語.txt:99")')"
 check "承認ではなく、コメントとして書く" "COMMENT/new" "$(posted '.event + "/" + .commit_id')"
 check "1回目には、終わりの案内を書かない" false "$(posted '.body | contains("これで終わりです")')"
+{ finding 3 x low; finding 2 x medium; finding 3 x high; } | post "重大度が混ざっていても書き込む" 0
+check "重大度の高い順に並べ、見出しに書く" "### High（高）: 題3,### Medium（中）: 題2,### Low（低）: 題3" "$(posted '[.comments[].body | split("\n")[0]] | join(",")')"
+check "まとめに、重大度ごとの件数を書く" "| High（高） | 1 | 題3 |,| Medium（中） | 1 | 題2 |,| Low（低） | 1 | 題3 |" "$(posted .body | grep -E '^\| (High|Medium|Low)' | paste -sd,)"
+check "変える場所と完了の条件を、直す AI 向けに書く" "- a.txt: 変える,- b.txt: 試す,- 0 になる" "$(posted '.comments[0].body' | grep '^- ' | paste -sd,)"
 : | ROUND=2 post "指摘がなくても書き込む" 0
 check "指摘なしと、自動レビューの終わりを知らせる" true "$(posted '.body | contains("指摘なし") and contains("これで終わりです")')"
 for i in $(seq 12); do finding 2 "$i"; done | post "12件" 0
