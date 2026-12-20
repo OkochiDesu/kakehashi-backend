@@ -117,6 +117,10 @@ jobs:
       - name: Claude Code で成果物を作る
         id: claude
         uses: anthropics/claude-code-action@v1
+        env:
+          # レビュー役を裏で動かさず、必ず結果を待たせる。裏で動かすと Claude がいったん「終了」を返し、
+          # claude-code-action がそこで打ち切るため、レビューの結果が使われず、要約も作られない
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Claude GitHub App を使わず、このジョブのトークン（読み取り専用）で動かす
@@ -177,7 +181,11 @@ jobs:
             mv .ai/summary.md "$out/summary.md"
             rmdir .ai 2> /dev/null || true
           else
-            echo "（要約は作成されませんでした）" > "$out/summary.md"
+            # 要約は最後に書かせているので、なければ途中で終わっている。人間が気づけるように PR の先頭で知らせる
+            {
+              echo "> [!WARNING]"
+              echo "> Claude が最後の要約を書かずに終わりました。作業が途中の可能性があり、別の Claude によるレビューの結果も確かめられません。変更をそのまま信用せず、Issue に「Workflows実行依頼」ラベルをもう一度付けて、作り直すことを勧めます。"
+            } > "$out/summary.md"
           fi
 
           # 確認が必要な点（1ファイルが1つの Issue になる）。なければフォルダは作られない
