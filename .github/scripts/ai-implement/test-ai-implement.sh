@@ -29,6 +29,7 @@ cat > "$work/bin/gh" <<'GH'
 kind="$1 $2"
 case "$kind" in
   "issue view")
+    if [ -n "${ISSUE_LABELS:-}" ]; then jq "{labels: map({name: .})}" <<< "$ISSUE_LABELS"; exit; fi
     if [ -n "${ISSUE_BODY:-}" ]; then jq -Rs '{title: "t", body: .}' "$ISSUE_BODY"; else echo "$ISSUE_TITLE"; fi
     exit ;;
   "issue create")
@@ -37,8 +38,6 @@ case "$kind" in
     if [ "$number" -eq "${FAIL_AT:-0}" ]; then exit 1; fi
     echo "https://example.com/issues/$number" ;;
   "pr create") echo "https://example.com/pull/99" ;;
-  "api repos/o/r/issues/9") echo "$ISSUE_LABELS"; exit ;;
-  "api --method") cat > "$LOG.labels" ;;
 esac
 {
   echo ">>> gh $*"
@@ -91,7 +90,7 @@ check "1件: Issue を作り、PR で知らせる" "0/1/あり" "$status/$create
 check "見出しがそろっていれば警告しない" なし "$(log_has '見出しがありませんでした')"
 setup only; followup 1.md < .github/followup-issue.md; create_pr t
 check "変更なしで1件: 確認用の Issue へ案内する" "0/1/なし" "$status/$created/$(log_has 'ラベルをもう一度付けてください')"
-check "確認用の Issue に「AI: 確認待ち」を付ける" あり "$(log_has '--label AI: 確認待ち')"
+check "確認用の Issue に「確認待ち」を付ける" あり "$(log_has '--label 確認待ち')"
 setup many; change_docs; for i in 1 2 3 4 5 6 7; do echo "# t$i" | followup "$i.md"; done; create_pr t
 check "7件: 5件で止め、残りがあることを知らせる" "0/5/あり" "$status/$created/$(log_has '5件を超えた')"
 setup empty; change_docs; echo なし | followup 1.md; echo なし。 | followup 2.md; printf ' \n\n' | followup 3.md; : | followup 4.md; create_pr t
@@ -104,13 +103,19 @@ check "すべて作成に失敗: Issue へ案内しない" "1/0/なし" "$status
 check "2件目の作成に失敗しても、PR の URL は渡す" あり "$([ -s "$work/fail/pr-output" ] && echo あり || echo なし)"
 
 echo "--- 状態のラベル"
-set_status() { # set_status <今のラベル（JSON）> <付けるラベル>
-  LOG="$dir/log" ISSUE_LABELS="$1" GITHUB_REPOSITORY=o/r PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/set-status.sh" "$2"
-  jq -c .labels "$dir/log.labels"
+set_status() { # set_status <今のラベル（JSON）> <set-status.sh の引数...> : gh issue edit に渡した引数を出す
+  local labels="$1"
+  shift
+  LOG="$dir/log"
+  : > "$LOG"
+  LOG="$LOG" ISSUE_LABELS="$labels" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/set-status.sh" "$@"
+  sed -n 's/^>>> gh issue edit 9 //p' "$LOG"
 }
-check "前の状態を外し、ほかのラベルは残す" '["bug","AI: 実行中"]' "$(set_status '["AI: 作成中","bug","AI: 実行"]' "AI: 実行中")"
-check "ラベルがなくても付ける" '["AI: 確認待ち"]' "$(set_status '[]' "AI: 確認待ち")"
-check "同じ状態でも重ならない" '["AI: 確認待ち"]' "$(set_status '["AI: 確認待ち"]' "AI: 確認待ち")"
+check "前の状態だけを外し、ほかのラベルには触らない" "--add-label Workflows実行中 --remove-label 作成中 --remove-label Workflows実行依頼" "$(set_status '["作成中","bug","Workflows実行依頼"]' Workflows実行中)"
+check "ラベルがなくても付ける" "--add-label 確認待ち" "$(set_status '[]' 確認待ち)"
+check "同じ状態なら外さない" "--add-label 確認待ち" "$(set_status '["確認待ち"]' 確認待ち)"
+check "--if-none: 状態がなければ付ける" "--add-label 作成中" "$(set_status '["bug"]' --if-none 作成中)"
+check "--if-none: 状態があれば何もしない" "" "$(set_status '["Workflows実行中"]' --if-none 作成中)"
 
 echo "--- 公開する前の検査"
 setup token; change_docs; echo "$fake_token" | followup 1.md; create_pr t

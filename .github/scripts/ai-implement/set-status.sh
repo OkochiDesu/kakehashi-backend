@@ -1,15 +1,33 @@
 #!/usr/bin/env bash
-# Issue の状態を表すラベル（「AI: 」で始まるもの）を、指定した1つに付け替える。ほかのラベルは変えない。
-# ai-implement.yml の start ジョブと finish ジョブが使う。
+# Issue の状態を表すラベルを、指定した1つに付け替える。状態ではないラベルは変えない。
+# ai-implement.yml の start と finish、label-new-issue.yml が使う。
 #
-# 使い方: set-status.sh <ラベル>
-# 使う環境変数: GH_TOKEN、ISSUE_NUMBER、GITHUB_REPOSITORY
+# 使い方: set-status.sh [--if-none] <ラベル>
+#   --if-none: 状態のラベルがすでにあれば、何もしない
+# 使う環境変数: GH_TOKEN、GH_REPO、ISSUE_NUMBER
 set -euo pipefail
 
-status="$1"
-path="repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}"
+# 状態を増やすときは、ここと README.md の「Issue の状態」に加え、GitHub の画面でラベルを作る
+statuses='["作成中", "確認待ち", "Workflows実行依頼", "Workflows実行中", "PR作成済み"]'
 
-labels=$(gh api "$path" --jq '[.labels[].name]')
-printf '%s' "$labels" \
-  | jq --arg status "$status" '{labels: (map(select(startswith("AI: ") | not)) + [$status])}' \
-  | gh api --method PUT "$path/labels" --input - > /dev/null
+if_none=0
+if [ "$1" = --if-none ]; then
+  if_none=1
+  shift
+fi
+new="$1"
+
+current=$(gh issue view "$ISSUE_NUMBER" --json labels \
+  | jq -r --argjson statuses "$statuses" '.labels[].name | select(IN($statuses[]))')
+if [ "$if_none" = 1 ] && [ -n "$current" ]; then
+  exit 0
+fi
+
+# 一覧ごと置き換えると、同時に人間が変えたほかのラベルを元に戻してしまう。状態のラベルだけを追加・削除する
+args=(--add-label "$new")
+while IFS= read -r label; do
+  if [ -n "$label" ] && [ "$label" != "$new" ]; then
+    args+=(--remove-label "$label")
+  fi
+done <<< "$current"
+gh issue edit "$ISSUE_NUMBER" "${args[@]}" > /dev/null

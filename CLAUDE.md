@@ -48,8 +48,8 @@ Claude が動く場所は2つある。「共通」は両方で、ほかの章は
 - PR のレビュー（指摘、承認）とマージは人間が行う。AI は行わない。
 
 ### Issue の作り方
-- 頼まれたときだけ作る。本文の見出しは、フォーム（`.github/ISSUE_TEMPLATE/ai-task.yml`）の項目名に合わせ、`--label "AI: 確認待ち"` を付ける。
-- 「AI: 実行」ラベルは人間が付ける。AI は、どのアカウントでも付けない。
+- 頼まれたときだけ作る。本文の見出しは、フォーム（`.github/ISSUE_TEMPLATE/ai-task.yml`）の項目名に合わせ、`--label "確認待ち"` を付ける。
+- 「Workflows実行依頼」ラベルは人間が付ける。AI は、どのアカウントでも付けない。
 
 ### PR の作り方
 - 設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）とビジネスロジックは、必ず別の PR にする。
