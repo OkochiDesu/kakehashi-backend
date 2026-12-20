@@ -4,7 +4,9 @@
 #
 #   きっかけ: 「Workflows実行依頼」ラベルを付ける、または Issue 番号を指定した手動の実行
 #     │
-#   [start]      ラベルを「Workflows実行中」に変える … scripts/ai-implement/set-status.sh
+#   [start]      始めてよいか確かめる
+#     1. PR がすでに開いていないか確かめ、取り消せるように1分待つ … scripts/ai-implement/confirm-start.sh
+#     2. ラベルを「Workflows実行中」に変える                      … scripts/ai-implement/set-status.sh
 #     │
 #   [implement]  Claude を動かす。権限は読み取りだけ
 #     1. リポジトリを取得する
@@ -69,6 +71,9 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: read
+    outputs:
+      go: ${{ steps.confirm.outputs.go }}
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -76,7 +81,17 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: 始めてよいか確かめる（取り消せるように1分待つ）
+        id: confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          START_LABEL: Workflows実行依頼
+          WAIT_SECONDS: 60
+        run: bash .github/scripts/ai-implement/confirm-start.sh
+
       - name: ラベルを「Workflows実行中」に変える
+        if: steps.confirm.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -87,7 +102,7 @@ jobs:
   implement:
     needs: start
     # このジョブだけを再実行したときは start の確認を通らないので、ここでも実行した人を確かめる
-    if: github.triggering_actor == github.repository_owner
+    if: needs.start.outputs.go == 'true' && github.triggering_actor == github.repository_owner
     environment: ai-implement
     outputs:
       reason: ${{ steps.issue.outputs.reason }}
@@ -117,6 +132,10 @@ jobs:
       - name: Claude Code で成果物を作る
         id: claude
         uses: anthropics/claude-code-action@v1
+        env:
+          # レビュー役を裏で動かさず、必ず結果を待たせる。裏で動かすと Claude がいったん「終了」を返し、
+          # claude-code-action がそこで打ち切るため、レビューの結果が使われず、要約も作られない
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Claude GitHub App を使わず、このジョブのトークン（読み取り専用）で動かす
@@ -135,6 +154,7 @@ jobs:
             - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、1件につき1つのファイルを .ai/followups/1.md、.ai/followups/2.md のように作って書いてください。形式は .github/followup-issue.md に合わせ、見出しは変えないでください。「回答欄」は人間が記入する場所なので、選択肢の名前だけを書き換え、チェックは付けず、補足も空のままにしてください。後続の処理が、1つのファイルから1つの Issue を作ります。書くことがなければ、ファイルを作らないでください。
             - ファイルを変更したら、要約を書く前に、次の「レビュー」を行ってください。ファイルを変更していなければ、行いません。
             - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「見てほしい点」「変更したファイル」「やったこと」「別の Claude によるレビュー」の4つにしてください。「見てほしい点」には、この PR をマージしてよいかを決めるために見てほしいことだけを、重要な順に書いてください。なければ「なし」と書いてください。マージした後に人間が決めることや、次の作業が必要になることは、ここではなく .ai/followups/ に書いてください（PR をマージすると見えなくなり、次の作業につながらないため）。選択肢の報告を頼まれたときも同じです。
+            - ファイルを変更したら、コミットメッセージの種類（docs/rules/commit-message.md の表にある feat や docs など）を1語だけ .ai/commit-type.txt に書いてください。要約より先に書いてください。
             - 要約は PR の本文として、.ai/followups/ のファイルは Issue として、人間が読みます。書く前に tech-writing スキル（.claude/skills/tech-writing/SKILL.md）を読み、それに従ってください。
 
             ## レビュー
@@ -177,7 +197,16 @@ jobs:
             mv .ai/summary.md "$out/summary.md"
             rmdir .ai 2> /dev/null || true
           else
-            echo "（要約は作成されませんでした）" > "$out/summary.md"
+            # 要約は最後に書かせているので、なければ途中で終わっている。人間が気づけるように PR の先頭で知らせる
+            {
+              echo "> [!WARNING]"
+              echo "> Claude が最後の要約を書かずに終わりました。作業が途中の可能性があり、別の Claude によるレビューの結果も確かめられません。変更をそのまま信用せず、この PR を閉じてから、Issue に「Workflows実行依頼」ラベルをもう一度付けて、作り直すことを勧めます。"
+            } > "$out/summary.md"
+          fi
+
+          # コミットメッセージの種類。中身は publish ジョブが確かめる
+          if [ -f .ai/commit-type.txt ]; then
+            mv .ai/commit-type.txt "$out/commit-type.txt"
           fi
 
           # 確認が必要な点（1ファイルが1つの Issue になる）。なければフォルダは作られない
@@ -298,7 +327,7 @@ jobs:
   # 途中で失敗しても、時間切れや中止で止まっても、状態を「Workflows実行中」のまま残さない
   finish:
     needs: [start, implement, publish]
-    if: always() && needs.start.result != 'skipped'
+    if: always() && needs.start.result != 'skipped' && needs.start.outputs.go != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

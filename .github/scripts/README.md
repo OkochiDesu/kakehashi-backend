@@ -14,11 +14,12 @@
 
 | ファイル | 呼び出すジョブ | 内容 |
 | --- | --- | --- |
+| [confirm-start.sh](ai-implement/confirm-start.sh) | `start` | ラベルの付け間違いで始まらないように、開いている PR がないか、待つ間にラベルが外されていないかを確かめる |
 | [set-status.sh](ai-implement/set-status.sh) | `start`、`finish`、`label-new-issue.yml` | Issue の状態を表すラベルを付け替える |
 | [read-issue.sh](ai-implement/read-issue.sh) | `implement`（Claude が動く前） | Issue を読み込む。回答欄が空なら止める |
 | [create-pr.sh](ai-implement/create-pr.sh) | `publish` | 変更を検査し、コミットして PR を作る |
 | [create-followup-issues.sh](ai-implement/create-followup-issues.sh) | `publish`（`create-pr.sh` から） | Claude の報告から確認用の Issue を作る |
-| [test-ai-implement.sh](ai-implement/test-ai-implement.sh) | なし（手元で実行する） | 上の4つと、成果物の検査を試す |
+| [test-ai-implement.sh](ai-implement/test-ai-implement.sh) | なし（手元で実行する） | 上の5つと、成果物の検査を試す |
 
 ## ここに出さない処理
 

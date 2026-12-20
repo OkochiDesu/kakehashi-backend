@@ -11,7 +11,7 @@ sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.config /home/vsco
 # git が「dubious ownership」で止まる。このリポジトリを安全なディレクトリとして登録する
 git config --global --add safe.directory "$PWD"
 
-# main への直接 push を止める git フック（.githooks/pre-push）を有効にする
+# git フック（.githooks/）を有効にする。main への直接 push と、種類のないコミットメッセージを止める
 git config core.hooksPath .githooks
 
 # 改行コードの確認：CRLF のシェルスクリプトがあれば警告する（.gitattributes 導入前に clone した場合など）

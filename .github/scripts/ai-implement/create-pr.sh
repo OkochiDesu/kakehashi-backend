@@ -73,7 +73,13 @@ fi
 
 git config user.name "kakehashi-ai[bot]"
 git config user.email "370975753+kakehashi-ai[bot]@users.noreply.github.com"
-git commit -m "AI: ${title} (#${ISSUE_NUMBER})"
+# 種類は Claude が選ぶ。決めた語でなければ chore にする（種類の意味は docs/rules/commit-message.md）
+type=$(tr -d '[:space:]' 2> /dev/null < "$handoff/commit-type.txt" || true)
+case "$type" in
+  feat | fix | refactor | test | docs | ci | build | chore) ;;
+  *) type=chore ;;
+esac
+git commit -m "${type}: ${title} (#${ISSUE_NUMBER})"
 git push origin "HEAD:refs/heads/${BRANCH}"
 
 body="$RUNNER_TEMP/pr-body.md"

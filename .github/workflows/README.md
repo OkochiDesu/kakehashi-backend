@@ -13,7 +13,9 @@ GitHub Actions のワークフロー本体。3つあります。
 ```mermaid
 flowchart TD
     Start(["「Workflows実行依頼」ラベルが付く\nor 手動実行(issue_number指定)"]) --> B0{"起動できる人?"}
-    B0 -- はい --> A1["ジョブ: start\n(issues: write)\nラベルを「Workflows実行中」にする"]
+    B0 -- はい --> A0{"ジョブ: start\n(issues: write)\n開いている PR がなく、\n1分以内にラベルが\n外されていない?"}
+    A0 -- いいえ --> Skip
+    A0 -- はい --> A1["ラベルを「Workflows実行中」にする"]
     A1 --> B1
     B0 -- いいえ --> Skip(["動かさない"])
 
@@ -51,9 +53,10 @@ flowchart TD
 - **Claude Code には書き込みできるトークンを渡さない。** `claude-code-action` は受け取ったトークンを Claude の環境変数や git の設定に入れるため、Claude の Bash ツールから読めます。そこで、Claude を動かす `implement` ジョブのトークンは読み取り専用にし、書き込みに使う GitHub App の秘密鍵は、Claude が動かない `publish` ジョブだけに渡しています。`git push` や `gh` の禁止を `curl` などで迂回されても、リポジトリには書き込めません。
 - **コミット・push・PR作成・Issueコメントは、すべて [scripts/](../scripts/README.md) のスクリプト（固定の処理）が行う。** `implement` から `publish` に渡すのは、変更内容と要約のファイルだけです。変更に `.github/` 配下が含まれていれば、push せずに失敗させます。
 - **起動できる人を制限する。** `start` と `implement` ジョブの `if` で、ラベルを付けた人（手動のときは実行した人）が許可した人かを確かめます。Issue を書いた人は問いません。許可した人が、読んでからラベルを付けるためです。後から書き換えられても影響しないように、Claude にはラベルを付けた時点のタイトルと本文を渡します。手動の実行では、`implement` が動いた時点の内容を読みます。加えて `claude-code-action` も、書き込み権限があるかを確認します。
+- **ラベルの付け間違いで始まらないようにする。** `start` が、その Issue から作った PR が開いていないかを確かめ、1分待ちます。その間にラベルを外せば始まりません。待つのは、動き始めると Claude の利用枠を使い、不要な PR ができるためです。
 - **トークンは `main` のワークフローからしか読めない場所に置く。** Environment を `ai-implement` と `ai-publish` に分けています（[作り方](../../docs/notes/github-actions.md)）。
 - **成果物にトークンが含まれていれば止める。** 保存する前に `implement` がトークンそのものを探し、`publish` がトークンの形をした文字列を探します。文字を分けて書くなど、形を変えられたものは見つけられません。
-- **PR を出す前に、別の Claude が変更を確かめる。** 変更を作った Claude は自分の思い込みに気づきにくいため、経緯を知らない [goldfish-review](../../.claude/agents/goldfish-review.md) に、依頼と差分だけを渡して見せます。考え方は Google の [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) を参考にしました。最大2往復で、2回目は1回目の問題を直したときだけ行います。残った問題は PR に書きます。テストや人間の確認の代わりにはなりません。
+- **PR を出す前に、別の Claude が変更を確かめる。** 変更を作った Claude は自分の思い込みに気づきにくいため、経緯を知らない [goldfish-review](../../.claude/agents/goldfish-review.md) に、依頼と差分だけを渡して見せます。考え方は Google の [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) を参考にしました。最大2往復で、2回目は1回目の問題を直したときだけ行います。残った問題は PR に書きます。レビュー役は裏で動かさない設定（`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`）にしています。裏で動かすと、`claude-code-action` が結果を待たずに打ち切るためです。テストや人間の確認の代わりにはなりません。
 - **使用量を記録する。** 実行画面の Summary に、やり取りの回数、レビューの回数、使用量を書きます。上限やモデルを見直すときに使います。
 - **Claude の同時実行は1件まで。** `concurrency` で直列化し、Claude の利用枠を使い切らないようにしています。
 - **フォローアップIssueの自動作成。** Claude は、判断できなかったこと・今回対応しなかったこと・範囲外で見つけたバグを、1件ずつ `.ai/followups/` のファイルに書きます。`publish` ジョブが、1ファイルから1つの Issue を作ります（最大5件）。形式は [followup-issue.md](../followup-issue.md) で決め、足りない見出しがあれば Issue に書き添えます。Issue には「確認待ち」が付きます。「Workflows実行依頼」を GitHub App が付けても、起動できる人ではないため実装は始まりません（人間が内容を見て判断します）。
