@@ -42,6 +42,7 @@ case "$*" in
   "pr view"*) cat "$WORK/pr.json" ;;
   "issue view"*) echo '{"number":5,"title":"依頼","body":"依頼の本文"}' ;;
   "api --method POST"*) while [ "$1" != --input ]; do shift; done; cp "$2" "$WORK/posted.json" ;;
+  *"/files?"*) cat "$WORK/files.json" ;;
   *"/reviews?"*) cat "$WORK/reviews.json" ;;
   *"/comments?"*) cat "$WORK/comments.json" ;;
   "api repos/o/r/pulls/7 --jq .commits") echo "$COMMITS" ;;
@@ -65,7 +66,9 @@ selected() { # selected <説明> <期待する出力（空白区切り）> [き�
   COMMITS="${COMMITS:-3}" HEAD_BRANCH=feat/a HEAD_SHA=new GITHUB_EVENT_NAME="${3:-workflow_run}" bash "$scripts/select-pr.sh" > "$work/out" 2>&1
   check "$1" "0 $2" "$? $(paste -sd' ' "$GITHUB_OUTPUT")"
 }
-go() { echo "go=true pr=7 sha=new round=$1"; }
+go() { echo "go=true pr=7 sha=new round=$1 model=${2:-opus}"; }
+files() { printf '%s\n' "$@" | jq -R '{filename: .}' | jq -s . > "$work/files.json"; }
+files src/a.kt
 pr; reviews; selected "初めての PR はレビューする" "$(go 1)"
 reviews old; selected "新しい版は、2回目のレビューをする" "$(go 2)"
 reviews new; selected "同じ版は、もう一度見ない" go=false
@@ -80,6 +83,12 @@ pr '.author.login = "app/dependabot"'; selected "Dependabot の PR は見ない"
 pr '.state = "MERGED"'; selected "手動でも、閉じた PR は見ない" go=false workflow_dispatch
 pr '.headRefName = "ai/issue-5-1"'; COMMITS=1 selected "自動実装が作ったばかりの PR は見ない" go=false
 COMMITS=2 selected "自動実装の PR も、直した後は見る" "$(go 1)"
+
+pr; reviews
+files docs/a.md src/README.md README.md; selected "文書だけなら sonnet で見る" "$(go 1 sonnet)"
+for file in src/a.kt .github/workflows/ci.yml docs/a.sh CLAUDE.md .claude/skills/README.md mise.toml; do files docs/a.md "$file"; selected "文書のほかに $file があれば opus で見る" "$(go 1 opus)"; done
+echo '[{"filename":"docs/a.md","previous_filename":"src/a.kt"}]' > "$work/files.json"; selected "コードを文書に変えたときは opus で見る" "$(go 1 opus)"
+echo '[]' > "$work/files.json"; selected "変更されたファイルが分からなければ opus で見る" "$(go 1 opus)"
 
 echo "--- 材料を集める"
 mkdir "$work/repo" && cd "$work/repo" || exit 1

@@ -11,8 +11,8 @@
 #     │
 #   [select]   レビューするか決める。権限は読み取りだけ
 #     1. リポジトリを取得する
-#     2. 対象の PR と、レビューする必要があるかを調べる … scripts/ai-review/select-pr.sh
-#     │ PR の番号、版、何回目か
+#     2. 対象の PR と、レビューする必要があるかを調べ、モデルを選ぶ … scripts/ai-review/select-pr.sh
+#     │ PR の番号、版、何回目か、モデル
 #   [review]   Claude がレビューする。権限は読み取りだけ
 #     1. main と、PR の版を別々に取得する
 #     2. レビューの材料を集める                         … scripts/ai-review/collect-pr.sh
@@ -80,6 +80,7 @@ jobs:
       pr: ${{ steps.select.outputs.pr }}
       sha: ${{ steps.select.outputs.sha }}
       round: ${{ steps.select.outputs.round }}
+      model: ${{ steps.select.outputs.model }}
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -158,7 +159,7 @@ jobs:
             - 安全: 秘密情報の混入、権限の広げすぎ、外から来た値の扱い。確かめた後に内容を変えられる余地がないか
             - 依頼との一致: 「完了の条件」を満たしているか。「やらないこと」に触れていないか。頼まれていない変更が混ざっていないか
             - ルール: 当てはまるルールに反していないか
-            - 文書: 実際の動きや、ほかの文書と食い違っていないか
+            - 文書: 実際の動きや、ほかの文書と食い違っていないか。書かれた数値、名前、手順、条件は1つずつ、元になる設定やコードを開いて照らし合わせる。「確認済み」と書かれていても、設定と矛盾していないかを見る
             - 試験: 新しい動作と、失敗する場合の試験があるか
 
             ## 報告すること、しないこと
@@ -198,7 +199,8 @@ jobs:
 
           # 差分の中の指示に従ってしまっても何もできないように、使える道具を、ファイルを読むものだけにする
           claude_args: |
-            --model sonnet
+            --model ${{ needs.select.outputs.model }}
+            --effort high
             --max-turns 40
             --tools "Read,Grep,Glob"
             --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Read(//proc/**)"
@@ -232,11 +234,13 @@ jobs:
         continue-on-error: true
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          MODEL: ${{ needs.select.outputs.model }}
         run: |
           findings=$(jq '.findings | length' "$RUNNER_TEMP/handoff/review.json")
-          jq -r --argjson findings "$findings" '
+          jq -r --argjson findings "$findings" --arg model "$MODEL" '
             (map(select(.type == "result")) | last) as $result
             | "| 項目 | 値 |", "| --- | --- |",
+              "| モデル | \($model) |",
               "| 指摘の数 | \($findings) |",
               "| やり取りの回数（上限 40） | \($result.num_turns | tonumber) |",
               "| API の料金に換算した使用量（実際の請求ではない） | $\($result.total_cost_usd | tonumber) |"
