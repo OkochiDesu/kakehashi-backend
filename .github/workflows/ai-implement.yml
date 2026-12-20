@@ -24,7 +24,7 @@
 #
 # 前提
 #   - main からしか使えない Environment を2つ作り、シークレットを登録する（手順は docs/notes/github-actions.md）
-#       ai-implement: CLAUDE_CODE_OAUTH_TOKEN（claude setup-token で作成。Pro プランの利用枠を使う）
+#       ai-implement: CLAUDE_CODE_OAUTH_TOKEN（Claude のトークン認証に使う。claude setup-token で作成）
 #       ai-publish:   KAKEHASHI_AI_PRIVATE_KEY（GitHub App「kakehashi-ai」の秘密鍵）
 #   - 起動できる人は、implement ジョブの if に書いた人だけ
 
@@ -58,7 +58,7 @@ jobs:
     environment: ai-implement
     outputs:
       reason: ${{ steps.issue.outputs.reason }}
-    # Pro プランの利用枠を使い切らないよう、同時に動くのは1件だけ。後続は順番待ちにする
+    # Claude の利用枠を使い切らないよう、同時に動くのは1件だけ。後続は順番待ちにする
     concurrency:
       group: ai-implement
       cancel-in-progress: false
@@ -106,7 +106,7 @@ jobs:
 
             ## レビュー
             あなたの経緯を知らない別の Claude に、変更を確かめさせます。最大2往復です。
-            1. `git add -N . && git diff > .ai/review/changes.diff` で、差分をファイルに書く。
+            1. `git add -N . && git diff HEAD > .ai/review/changes.diff` で、差分をファイルに書く。
             2. goldfish-review エージェントを呼び出す。渡す指示は「`.ai/review/issue.md` と `.ai/review/changes.diff` をレビューしてください」だけにし、あなたの考え、変更の説明、前回のレビューの結果は書かない。結果が返るまで待つ。
             3. 報告された問題を、自分でもファイルを見て確かめる。正しければ直す。正しくない、または Issue の範囲外なら、直さずに理由を残す。
             4. 3で直したときだけ、1と2をもう1回行う。2回目は、必ず新しいエージェントを呼び出し、1回目のエージェントを続けて使わない。2回目の後は、明らかな誤りだけを直し、3回目は行わない。
