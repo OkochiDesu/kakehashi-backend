@@ -1,12 +1,12 @@
-# Issue に「Workflows実行依頼」ラベルを付けると、Claude Code が変更を作り、PR を作る。
+# Issue に「03_Workflows実行依頼」ラベルを付けると、Claude Code が変更を作り、PR を作る。
 #
 # 全体の流れ（図と設計の理由は .github/workflows/README.md）
 #
-#   きっかけ: 「Workflows実行依頼」ラベルを付ける、または Issue 番号を指定した手動の実行
+#   きっかけ: 「03_Workflows実行依頼」ラベルを付ける、または Issue 番号を指定した手動の実行
 #     │
 #   [start]      始めてよいか確かめる
 #     1. PR がすでに開いていないか確かめ、取り消せるように1分待つ … scripts/ai-implement/confirm-start.sh
-#     2. ラベルを「Workflows実行中」に変える                      … scripts/ai-implement/set-status.sh
+#     2. ラベルを「04_Workflows実行中」に変える                      … scripts/ai-implement/set-status.sh
 #     │
 #   [implement]  Claude を動かす。権限は読み取りだけ
 #     1. リポジトリを取得する
@@ -24,7 +24,7 @@
 #     3. コミットして PR を作る       … scripts/ai-implement/create-pr.sh
 #        確認が必要な点があれば Issue を作る … scripts/ai-implement/create-followup-issues.sh
 #     │
-#   [finish]     ラベルを「PR作成済み」か「確認待ち」に変える。失敗したときは、元の Issue に知らせる
+#   [finish]     ラベルを「05_PR作成済み」か「02_確認待ち」に変える。失敗したときは、元の Issue に知らせる
 #
 # 前提
 #   - main からしか使えない Environment を2つ作り、シークレットを登録する（手順は docs/notes/github-actions.md）
@@ -65,7 +65,7 @@ jobs:
     if: >-
       github.triggering_actor == github.repository_owner &&
       (github.event_name == 'workflow_dispatch' ||
-      (github.event.label.name == 'Workflows実行依頼' && github.event.issue.state == 'open'))
+      (github.event.label.name == '03_Workflows実行依頼' && github.event.issue.state == 'open'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -86,16 +86,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          START_LABEL: Workflows実行依頼
+          START_LABEL: 03_Workflows実行依頼
           WAIT_SECONDS: 60
         run: bash .github/scripts/ai-implement/confirm-start.sh
 
-      - name: ラベルを「Workflows実行中」に変える
+      - name: ラベルを「04_Workflows実行中」に変える
         if: steps.confirm.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: bash .github/scripts/ai-implement/set-status.sh "Workflows実行中"
+        run: bash .github/scripts/ai-implement/set-status.sh "04_Workflows実行中"
 
   # Claude Code を動かすジョブ。Claude はこのジョブのトークンを読めるため、読み取り権限だけにする。
   # 書き込みが必要な処理は publish ジョブで行い、ここからは変更内容と要約のファイルだけを渡す
@@ -200,7 +200,7 @@ jobs:
             # 要約は最後に書かせているので、なければ途中で終わっている。人間が気づけるように PR の先頭で知らせる
             {
               echo "> [!WARNING]"
-              echo "> Claude が最後の要約を書かずに終わりました。作業が途中の可能性があり、別の Claude によるレビューの結果も確かめられません。変更をそのまま信用せず、この PR を閉じてから、Issue に「Workflows実行依頼」ラベルをもう一度付けて、作り直すことを勧めます。"
+              echo "> Claude が最後の要約を書かずに終わりました。作業が途中の可能性があり、別の Claude によるレビューの結果も確かめられません。変更をそのまま信用せず、この PR を閉じてから、Issue に「03_Workflows実行依頼」ラベルをもう一度付けて、作り直すことを勧めます。"
             } > "$out/summary.md"
           fi
 
@@ -324,7 +324,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: bash .github/scripts/ai-implement/create-pr.sh
 
-  # 途中で失敗しても、時間切れや中止で止まっても、状態を「Workflows実行中」のまま残さない
+  # 途中で失敗しても、時間切れや中止で止まっても、状態を「04_Workflows実行中」のまま残さない
   finish:
     needs: [start, implement, publish]
     if: always() && needs.start.result != 'skipped' && needs.start.outputs.go != 'false'
@@ -351,11 +351,11 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      # PR ができた後に確認用の Issue の作成だけ失敗したときも、PR はあるので「PR作成済み」にする
+      # PR ができた後に確認用の Issue の作成だけ失敗したときも、PR はあるので「05_PR作成済み」にする
       - name: ラベルを結果に合わせて変える
         if: always()
         env:
           PR_URL: ${{ needs.publish.outputs.pr_url }}
         run: |
-          if [ -n "$PR_URL" ]; then status="PR作成済み"; else status="確認待ち"; fi
+          if [ -n "$PR_URL" ]; then status="05_PR作成済み"; else status="02_確認待ち"; fi
           bash .github/scripts/ai-implement/set-status.sh "$status"

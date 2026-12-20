@@ -7,8 +7,8 @@
 # 使う環境変数: GH_TOKEN、GH_REPO、ISSUE_NUMBER
 set -euo pipefail
 
-# 状態を増やすときは、ここと README.md の「Issue の状態」に加え、GitHub の画面でラベルを作る
-statuses='["作成中", "確認待ち", "Workflows実行依頼", "Workflows実行中", "PR作成済み"]'
+# 先頭の番号は、進む順番を表す。名前を変えるときや増やすときは、README.md の「Issue の状態」と GitHub のラベルも直す
+statuses='["01_作成中", "02_確認待ち", "03_Workflows実行依頼", "04_Workflows実行中", "05_PR作成済み"]'
 
 if_none=0
 if [ "$1" = --if-none ]; then

@@ -59,11 +59,11 @@ for file in "$dir"/*.md; do
     fi
 
     echo "---"
-    echo "**進め方**: 「回答欄」の選択肢にチェックを付けてください（押すだけで保存されます）。条件を足すときは、本文を編集して「補足:」の後に書きます（コメントは AI に渡りません）。その後、右の「Labels」で「Workflows実行依頼」を付けると実装が始まります。対応しない場合は、この Issue を閉じてください。"
+    echo "**進め方**: 「回答欄」の選択肢にチェックを付けてください（押すだけで保存されます）。条件を足すときは、本文を編集して「補足:」の後に書きます（コメントは AI に渡りません）。その後、右の「Labels」で「03_Workflows実行依頼」を付けると実装が始まります。対応しない場合は、この Issue を閉じてください。"
   } > "$body"
 
   # 1件失敗しても残りを続け、一覧を知らせた後でジョブを失敗にする
-  if url=$(gh issue create --title "要確認: ${followup_title:-$title}" --body-file "$body" --label "確認待ち" --assignee "$GITHUB_TRIGGERING_ACTOR"); then
+  if url=$(gh issue create --title "要確認: ${followup_title:-$title}" --body-file "$body" --label "02_確認待ち" --assignee "$GITHUB_TRIGGERING_ACTOR"); then
     echo "- ${url}" >> "$followup_list"
   else
     failed=1

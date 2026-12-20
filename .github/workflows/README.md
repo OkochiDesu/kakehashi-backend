@@ -4,18 +4,18 @@ GitHub Actions のワークフロー本体。3つあります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
-| [ai-implement.yml](ai-implement.yml) | Issueに「Workflows実行依頼」ラベルを付ける / 手動実行 | Issueの内容をClaude Codeが実装し、PRを作る |
-| [label-new-issue.yml](label-new-issue.yml) | Issue作成 | 人間が登録したIssueを、最初の状態「作成中」にする |
+| [ai-implement.yml](ai-implement.yml) | Issueに「03_Workflows実行依頼」ラベルを付ける / 手動実行 | Issueの内容をClaude Codeが実装し、PRを作る |
+| [label-new-issue.yml](label-new-issue.yml) | Issue作成 | 人間が登録したIssueを、最初の状態「01_作成中」にする |
 | [toolchain-check.yml](toolchain-check.yml) | `mise.toml`/`.devcontainer/**` を変更するPR | 開発環境の定義が壊れていないか確認する |
 
 ## ai-implement.yml
 
 ```mermaid
 flowchart TD
-    Start(["「Workflows実行依頼」ラベルが付く\nor 手動実行(issue_number指定)"]) --> B0{"起動できる人?"}
+    Start(["「03_Workflows実行依頼」ラベルが付く\nor 手動実行(issue_number指定)"]) --> B0{"起動できる人?"}
     B0 -- はい --> A0{"ジョブ: start\n(issues: write)\n開いている PR がなく、\n1分以内にラベルが\n外されていない?"}
     A0 -- いいえ --> Skip
-    A0 -- はい --> A1["ラベルを「Workflows実行中」にする"]
+    A0 -- はい --> A1["ラベルを「04_Workflows実行中」にする"]
     A1 --> B1
     B0 -- いいえ --> Skip(["動かさない"])
 
@@ -43,7 +43,7 @@ flowchart TD
         C7 --> End1
     end
 
-    job2 --> Fin["ジョブ: finish\n(issues: write)\nラベルを「PR作成済み」か\n「確認待ち」にする。\n失敗したときはIssueに通知"]
+    job2 --> Fin["ジョブ: finish\n(issues: write)\nラベルを「05_PR作成済み」か\n「02_確認待ち」にする。\n失敗したときはIssueに通知"]
     C4 -- はい --> Fin
     job1 -.失敗時.-> Fin
 ```
@@ -59,9 +59,9 @@ flowchart TD
 - **PR を出す前に、別の Claude が変更を確かめる。** 変更を作った Claude は自分の思い込みに気づきにくいため、経緯を知らない [goldfish-review](../../.claude/agents/goldfish-review.md) に、依頼と差分だけを渡して見せます。考え方は Google の [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) を参考にしました。最大2往復で、2回目は1回目の問題を直したときだけ行います。残った問題は PR に書きます。レビュー役は裏で動かさない設定（`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`）にしています。裏で動かすと、`claude-code-action` が結果を待たずに打ち切るためです。テストや人間の確認の代わりにはなりません。
 - **使用量を記録する。** 実行画面の Summary に、やり取りの回数、レビューの回数、使用量を書きます。上限やモデルを見直すときに使います。
 - **Claude の同時実行は1件まで。** `concurrency` で直列化し、Claude の利用枠を使い切らないようにしています。
-- **フォローアップIssueの自動作成。** Claude は、判断できなかったこと・今回対応しなかったこと・範囲外で見つけたバグを、1件ずつ `.ai/followups/` のファイルに書きます。`publish` ジョブが、1ファイルから1つの Issue を作ります（最大5件）。形式は [followup-issue.md](../followup-issue.md) で決め、足りない見出しがあれば Issue に書き添えます。Issue には「確認待ち」が付きます。「Workflows実行依頼」を GitHub App が付けても、起動できる人ではないため実装は始まりません（人間が内容を見て判断します）。
-- **状態のラベルは、Claude が動かないジョブで付け替える。** Claude を動かす `implement` は読み取り専用なので、前後の `start` と `finish` が行います。`finish` は、失敗や時間切れで止まっても動き、「Workflows実行中」のまま残さないようにします。標準のトークンで付け替えるので、付け替えをきっかけに別の実行は始まりません。
-- **同じ Issue の処理は、1つずつ順番に動かす。** 同時に動くと、前の実行の `finish` が次の実行の状態を上書きしたり、「作成中」が後から付いたりするためです。`label-new-issue.yml` とも同じ `concurrency` のグループを使います。
+- **フォローアップIssueの自動作成。** Claude は、判断できなかったこと・今回対応しなかったこと・範囲外で見つけたバグを、1件ずつ `.ai/followups/` のファイルに書きます。`publish` ジョブが、1ファイルから1つの Issue を作ります（最大5件）。形式は [followup-issue.md](../followup-issue.md) で決め、足りない見出しがあれば Issue に書き添えます。Issue には「02_確認待ち」が付きます。「03_Workflows実行依頼」を GitHub App が付けても、起動できる人ではないため実装は始まりません（人間が内容を見て判断します）。
+- **状態のラベルは、Claude が動かないジョブで付け替える。** Claude を動かす `implement` は読み取り専用なので、前後の `start` と `finish` が行います。`finish` は、失敗や時間切れで止まっても動き、「04_Workflows実行中」のまま残さないようにします。標準のトークンで付け替えるので、付け替えをきっかけに別の実行は始まりません。
+- **同じ Issue の処理は、1つずつ順番に動かす。** 同時に動くと、前の実行の `finish` が次の実行の状態を上書きしたり、「01_作成中」が後から付いたりするためです。`label-new-issue.yml` とも同じ `concurrency` のグループを使います。
 
 ## toolchain-check.yml
 
