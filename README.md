@@ -8,7 +8,7 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 .
 ├── .claude/         Claude Code の共通設定（権限・スキル・hook・スクリプト）
 ├── .devcontainer/   人間が開発するための VS Code devcontainer 定義
-├── .githooks/       git フック（main への直接 push を止める）
+├── .githooks/       git フック（main への直接 push と、種類のないコミットメッセージを止める）
 ├── .github/         CI/CD と、Issue → AI 実装の自動化ワークフロー
 ├── docs/            TODO・設計判断の記録（ADR）・技術的な備忘録
 ├── CLAUDE.md        このリポジトリで作業する AI へのルール
