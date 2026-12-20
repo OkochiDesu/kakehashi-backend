@@ -68,10 +68,10 @@ if [ "$manual" = 0 ]; then
   esac
 fi
 
-# 名前を変えたファイルは、前の名前も調べる。.claude/ の文書は Claude の動きを変えるので、文書だけとは扱わない
+# 名前を変えたファイルは、前の名前も調べる。.claude/ と docs/rules/ の文書は Claude の動きを変えるので、文書だけとは扱わない
 files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" | jq -r '.[] | .filename, .previous_filename // empty')
 others=$(grep -vE '^docs/.*\.md$|(^|/)README\.md$' <<< "$files" || true)
-if [ -n "$files" ] && [ -z "$others" ] && ! grep -q '^\.claude/' <<< "$files"; then model=sonnet; else model=opus; fi
+if [ -n "$files" ] && [ -z "$others" ] && ! grep -qE '^(\.claude|docs/rules)/' <<< "$files"; then model=sonnet; else model=opus; fi
 echo "モデル: $model"
 
 {

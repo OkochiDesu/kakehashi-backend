@@ -86,7 +86,7 @@ COMMITS=2 selected "自動実装の PR も、直した後は見る" "$(go 1)"
 
 pr; reviews
 files docs/a.md src/README.md README.md; selected "文書だけなら sonnet で見る" "$(go 1 sonnet)"
-for file in src/a.kt .github/workflows/ci.yml docs/a.sh CLAUDE.md .claude/skills/README.md mise.toml; do files docs/a.md "$file"; selected "文書のほかに $file があれば opus で見る" "$(go 1 opus)"; done
+for file in src/a.kt .github/workflows/ci.yml docs/a.sh CLAUDE.md .claude/skills/README.md docs/rules/workflow.md docs/rules/README.md mise.toml; do files docs/a.md "$file"; selected "文書のほかに $file があれば opus で見る" "$(go 1 opus)"; done
 echo '[{"filename":"docs/a.md","previous_filename":"src/a.kt"}]' > "$work/files.json"; selected "コードを文書に変えたときは opus で見る" "$(go 1 opus)"
 echo '[]' > "$work/files.json"; selected "変更されたファイルが分からなければ opus で見る" "$(go 1 opus)"
 
