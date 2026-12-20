@@ -1,8 +1,25 @@
 #!/usr/bin/env bash
-# Claude が書いた変更を検査し、コミットして PR を作る（ai-implement.yml の publish ジョブ）。
-# 書き込みの権限を持つので、main から取り出したこのファイルだけを実行し、Claude の変更は作業フォルダに展開しない。
+# Claude が書いた変更を検査し、コミットして PR を作る。
 #
-# 使う環境変数: GH_TOKEN、ISSUE_NUMBER、BRANCH、BASE_BRANCH、RUNNER_TEMP、GITHUB_OUTPUT と、GitHub Actions が用意する GITHUB_*
+# 目的
+#   Claude に書き込みの権限を渡すと、指示の誤りや悪意のある指示で、リポジトリを書き換えられるおそれがある。
+#   commit から PR の作成までを、決まった処理だけを行うこのスクリプトに任せる。
+#
+# 全体の流れ
+#
+#   きっかけ: ai-implement.yml の publish ジョブ。implement ジョブの成果物を受け取った後
+#     1. トークンや秘密鍵の形をした文字列があれば、公開せずに止める
+#     2. 変更がなければ、Issue で知らせて終わる
+#     3. .github/ の変更があれば止める
+#     4. コミットして push し、PR を作る
+#     5. 確認が必要な点から Issue を作り、PR で知らせる … create-followup-issues.sh
+#   結果: PR の URL を、ステップの出力 pr_url に書く。確認用の Issue を作れなかったときは、PR を作った後で終了コード 1 にする
+#
+# 使い方: bash .github/scripts/ai-implement/create-pr.sh
+# 使う環境変数: GH_TOKEN、ISSUE_NUMBER、BRANCH、BASE_BRANCH、RUNNER_TEMP と、GitHub Actions が用意する GITHUB_*
+#
+# 前提
+#   - 書き込みの権限を持つので、main から取り出したこのファイルだけを実行し、Claude の変更は作業フォルダに展開しない
 set -eu
 
 handoff="$RUNNER_TEMP/handoff"

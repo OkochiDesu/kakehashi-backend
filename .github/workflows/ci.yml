@@ -1,0 +1,84 @@
+# すべての PR で、スクリプト、ワークフロー、文書を検査する。
+#
+# 目的
+#   手元での確認だけに頼ると、確かめ忘れた変更が main に入る。
+#   どの PR でも同じ検査を自動で行い、人間が確認する前に問題を見つける。
+#
+# 全体の流れ（図と設計の理由は .github/workflows/README.md）
+#
+#   きっかけ: PR の作成と、PR への push。または手動の実行
+#     │
+#   [check]  検査する。途中で失敗しても残りを続け、1回で問題をすべて見つける。権限は読み取りだけ
+#     1. リポジトリを取得する
+#     2. actionlint を用意する
+#     3. ワークフローの書き方を調べる     … 対象から外したものは .github/actionlint.yaml
+#     4. シェルスクリプトの書き方を調べる … shellcheck
+#     5. スクリプトの試験を行う           … scripts/ の test-*.sh
+#     6. 文書のリンク切れと、目次への載せ忘れを調べる … scripts/ci/check-docs.sh
+#
+# 前提
+#   - Kotlin のビルドとテストは、雛形ができたら別のジョブとして加える
+
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+# 権限はジョブごとに、必要な分だけ付ける
+permissions: {}
+
+# 同じ PR に続けて push したら、古い方を止める
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # PR の中のファイルを実行するので、シークレットと書き込みの権限は渡さない
+    permissions:
+      contents: read
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # 更新するときは、版と SHA256 の両方を変える（値は https://github.com/rhysd/actionlint/releases の checksums.txt）
+      - name: actionlint を用意する
+        id: actionlint
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/actionlint"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
+
+      - name: ワークフローの書き方を調べる
+        if: ${{ !cancelled() && steps.actionlint.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/actionlint/actionlint" -color'
+
+      - name: シェルスクリプトの書き方を調べる
+        if: ${{ !cancelled() }}
+        # 一番軽い「参考」（info と style）は、意図した書き方も指摘するので出さない
+        run: git ls-files -z -- '*.sh' '.githooks/*' | xargs -0 shellcheck --severity=warning
+
+      - name: スクリプトの試験を行う
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          while IFS= read -r test; do
+            echo "::group::$test"
+            bash "$test" || { status=1; echo "::error::試験に失敗しました: $test"; }
+            echo "::endgroup::"
+          done < <(git ls-files -- '.github/scripts/**/test-*.sh')
+          exit "$status"
+
+      - name: 文書のリンク切れと、目次への載せ忘れを調べる
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/ci/check-docs.sh

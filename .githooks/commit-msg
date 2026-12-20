@@ -1,7 +1,22 @@
 #!/usr/bin/env bash
-# コミットメッセージの先頭に種類（feat: など）がなければ、commit を止める。種類の意味は docs/rules/commit-message.md にある。
-# git のフックなので、.claude/settings.json ではなく core.hooksPath で有効にする（.devcontainer/post-create.sh が設定する）。
-# 種類を変えるときは、docs/rules/commit-message.md と .github/scripts/ai-implement/create-pr.sh も直す
+# コミットメッセージの先頭に種類（feat: など）がなければ、commit を止める。
+#
+# 目的
+#   種類のないコミットが混ざると、履歴から不具合の修正や機能の追加を探しにくい。
+#   人間も AI も付け忘れることがあるので、commit の時点で止める。
+#
+# 全体の流れ
+#
+#   きっかけ: git commit のとき（git が、メッセージのファイルを引数に渡す）
+#     1. メッセージの最初の行を取り出す
+#     2. git が自動で作るメッセージ（マージ、取り消しなど）は、そのまま通す
+#     3. 先頭に決めた種類があるか調べる
+#   結果: 終了コード 0 で commit を続け、1 で止める
+#
+# 前提
+#   - git のフックなので、.claude/settings.json ではなく core.hooksPath で有効にする（.devcontainer/post-create.sh が設定する）
+#   - 種類の意味は docs/rules/commit-message.md。種類を変えるときは、その文書と .github/scripts/ai-implement/create-pr.sh も直す
+
 types='feat|fix|refactor|test|docs|ci|build|chore'
 
 # 空行と、エディタに表示される説明（# で始まる行）を除いた、最初の行を調べる

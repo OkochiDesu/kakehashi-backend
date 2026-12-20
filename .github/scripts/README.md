@@ -21,14 +21,25 @@
 | [create-followup-issues.sh](ai-implement/create-followup-issues.sh) | `publish`（`create-pr.sh` から） | Claude の報告から確認用の Issue を作る |
 | [test-ai-implement.sh](ai-implement/test-ai-implement.sh) | なし（手元で実行する） | 上の5つと、成果物の検査を試す |
 
+## ci/
+
+[ci.yml](../workflows/ci.yml) が使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` の目次への載せ忘れを調べる |
+| [test-ci.sh](ci/test-ci.sh) | 上のスクリプトを試す |
+
 ## ここに出さない処理
 
 `implement` ジョブで **Claude が動いた後**の処理は、ワークフローに直接書きます。Claude は作業フォルダのファイルを書き換えられるため、ここのスクリプトを呼ぶと、検査の中身を変えられるおそれがあります。`publish` ジョブは `main` を新しく取り出して動くので、この問題はありません。
 
 ## 試し方
 
-変更したら実行します。`gh` を偽のコマンドに置き換えるので、GitHub には何も書き込みません。数秒で終わります。
+PR を作ると、CI がすべての試験を実行します。手元で試すときは、次のように実行します。`gh` を偽のコマンドに置き換えるので、GitHub には何も書き込みません。数秒で終わります。
 
 ```bash
 bash .github/scripts/ai-implement/test-ai-implement.sh
+bash .github/scripts/ci/test-ci.sh
+bash .github/scripts/ci/check-docs.sh
 ```

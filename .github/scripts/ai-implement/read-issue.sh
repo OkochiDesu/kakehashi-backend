@@ -1,7 +1,20 @@
 #!/usr/bin/env bash
-# Issue を読み込み、タイトルと本文を、ステップの出力と .ai/review/issue.md に書く（ai-implement.yml の implement ジョブ）。
-# Claude が動く前に実行する。
+# Issue を読み込み、タイトルと本文を、実装役とレビュー役の Claude に渡せる形にする。
 #
+# 目的
+#   ラベルを付けた後に本文を書き換えられたり、回答がないまま始まったりすると、人間が確かめていない内容で実装が進む。
+#   人間が確かめた内容だけを Claude に渡す。
+#
+# 全体の流れ
+#
+#   きっかけ: ai-implement.yml の implement ジョブ。Claude が動く前
+#     1. Issue のタイトルと本文を読む（ラベルで始まったときは、ラベルを付けた時点の内容）
+#     2. 回答欄があるのに空なら、AI が勝手に決めないように止める
+#     3. 実装役のために、ステップの出力 title と body に書く
+#     4. レビュー役のために、.ai/review/issue.md に書く
+#   結果: 止めたときは、理由をステップの出力 reason に書き、終了コード 1 にする
+#
+# 使い方: bash .github/scripts/ai-implement/read-issue.sh
 # 使う環境変数: GH_TOKEN、ISSUE_NUMBER、RUNNER_TEMP と、GitHub Actions が用意する GITHUB_*
 set -eu
 

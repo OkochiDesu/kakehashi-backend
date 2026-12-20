@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
-# Issue の状態を表すラベルを、指定した1つに付け替える。状態ではないラベルは変えない。
-# ai-implement.yml の start と finish、label-new-issue.yml が使う。
+# Issue の状態を表すラベルを、指定した1つに付け替える。
 #
-# 使い方: set-status.sh [--if-none] <ラベル>
-#   --if-none: 状態のラベルがすでにあれば、何もしない
+# 目的
+#   状態のラベルを別々の場所で付け外しすると、2つ付いたり、古いものが残ったりして、今の状態が分からなくなる。
+#   付け替えを1か所にまとめ、いつも1つだけにする。
+#
+# 全体の流れ
+#
+#   きっかけ: ai-implement.yml の start と finish、confirm-start.sh、label-new-issue.yml
+#     1. 今付いている状態のラベルを調べる
+#     2. 新しいラベルを付け、前の状態のラベルを外す
+#
+# 使い方: bash .github/scripts/ai-implement/set-status.sh [--if-none] <ラベル>
+#           --if-none: 状態のラベルがすでにあれば、何もしない
 # 使う環境変数: GH_TOKEN、GH_REPO、ISSUE_NUMBER
+#
+# 前提
+#   - 状態ではないラベルは変えない
 set -euo pipefail
 
 # 先頭の番号は、進む順番を表す。名前を変えるときや増やすときは、README.md の「Issue の状態」と GitHub のラベルも直す
