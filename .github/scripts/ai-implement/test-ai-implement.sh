@@ -86,6 +86,14 @@ check "変更なし: PR の URL は渡さない" なし "$([ -s "$dir/pr-output"
 setup github; echo x >> .github/README.md; save_patch; create_pr t
 check ".github/ の変更: 何も公開せずに止まる" "1/" "$status/$(cat "$LOG")"
 
+subject() { git -C "$dir/origin.git" log -1 --format=%s ai/test; }
+setup type; change_docs; echo docs > "$handoff/commit-type.txt"; create_pr "[AI] 手順"
+check "Claude が選んだ種類を、コミットメッセージの先頭に付ける" "docs: 手順 (#9)" "$(subject)"
+setup notype; change_docs; create_pr "[AI] 手順"
+check "種類のファイルがなければ chore にする" "0/chore: 手順 (#9)" "$status/$(subject)"
+setup badtype; change_docs; printf 'docs\n\nCloses #1\n' > "$handoff/commit-type.txt"; create_pr "[AI] 手順"
+check "決めた語でなければ chore にする" "chore: 手順 (#9)" "$(subject)"
+
 echo "--- 確認用の Issue を作る"
 setup one; change_docs; followup 1.md < .github/followup-issue.md; create_pr t
 check "1件: Issue を作り、PR で知らせる" "0/1/あり" "$status/$created/$(log_has '- https://example.com/issues/1')"
