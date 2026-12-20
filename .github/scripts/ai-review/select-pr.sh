@@ -15,7 +15,8 @@
 #          - 下書きである、同じ版をレビュー済み、自動レビューの上限に達した
 #          - 自動実装が作ったばかりの PR（PR を作る前に goldfish-review が確かめている）
 #        手動の実行では、最後の2行は確かめない。人間が必要と判断しているため
-#   結果: ステップの出力に go（true か false）、pr（番号）、sha（レビューする版）、round（何回目か）を書く
+#     3. 変更されたファイルから、モデルを選ぶ。文書だけなら sonnet、ほかを含めば、見落としの少ない opus にする
+#   結果: ステップの出力に go（true か false）、pr（番号）、sha（レビューする版）、round（何回目か）、model（モデル）を書く
 #
 # 使い方: bash .github/scripts/ai-review/select-pr.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、REVIEWER（レビュー役の bot の名前）、MAX_REVIEWS（自動レビューの上限）、
@@ -67,9 +68,16 @@ if [ "$manual" = 0 ]; then
   esac
 fi
 
+# 名前を変えたファイルは、前の名前も調べる。.claude/ と docs/rules/ の文書は Claude の動きを変えるので、文書だけとは扱わない
+files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" | jq -r '.[] | .filename, .previous_filename // empty')
+others=$(grep -vE '^docs/.*\.md$|(^|/)README\.md$' <<< "$files" || true)
+if [ -n "$files" ] && [ -z "$others" ] && ! grep -qE '^(\.claude|docs/rules)/' <<< "$files"; then model=sonnet; else model=opus; fi
+echo "モデル: $model"
+
 {
   echo "go=true"
   echo "pr=$number"
   echo "sha=$sha"
   echo "round=$((count + 1))"
+  echo "model=$model"
 } >> "$GITHUB_OUTPUT"
