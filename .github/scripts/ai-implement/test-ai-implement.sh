@@ -127,7 +127,7 @@ check "読み取れないファイル" "1/" "$status/$(cat "$LOG")"
 
 echo "--- 回答欄"
 read_issue() { # read_issue <本文のファイル>
-  ISSUE_BODY="$1" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/output" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/read-issue.sh" > /dev/null 2>&1
+  ISSUE_BODY="$1" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/output" GITHUB_EVENT_NAME=workflow_dispatch PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/read-issue.sh" > /dev/null 2>&1
   echo $?
 }
 answer() { # answer <説明> : 直前に作った Issue の本文で、未回答なら止まり、回答すれば進むことを確かめる
@@ -147,6 +147,19 @@ setup short; sed '/^### 目的/,$d' .github/followup-issue.md | followup 1.md; c
 setup missing; printf '# t\n\n### 目的\nx\n' | followup 1.md; create_pr t; answer "回答欄を書き忘れた"
 printf '### 目的\nx\n' > "$dir/plain.md"
 check "回答欄のない普通の Issue は進む" 0 "$(read_issue "$dir/plain.md")"
+
+setup event
+printf '書き換え後\n' > "$dir/edited.md"
+read_event() { # read_event <ラベルを付けた時点の本文> : 今の本文は「書き換え後」
+  jq -n --arg body "$1" '{issue: {title: "付けた時点の題", body: $body}}' > "$dir/event.json"
+  rm -f .ai/review/issue.md
+  ISSUE_BODY="$dir/edited.md" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/output" GITHUB_EVENT_NAME=issues GITHUB_EVENT_PATH="$dir/event.json" \
+    PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/read-issue.sh" > /dev/null 2>&1
+  echo $?
+}
+check "ラベルで始まったとき: 進む" 0 "$(read_event 確かめた本文)"
+check "ラベルで始まったとき: 付けた時点の内容を使い、後の書き換えは使わない" "# 付けた時点の題  確かめた本文" "$(tr '\n' ' ' < .ai/review/issue.md | sed 's/ *$//')"
+check "ラベルで始まったとき: 回答欄が空なら止まる" 1 "$(read_event "$(cat .github/followup-issue.md)")"
 
 echo "--- 成果物を保存する前の検査（ai-implement.yml の中のスクリプト）"
 awk '/- name: 成果物にトークンが含まれていないか/ { step=1 } step && /run: \|/ { run=1; next } run && NF && !/^          / { exit } run { sub(/^          /, ""); print }' \
