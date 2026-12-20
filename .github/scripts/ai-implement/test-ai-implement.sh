@@ -37,6 +37,8 @@ case "$kind" in
     if [ "$number" -eq "${FAIL_AT:-0}" ]; then exit 1; fi
     echo "https://example.com/issues/$number" ;;
   "pr create") echo "https://example.com/pull/99" ;;
+  "api repos/o/r/issues/9") echo "$ISSUE_LABELS"; exit ;;
+  "api --method") cat > "$LOG.labels" ;;
 esac
 {
   echo ">>> gh $*"
@@ -63,7 +65,7 @@ followup() { mkdir -p "$handoff/followups"; cat > "$handoff/followups/$1"; }
 create_pr() { # create_pr <Issue のタイトル>
   LOG="$dir/log"
   : > "$LOG"
-  LOG="$LOG" ISSUE_TITLE="$1" RUNNER_TEMP="$dir/tmp" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/create-pr.sh" > "$dir/out" 2>&1
+  LOG="$LOG" ISSUE_TITLE="$1" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/pr-output" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/create-pr.sh" > "$dir/out" 2>&1
   status=$?
   created=$(grep -c '^>>> gh issue create' "$LOG")
 }
@@ -74,10 +76,12 @@ setup normal; change_docs; create_pr "[AI] 手順を消す"
 check "確認なし: 成功する" "0/0" "$status/$created"
 check "タイトルから [AI] を除く" あり "$(log_has '--title AI: 手順を消す --body-file')"
 check "ファイルの削除もコミットする" "docs/notes/README.md" "$(git -C "$dir/origin.git" show --diff-filter=D --name-only --format= ai/test)"
+check "PR の URL を finish ジョブに渡す" "pr_url=https://example.com/pull/99" "$(cat "$dir/pr-output")"
 setup prefix; change_docs; create_pr "要確認: [AI] 手順"
 check "続いている接頭辞をまとめて除く" あり "$(log_has '--title AI: 手順 --body-file')"
 setup nochange; create_pr t
-check "変更も確認もなし: 再実行を案内する" "0/あり" "$status/$(log_has '再実行してください')"
+check "変更も確認もなし: ラベルの付け直しを案内する" "0/あり" "$status/$(log_has 'ラベルをもう一度付けてください')"
+check "変更なし: PR の URL は渡さない" なし "$([ -s "$dir/pr-output" ] && echo あり || echo なし)"
 setup github; echo x >> .github/README.md; save_patch; create_pr t
 check ".github/ の変更: 何も公開せずに止まる" "1/" "$status/$(cat "$LOG")"
 
@@ -86,7 +90,8 @@ setup one; change_docs; followup 1.md < .github/followup-issue.md; create_pr t
 check "1件: Issue を作り、PR で知らせる" "0/1/あり" "$status/$created/$(log_has '- https://example.com/issues/1')"
 check "見出しがそろっていれば警告しない" なし "$(log_has '見出しがありませんでした')"
 setup only; followup 1.md < .github/followup-issue.md; create_pr t
-check "変更なしで1件: 確認用の Issue へ案内する" "0/1/なし" "$status/$created/$(log_has '再実行してください')"
+check "変更なしで1件: 確認用の Issue へ案内する" "0/1/なし" "$status/$created/$(log_has 'ラベルをもう一度付けてください')"
+check "確認用の Issue に「AI: 確認待ち」を付ける" あり "$(log_has '--label AI: 確認待ち')"
 setup many; change_docs; for i in 1 2 3 4 5 6 7; do echo "# t$i" | followup "$i.md"; done; create_pr t
 check "7件: 5件で止め、残りがあることを知らせる" "0/5/あり" "$status/$created/$(log_has '5件を超えた')"
 setup empty; change_docs; echo なし | followup 1.md; echo なし。 | followup 2.md; printf ' \n\n' | followup 3.md; : | followup 4.md; create_pr t
@@ -95,6 +100,17 @@ setup fail; change_docs; for i in 1 2 3; do echo "# t$i" | followup "$i.md"; don
 check "2件目の作成に失敗: 残りを作り、知らせてから失敗にする" "1/2/あり/あり" "$status/$created/$(log_has '- https://example.com/issues/3')/$(log_has 'Issue を作れませんでした: t2')"
 setup allfail; echo "# t1" | followup 1.md; FAIL_AT=1 create_pr t
 check "すべて作成に失敗: Issue へ案内しない" "1/0/なし" "$status/$created/$(log_has '次の Issue で判断し')"
+
+check "2件目の作成に失敗しても、PR の URL は渡す" あり "$([ -s "$work/fail/pr-output" ] && echo あり || echo なし)"
+
+echo "--- 状態のラベル"
+set_status() { # set_status <今のラベル（JSON）> <付けるラベル>
+  LOG="$dir/log" ISSUE_LABELS="$1" GITHUB_REPOSITORY=o/r PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/set-status.sh" "$2"
+  jq -c .labels "$dir/log.labels"
+}
+check "前の状態を外し、ほかのラベルは残す" '["bug","AI: 実行中"]' "$(set_status '["AI: 作成中","bug","AI: 実行"]' "AI: 実行中")"
+check "ラベルがなくても付ける" '["AI: 確認待ち"]' "$(set_status '[]' "AI: 確認待ち")"
+check "同じ状態でも重ならない" '["AI: 確認待ち"]' "$(set_status '["AI: 確認待ち"]' "AI: 確認待ち")"
 
 echo "--- 公開する前の検査"
 setup token; change_docs; echo "$fake_token" | followup 1.md; create_pr t

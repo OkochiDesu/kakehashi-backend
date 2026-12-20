@@ -1,14 +1,15 @@
 # .github/
 
-CI/CD と、「Issue を登録すると Claude Code が実装して PR を作る」自動化の定義一式。
+CI/CD と、「Issue に『AI: 実行』ラベルを付けると Claude Code が実装して PR を作る」自動化の定義一式。
 
 ```
 .github/
 ├── workflows/                 GitHub Actions のワークフロー本体
 │   ├── ai-implement.yml         Issue → Claude Code → PR の自動化
+│   ├── label-new-issue.yml      人間が登録した Issue に「AI: 作成中」を付ける
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
 ├── dependabot.yml             外部の Action の更新を月1回調べる設定
-├── actions/setup-toolchain/   上記2ワークフローが共有する「JDKを入れる」処理
+├── actions/setup-toolchain/   ワークフローが共有する「JDKを入れる」処理
 ├── scripts/                   ワークフローが呼び出すシェルスクリプト（ワークフローごとにフォルダを分ける）
 └── ISSUE_TEMPLATE/ai-task.yml  AI に作業を頼むときのIssueフォーム
 ```
@@ -32,7 +33,7 @@ flowchart LR
 
 ## 自動実行できるユーザー
 
-`ai-implement.yml` を起動できるのは `OkochiDesu` だけです。ワークフローの `if` で、Issue の作成者と実行した人を確かめています。
+`ai-implement.yml` を起動できるのは `OkochiDesu` だけです。ワークフローの `if` で、「AI: 実行」ラベルを付けた人（手動のときは実行した人）を確かめています。
 
-- ほかの人が作った Issue では動きません。`OkochiDesu` が Issue の番号を指定して手動で実行すると動きます。実行する前に、Issue の本文に Claude への不審な指示がないか確かめてください。
+- ほかの人がラベルを付けても動きません。ほかの人や AI が作った Issue も、`OkochiDesu` がラベルを付けると動きます。付ける前に、Issue の本文に Claude への不審な指示がないか確かめてください。
 - Issue を作れる人も、リポジトリの設定で招待した人だけに制限しています（[設定の場所](../docs/notes/repository-access.md)）。

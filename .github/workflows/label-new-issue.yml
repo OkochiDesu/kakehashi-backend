@@ -1,0 +1,32 @@
+# 人間が Issue を登録すると、「AI: 作成中」ラベルを付ける。
+#
+# - 実装は始まらない。始めるのは「AI: 実行」ラベル（ai-implement.yml）
+# - 登録するときに「AI: 」のラベルを選んでいれば、何もしない
+# - AI（bot）が作る Issue には、作るときに「AI: 確認待ち」を付けるので、ここでは扱わない
+
+name: Label new issue
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  label:
+    if: github.event.issue.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: "「AI: 」のラベルがなければ「AI: 作成中」を付ける"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          count=$(gh issue view "$ISSUE_NUMBER" --json labels --jq '[.labels[].name | select(startswith("AI: "))] | length')
+          if [ "$count" -eq 0 ]; then
+            gh issue edit "$ISSUE_NUMBER" --add-label "AI: 作成中"
+          fi
