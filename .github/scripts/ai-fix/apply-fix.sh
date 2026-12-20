@@ -11,7 +11,7 @@
 #     1. トークンや秘密鍵の形をした文字列があれば、公開せずに止める
 #     2. 直している間に新しい push があれば止める
 #     3. 変更があれば、設定のファイルを含まないことを確かめ、PR の版に重ねてコミットし、push する
-#     4. 指摘に1件ずつ返信する。AI の指摘は、直したときだけ解決済みにする。人間の指摘は、人間が解決する
+#     4. 指摘に1件ずつ返信する。直した AI の指摘は解決済みにする。人間が書き込んだ指摘は、人間が解決する
 #   結果: 返信できなかった指摘があれば、残りに返信した後で終了コード 1 にする
 #
 # 使い方: bash .github/scripts/ai-fix/apply-fix.sh
@@ -68,6 +68,19 @@ if [ -s "$patch" ]; then
   fi
 fi
 
+# shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数
+resolve() { # resolve <指摘の ID> <集めたときのコメントの数>
+  local now
+  now=$(gh api graphql -f query='query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { comments(first: 1) { totalCount } } } }' \
+    -f id="$1" --jq .data.node.comments.totalCount) || return 1
+  # 増えたのが今の返信だけでなければ、直している間に誰かが書き足している。人間が確かめられるように残す
+  if [ "$now" != "$(($2 + 1))" ]; then
+    echo "::notice::直している間にコメントが増えたため、解決済みにしません: $1"
+    return 0
+  fi
+  gh api graphql --silent -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }' -f id="$1"
+}
+
 failed=0
 while IFS= read -r finding; do
   id=$(jq .id <<< "$finding")
@@ -86,10 +99,9 @@ while IFS= read -r finding; do
   if [ "$(jq -r .kind <<< "$finding")" = thread ]; then
     comment=$(jq .comment <<< "$finding")
     gh api --method POST "repos/${GH_REPO}/pulls/${PR_NUMBER}/comments/${comment}/replies" -f body="$body" --silent || { failed=1; continue; }
-    if [ "$action" = fixed ] && [ -n "$commit" ] && [ "$(jq -r .from <<< "$finding")" = "AI レビュー" ]; then
-      # shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数
-      gh api graphql --silent -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }' \
-        -f id="$(jq -r .node <<< "$finding")" || echo "::warning::指摘 ${id} を解決済みにできませんでした。PR の画面で解決してください"
+    if [ "$action" = fixed ] && [ -n "$commit" ] && [ "$(jq .human <<< "$finding")" = false ]; then
+      resolve "$(jq -r .node <<< "$finding")" "$(jq .seen <<< "$finding")" \
+        || echo "::warning::指摘 ${id} を解決済みにできませんでした。PR の画面で解決してください"
     fi
   else
     review=$(jq .review <<< "$finding")

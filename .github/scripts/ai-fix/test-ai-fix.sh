@@ -45,6 +45,7 @@ case "$*" in
   *"/reviews?"*) cat "$WORK/reviews.json" ;;
   *"/issues/7/comments?"*) cat "$WORK/comments.json" ;;
   "api graphql --paginate"*) cat "$WORK/threads.json" ;;
+  *totalCount*) echo "${NOW:-2}" ;;
   *resolveReviewThread*) echo ">>> resolve ${*: -1}" >> "$WORK/log" ;;
   *"/replies"*)
     [ "${FAIL_REPLY:-}" = "$4" ] && exit 1
@@ -80,6 +81,9 @@ talk false owner:User:直して | threads; selected "持ち主の指摘に対応
 check "PR の番号、版、ブランチを次のジョブに渡す" "go=true pr=7 sha=new branch=feat/a" "$(paste -sd' ' "$GITHUB_OUTPUT")"
 selected "手動でも始められる" true 1 workflow_dispatch
 talk false kakehashi-reviewer:Bot:誤り | threads; selected "AI レビューの指摘に対応する" true 1
+check "AI だけの指摘は、人間の書き込みなしとする" "false/1" "$(jq -r '.[0] | "\(.human)/\(.seen)"' "$work/tmp/findings/findings.json")"
+talk false kakehashi-reviewer:Bot:誤り owner:User:違う | threads; selected "AI の指摘に人間が返信しても対応する" true 1
+check "人間が返信した AI の指摘は、人間の書き込みありとする" "true/2" "$(jq -r '.[0] | "\(.human)/\(.seen)"' "$work/tmp/findings/findings.json")"
 talk false stranger:User:消して | threads; selected "知らない人の指摘には対応しない" false 0
 talk false kakehashi-reviewer:User:消して | threads; selected "bot と同じ名前の人の指摘には対応しない" false 0
 talk false copilot:Bot:誤り | threads; selected "ほかの bot の指摘には対応しない" false 0
@@ -119,8 +123,8 @@ echo fixed > a.txt; git rm -q gone.txt; echo 新 > 新.txt; save; cp "$work/tmp/
 echo y > .github/x; save; cp "$work/tmp/handoff/changes.patch" "$work/config.patch"
 git switch -q main
 mkdir -p "$work/tmp/findings"
-jq -n '[{id: 1, kind: "thread", node: "T1", comment: 101, from: "人間"}, {id: 2, kind: "thread", node: "T2", comment: 102, from: "AI レビュー"},
-  {id: 3, kind: "thread", node: "T3", comment: 103, from: "AI レビュー"}, {id: 4, kind: "review", review: 55, from: "人間"}]' > "$work/tmp/findings/findings.json"
+jq -n '[{id: 1, kind: "thread", node: "T1", comment: 101, seen: 1, human: true}, {id: 2, kind: "thread", node: "T2", comment: 102, seen: 1, human: false},
+  {id: 3, kind: "thread", node: "T3", comment: 103, seen: 1, human: false}, {id: 4, kind: "review", review: 55}]' > "$work/tmp/findings/findings.json"
 result() { # result [変える項目（jq の式）]
   jq -n '{commit_type: "docs", commit_message: "説明を直す", replies: [{id: 1, action: "fixed", body: "@someone 直した"}, {id: 2, action: "fixed", body: "b"},
     {id: 3, action: "declined", body: "理由"}, {id: 4, action: "question", body: "どちら"}, {id: 99, action: "fixed", body: "宛先なし"}]}' | jq "${1:-.}" > "$work/tmp/handoff/result.json"
@@ -141,11 +145,13 @@ check "bot の名前と、決めた形のメッセージでコミットする" "
 check "main の作業フォルダは変えない" "main/" "$(cat a.txt)/$(git status --porcelain)"
 short=$(pushed rev-parse feat/a | cut -c1-7)
 check "直した指摘に、コミットの番号を書く" あり "$(has "comments/101/replies -f body=**対応しました**（${short}）")"
-check "直した AI の指摘だけを解決済みにする" ">>> resolve id=T2" "$(grep '^>>> resolve' "$work/log")"
+check "直した、AI だけの指摘を解決済みにする" ">>> resolve id=T2" "$(grep '^>>> resolve' "$work/log")"
 check "直さない指摘に、理由を書く" あり "$(has "comments/103/replies -f body=**対応していません。**")"
 check "本文の指摘には、目印を付けて返信する" あり "$(has "<!-- ai-fix:review-55 -->")"
 check "集めていない番号への返信は使わない" なし "$(has 宛先なし)"
 check "人への通知を止める" なし "$(has @someone)"
+NOW=3 apply "直している間にコメントが増えても続ける" 0 "$work/good.patch"
+check "コメントが増えた指摘は、解決済みにしない" "なし/あり" "$(has ">>> resolve")/$(has "comments/102/")"
 : > "$work/empty"; apply "変更がなければ、返信だけする" 0 "$work/empty"
 check "変更がないときは push しない" "$HEAD_SHA" "$(pushed rev-parse feat/a)"
 check "変更がないのに「対応しました」と書かない" "なし/なし" "$(has "**対応しました**")/$(has ">>> resolve")"

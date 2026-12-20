@@ -86,13 +86,14 @@ jq -n --arg owner "$GITHUB_REPOSITORY_OWNER" \
         | . as $thread
         | [.comments.nodes[] | {id: .databaseId, role: role(.author.login; .author.__typename), body} | select(.role)] as $talk
         | select(($talk | length) > 0 and $talk[0].role != "返信" and $talk[-1].role != "返信")
-        | {kind: "thread", node: $thread.id, comment: $thread.comments.nodes[0].databaseId, from: $talk[0].role,
+        | {kind: "thread", node: $thread.id, comment: $thread.comments.nodes[0].databaseId, seen: ($thread.comments.nodes | length),
+           human: any($talk[]; .role == "人間"),
            place: "\($thread.path):\($thread.line // $thread.originalLine // "行は不明")", talk: ($talk | map({role, body}))}),
       ($reviews[0][] | role(.user.login; .user.type) as $role
         | select(($role == "人間" and (.state == "COMMENTED" or .state == "CHANGES_REQUESTED") and (.body | test("\\S")))
             or ($role == "AI レビュー" and (.body | contains("### 差分にない行への指摘"))))
         | select((.id | tostring) as $id | $answered | index($id) | not)
-        | {kind: "review", review: .id, from: $role, place: "レビューの本文", talk: [{role: $role, body}]})
+        | {kind: "review", review: .id, place: "レビューの本文", talk: [{role: $role, body}]})
     ]
   | to_entries | map({id: (.key + 1)} + .value)
 ' > "$out/findings.json"
