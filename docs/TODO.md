@@ -12,6 +12,8 @@
 - [ ] `build.gradle.kts` / `settings.gradle.kts` / `gradlew` / `src/` を作成する
 - [ ] Claude が生成した PR を検証する CI（`./gradlew build` 等）を用意する
   - 今は devcontainer/mise の定義変更時だけ動く `toolchain-check.yml` しかなく、AI が書いたコードのビルド・テストを自動検証する仕組みがない
+- [ ] DB を使うテストを、手元（devcontainer）と GitHub Actions の両方で動かせるようにする
+  - テスト用の DB の用意の仕方は未定。人間が選ぶ。devcontainer には Docker（docker-in-docker）が入っている
 
 ## 将来検討（今回は対応しない）
 
