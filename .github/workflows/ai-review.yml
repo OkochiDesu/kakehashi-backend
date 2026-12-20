@@ -27,7 +27,7 @@
 #
 # 前提
 #   - 自動のレビューは、1つの PR で2回まで（select と publish の MAX_REVIEWS）。手動の実行には上限がない
-#   - 指摘の項目（problem や targets など）を変えるときは、--json-schema、指示の文章、post-review.sh を一緒に直す
+#   - 指摘の項目や「影響の種類」を変えるときは、--json-schema、指示の文章、post-review.sh を一緒に直す
 #   - 起動できる人は、リポジトリの持ち主と kakehashi-ai[bot] だけ。持ち主の Claude の利用枠を使うため
 #   - main からしか使えない Environment に、シークレットを登録する（手順は docs/notes/github-actions.md）
 #       ai-implement: CLAUDE_CODE_OAUTH_TOKEN（Claude のトークン認証。自動実装と同じものを使う）
@@ -172,13 +172,26 @@ jobs:
             - findings: 重要な順に、最大10件
               - path: pr/ を除いた、リポジトリの一番上からのパス
               - line: 変更後のファイルの行番号。できるだけ、差分で追加された行を選ぶ
-              - severity: high（マージすると壊れる、または危険）、medium（起きる場面は限られるが、起きると困る）、low（動作には影響しないが、文書の誤りやルール違反など、直さないと後で誤解や手戻りになる）。好みの違いは low でも報告しない
+              - impact: 何が起きるか。次の「影響の種類」から1つ選ぶ。重大度は、これをもとに後続のジョブが決める
               - title: 何が問題かを、40字程度の1文で
               - problem: 今のコードや文書がどうなっていて、何が困るか
               - scenario: どんなときに起きるか。手順や入力の例を具体的に
               - fix: どう直すか。案は1つに決める。人間の決定が必要で決められないときだけ、選択肢を並べ、「人間の決定が必要」と書く
               - targets: 直すときに変える場所。「パス: 何を変えるか」を1つずつ。試験や文書も変える必要があれば含める
               - done: 直ったと判断できる条件。「〜のとき、〜になる」のように、確かめられる形で1つずつ
+
+            ## 影響の種類
+            上から順に見て、最初に当てはまるものを選んでください。起きる場面を scenario に具体的に書けない種類は、選びません。どれにも当てはまらない問題は、報告しません。
+            - 情報漏えい・不正な操作: トークンや個人情報が見える。権限のない人や、悪意のある入力が、実行や書き込みをできる
+            - 確認のすり抜け: 人間の承認、CI、秘密情報の検査などが、行われないまま通る。検査に失敗しても「問題なし」として進む
+            - データの消失: 利用者のデータ、コード、ほかの人の変更が消えるか、上書きされ、元に戻せない
+            - 主な機能の停止: 特別な条件がなくても、この PR の目的の機能か、今まで動いていた機能が、動かないか誤った結果を返す
+            - 条件付きの誤動作: 失敗したとき、同時に動いたとき、やり直したとき、特殊な入力のときだけ、動かないか誤った結果を返す
+            - 誤った案内: 表示や文書のとおりに操作すると、失敗するか、違う結果になる
+            - 依頼とのずれ: 依頼の「完了の条件」を満たしていない。頼まれていない変更が、説明なしに入っている
+            - 試験の不足: 新しい動作か、失敗する場合の試験がなく、壊れても CI で気づけない
+            - 文書の誤り: 説明が実際と違うが、そのとおりに操作しても失敗しない
+            - ルール違反: docs/rules/ か CLAUDE.md のルールに反しているが、動作は変わらない
 
             problem、scenario、fix は人間が読みます。事情を知らない人にも分かる日本語で、それぞれ3文以内にし、1文ごとに改行してください。手順や並ぶものは箇条書きにします。ファイル名やコードは ` で囲みます。
             targets と done は、後で別の AI が直すときに使います。読む人によって解釈が変わらないように、ファイル名、関数名、値を省略せずに書いてください。
@@ -189,7 +202,7 @@ jobs:
             --max-turns 40
             --tools "Read,Grep,Glob"
             --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Read(//proc/**)"
-            --json-schema '{"type":"object","additionalProperties":false,"required":["summary","findings"],"properties":{"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","line","severity","title","problem","scenario","fix","targets","done"],"properties":{"path":{"type":"string"},"line":{"type":"integer"},"severity":{"enum":["high","medium","low"]},"title":{"type":"string"},"problem":{"type":"string"},"scenario":{"type":"string"},"fix":{"type":"string"},"targets":{"type":"array","minItems":1,"items":{"type":"string"}},"done":{"type":"array","minItems":1,"items":{"type":"string"}}}}}}}'
+            --json-schema '{"type":"object","additionalProperties":false,"required":["summary","findings"],"properties":{"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","line","impact","title","problem","scenario","fix","targets","done"],"properties":{"path":{"type":"string"},"line":{"type":"integer"},"impact":{"enum":["情報漏えい・不正な操作","確認のすり抜け","データの消失","主な機能の停止","条件付きの誤動作","誤った案内","依頼とのずれ","試験の不足","文書の誤り","ルール違反"]},"title":{"type":"string"},"problem":{"type":"string"},"scenario":{"type":"string"},"fix":{"type":"string"},"targets":{"type":"array","minItems":1,"items":{"type":"string"}},"done":{"type":"array","minItems":1,"items":{"type":"string"}}}}}}}'
 
       # 結果は PR に公開するので、書き出す前に調べて、トークンが含まれていれば止める
       - name: 結果にトークンが含まれていないか調べ、ファイルにする
