@@ -148,7 +148,7 @@ jobs:
           fi
 
           # ほかのトークンや秘密鍵も、形で探す（publish の検査と同じ形。保存すると公開されるので、ここでも調べる）
-          if grep -rqaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$out"; then
+          if grep -rqaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$out" "$RUNNER_TEMP/scan"; then
             echo "::error::成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました"
             exit 1
           fi
@@ -220,12 +220,27 @@ jobs:
           # Claude 自身には gh コマンドを渡さず、このスクリプト側だけで Issue を作る
           followup_list="$RUNNER_TEMP/followup-list.md"
           : > "$followup_list"
+          print_followup_list() {
+            if grep -q '^- http' "$followup_list"; then
+              echo "確認が必要な点があります。次の Issue で判断し、それぞれの「進め方」に沿って実装を始めてください。"
+            else
+              echo "確認が必要な点がありますが、Issue を作れませんでした。"
+            fi
+            if [ "$followup_failed" = 1 ]; then
+              echo
+              echo "「Issue を作れませんでした」とあるものは、実行ログの成果物にあるファイルを見て、必要なら手で Issue を作ってください。ジョブを再実行すると、Issue が重複したり、push で止まったりします。"
+            fi
+            echo
+            cat "$followup_list"
+          }
           followup_failed=0
           create_followup_issues() {
             local source="$1" max=5 count=0 file heading missing followup_title url
             local body="$RUNNER_TEMP/followup-body.md"
             for file in "$handoff"/followups/*.md; do
-              [ -s "$file" ] || continue
+              [ -f "$file" ] || continue
+              # 空のファイルと、「なし」だけのファイルは飛ばす
+              grep -qvE '^[[:space:]]*(なし|なし。)?[[:space:]]*$' "$file" || continue
               count=$((count + 1))
               if [ "$count" -gt "$max" ]; then
                 echo "- ほかにもありますが、${max}件を超えたため Issue を作っていません（[実行ログ](${run_url})の成果物を確認してください）" >> "$followup_list"
@@ -271,9 +286,7 @@ jobs:
               echo "AI が作業しましたが、ファイルの変更はありませんでした。"
               echo
               if [ -s "$followup_list" ]; then
-                echo "確認が必要な点があります。次の Issue で判断し、その Issue の「進め方」に沿って実装を始めてください。"
-                echo
-                cat "$followup_list"
+                print_followup_list
               else
                 echo "Issue の内容を見直し、Actions の「AI implement from issue」から Issue 番号を指定して再実行してください。"
               fi
@@ -312,11 +325,7 @@ jobs:
           # 人間は PR だけを見ればよいように、作った Issue は PR で知らせる
           create_followup_issues "$pr_url"
           if [ -s "$followup_list" ]; then
-            {
-              echo "この PR とは別に、確認が必要な点があります。次の Issue で判断してください。"
-              echo
-              cat "$followup_list"
-            } > "$RUNNER_TEMP/comment.md"
+            print_followup_list > "$RUNNER_TEMP/comment.md"
             gh pr comment "$pr_url" --body-file "$RUNNER_TEMP/comment.md"
           fi
           exit "$followup_failed"
