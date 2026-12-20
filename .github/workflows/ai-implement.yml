@@ -4,7 +4,9 @@
 #
 #   きっかけ: 「Workflows実行依頼」ラベルを付ける、または Issue 番号を指定した手動の実行
 #     │
-#   [start]      ラベルを「Workflows実行中」に変える … scripts/ai-implement/set-status.sh
+#   [start]      始めてよいか確かめる
+#     1. PR がすでに開いていないか確かめ、取り消せるように1分待つ … scripts/ai-implement/confirm-start.sh
+#     2. ラベルを「Workflows実行中」に変える                      … scripts/ai-implement/set-status.sh
 #     │
 #   [implement]  Claude を動かす。権限は読み取りだけ
 #     1. リポジトリを取得する
@@ -69,6 +71,9 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: read
+    outputs:
+      go: ${{ steps.confirm.outputs.go }}
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -76,7 +81,17 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: 始めてよいか確かめる（取り消せるように1分待つ）
+        id: confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          START_LABEL: Workflows実行依頼
+          WAIT_SECONDS: 60
+        run: bash .github/scripts/ai-implement/confirm-start.sh
+
       - name: ラベルを「Workflows実行中」に変える
+        if: steps.confirm.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -87,7 +102,7 @@ jobs:
   implement:
     needs: start
     # このジョブだけを再実行したときは start の確認を通らないので、ここでも実行した人を確かめる
-    if: github.triggering_actor == github.repository_owner
+    if: needs.start.outputs.go == 'true' && github.triggering_actor == github.repository_owner
     environment: ai-implement
     outputs:
       reason: ${{ steps.issue.outputs.reason }}
@@ -306,7 +321,7 @@ jobs:
   # 途中で失敗しても、時間切れや中止で止まっても、状態を「Workflows実行中」のまま残さない
   finish:
     needs: [start, implement, publish]
-    if: always() && needs.start.result != 'skipped'
+    if: always() && needs.start.result != 'skipped' && needs.start.outputs.go != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

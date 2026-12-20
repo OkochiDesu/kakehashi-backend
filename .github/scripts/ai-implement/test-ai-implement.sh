@@ -37,6 +37,8 @@ case "$kind" in
     number=$(wc -l < "$LOG.count")
     if [ "$number" -eq "${FAIL_AT:-0}" ]; then exit 1; fi
     echo "https://example.com/issues/$number" ;;
+  "pr list") cat "$PRS"; exit ;;
+  "api --paginate") cat "$EVENTS"; exit ;;
   "pr create") echo "https://example.com/pull/99" ;;
 esac
 {
@@ -116,6 +118,32 @@ check "ラベルがなくても付ける" "--add-label 確認待ち" "$(set_stat
 check "同じ状態なら外さない" "--add-label 確認待ち" "$(set_status '["確認待ち"]' 確認待ち)"
 check "--if-none: 状態がなければ付ける" "--add-label 作成中" "$(set_status '["bug"]' --if-none 作成中)"
 check "--if-none: 状態があれば何もしない" "" "$(set_status '["Workflows実行中"]' --if-none 作成中)"
+
+echo "--- 始めてよいかの確認"
+confirm() { # confirm <説明> <期待する go> <開いている PR（JSON）> <Issue の記録（JSON）> [きっかけ]
+  : > "$dir/log"; : > "$dir/confirm-output"
+  echo "$3" > "$dir/prs.json"; echo "$4" > "$dir/events.json"
+  echo '{"issue":{"updated_at":"2026-01-01T00:00:10Z"}}' > "$dir/event.json"
+  LOG="$dir/log" PRS="$dir/prs.json" EVENTS="$dir/events.json" ISSUE_LABELS='["Workflows実行依頼"]' GH_REPO=o/r \
+    START_LABEL=Workflows実行依頼 WAIT_SECONDS=0 GITHUB_OUTPUT="$dir/confirm-output" GITHUB_EVENT_NAME="${5:-issues}" GITHUB_EVENT_PATH="$dir/event.json" \
+    PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/confirm-start.sh" > /dev/null 2>&1
+  check "$1" "0/go=$2" "$?/$(cat "$dir/confirm-output")"
+  LOG="$dir/log"
+}
+removed() { echo "[{\"event\":\"unlabeled\",\"label\":{\"name\":\"$1\"},\"actor\":{\"type\":\"$2\"},\"created_at\":\"2026-01-01T00:00:$3Z\"}]"; }
+pr() { echo "[{\"headRefName\":\"$1\",\"isCrossRepository\":$2,\"url\":\"https://example.com/pull/5\"}]"; }
+confirm "PR も取り消しもなければ始める" true "[]" "[]"
+confirm "待つ間に人間がラベルを外したら始めない" false "[]" "$(removed Workflows実行依頼 User 30)"
+check "取り消したときは、コメントもラベルの変更もしない" "" "$(cat "$dir/log")"
+confirm "付ける前に外した記録は数えない" true "[]" "$(removed Workflows実行依頼 User 05)"
+confirm "bot が外した記録は数えない" true "[]" "$(removed Workflows実行依頼 Bot 30)"
+confirm "ほかのラベルを外しても始める" true "[]" "$(removed 確認待ち User 30)"
+confirm "記録が複数ページでも数える" false "[]" "$(echo "[]"; removed Workflows実行依頼 User 30)"
+confirm "この Issue の PR が開いていれば始めない" false "$(pr ai/issue-9-3 false)" "[]"
+check "PR が開いていることを知らせ、状態を戻す" "あり/あり" "$(log_has https://example.com/pull/5)/$(log_has '--add-label PR作成済み --remove-label Workflows実行依頼')"
+confirm "番号の先頭だけが同じ Issue の PR は関係ない" true "$(pr ai/issue-91-3 false)" "[]"
+confirm "fork の PR は関係ない" true "$(pr ai/issue-9-3 true)" "[]"
+confirm "手動の実行では取り消しを調べない" true "[]" "$(removed Workflows実行依頼 User 30)" workflow_dispatch
 
 echo "--- 公開する前の検査"
 setup token; change_docs; echo "$fake_token" | followup 1.md; create_pr t

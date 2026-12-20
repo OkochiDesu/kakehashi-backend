@@ -1,6 +1,6 @@
 # このリポジトリで作業する AI へのルール
 
-Kotlin で書くバックエンド。全体の構成と、Issue から PR までの流れは [README.md](README.md) にある。
+Kotlin で書くバックエンド。全体の構成と、Issue から PR までの流れは [README.md](README.md) に、設計判断と手順の文書の目次は [docs/README.md](docs/README.md) にある。目次から、作業に関係する文書だけを選んで読む。
 
 Claude が動く場所は2つある。「共通」は両方で、ほかの章は書かれた場所でだけ守る。
 
