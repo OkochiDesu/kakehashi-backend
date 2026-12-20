@@ -13,7 +13,7 @@
 - [ ] Claude が生成した PR を検証する CI（`./gradlew build` 等）を用意する
   - 今は devcontainer/mise の定義変更時だけ動く `toolchain-check.yml` しかなく、AI が書いたコードのビルド・テストを自動検証する仕組みがない
 - [ ] DB を使うテストを、手元（devcontainer）と CI（GitHub Actions）の両方で動かせるようにする
-  - テスト用の DB の用意の仕方は未定。選択肢は `.ai/followups/` から作る Issue で検討する
+  - テスト用の DB の用意の仕方は未定。選択肢は [#18](https://github.com/OkochiDesu/kakehashi-backend/issues/18) で検討する
 
 ## 将来検討（今回は対応しない）
 
