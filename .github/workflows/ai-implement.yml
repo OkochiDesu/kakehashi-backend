@@ -281,7 +281,7 @@ jobs:
           }
           followup_failed=0
           create_followup_issues() {
-            local source="$1" max=5 count=0 file heading missing followup_title url
+            local source="$1" max=5 count=0 file report heading missing followup_title url
             local body="$RUNNER_TEMP/followup-body.md"
             for file in "$handoff"/followups/*.md; do
               [ -f "$file" ] || continue
@@ -293,26 +293,32 @@ jobs:
                 break
               fi
 
+              # 見出しを見分けられるように、行末の空白と CR を除いたものを使う
+              report="$RUNNER_TEMP/followup-report.md"
+              sed -E 's/[[:space:]]+$//' "$file" > "$report"
+
               # 1行目の「# 」の後をタイトルにする。なければ元の Issue のタイトルを使う
-              followup_title=$(sed -nE '1s/^#[[:space:]]+//p' "$file")
+              followup_title=$(sed -nE '1s/^#[[:space:]]+//p' "$report")
               {
                 echo "#${ISSUE_NUMBER} の作業中に、AI が報告した内容です（${source}）。"
                 echo
-                sed -E '1{/^#[[:space:]]/d}' "$file"
+                sed -E '1{/^#[[:space:]]/d}' "$report"
                 echo
 
                 # 見出しが足りなくても、報告を失わないように Issue は作り、足りないことを書く
                 missing=""
                 while IFS= read -r heading; do
-                  grep -qxF -- "$heading" "$file" || missing="${missing}「${heading#\#\#\# }」"
+                  grep -qxF -- "$heading" "$report" || missing="${missing}「${heading#\#\#\# }」"
                 done < <(grep '^### ' .github/followup-issue.md | grep -v '回答欄')
                 if [ -n "$missing" ]; then
+                  # 回答欄の補足として読まれないように、区切り線を入れる
+                  echo "---"
                   echo "> AI が書いた内容に、次の見出しがありませんでした: ${missing}"
                   echo
                 fi
 
                 # 回答欄がなければ、ここで足す
-                if ! grep -qxF '### 回答欄' "$file"; then
+                if ! grep -qxF '### 回答欄' "$report"; then
                   printf '### 回答欄\n\n- [ ] 上の内容のとおりに進める\n- [ ] その他（補足に書く）\n\n補足:\n\n'
                 fi
 
