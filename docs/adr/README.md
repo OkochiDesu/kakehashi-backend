@@ -10,6 +10,7 @@
 | [infra-0002](infra-0002-github-app.md) | Claude の commit、push、PR の作成、コメントには、自分用の GitHub App を使う | 承認 |
 | [infra-0003](infra-0003-testcontainers.md) | DB を使うテストの DB は、Testcontainers でテストの実行時に起動する | 承認 |
 | [infra-0004](infra-0004-ai-review.md) | PR の AI レビューは自前のワークフローで行い、指摘は専用の bot が書く | 承認 |
+| [infra-0005](infra-0005-ai-fix.md) | PR の指摘には、レビューの送信をきっかけに Claude が自動で対応する | 承認 |
 
 ## ファイル名
 

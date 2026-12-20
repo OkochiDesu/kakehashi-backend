@@ -51,10 +51,12 @@ on:
 # 権限はジョブごとに、必要な分だけ付ける
 permissions: {}
 
-# 同じ PR の対応は1つずつ行う。待てるのは最新の1件だけだが、始まったときに返信していない指摘をすべて集めるので、漏れない
+# 同じ指摘に二重に対応しないように、集めるところから返信までを、1つずつ順番に動かす。
+# きっかけの情報からは PR の番号が分からないことがあり、PR ごとに分けると自動と手動の実行が重なるので、全体で1つの列にする
 concurrency:
-  group: ai-fix-${{ github.event.workflow_run.head_branch || inputs.pr_number }}
+  group: ai-fix
   cancel-in-progress: false
+  queue: max
 
 jobs:
   select:
