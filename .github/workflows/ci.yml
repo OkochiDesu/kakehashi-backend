@@ -1,13 +1,19 @@
-# すべての PR で動かす検査。1つでも失敗したら、PR の画面に失敗と表示する。
+# すべての PR で、スクリプト、ワークフロー、文書を検査する。
 #
-#   1. ワークフローの書き方     … actionlint（中のシェルスクリプトは shellcheck で調べる）。対象外にしたものは .github/actionlint.yaml
-#   2. シェルスクリプトの書き方 … shellcheck
-#   3. スクリプトの試験         … scripts/ の test-*.sh
-#   4. 文書のリンク切れと、目次への載せ忘れ … scripts/ci/check-docs.sh
+# 全体の流れ（図と設計の理由は .github/workflows/README.md）
 #
-# 途中で失敗しても残りを続け、1回で問題をすべて見つける。
-# Kotlin のビルドとテストは、雛形ができたら別のジョブとして加える。
-# PR の中のファイルを実行するので、シークレットと書き込みの権限は渡さない。
+#   きっかけ: PR の作成と、PR への push。または手動の実行
+#     │
+#   [check]  検査する。途中で失敗しても残りを続け、1回で問題をすべて見つける。権限は読み取りだけ
+#     1. リポジトリを取得する
+#     2. actionlint を用意する
+#     3. ワークフローの書き方を調べる     … 対象から外したものは .github/actionlint.yaml
+#     4. シェルスクリプトの書き方を調べる … shellcheck
+#     5. スクリプトの試験を行う           … scripts/ の test-*.sh
+#     6. 文書のリンク切れと、目次への載せ忘れを調べる … scripts/ci/check-docs.sh
+#
+# 前提
+#   - Kotlin のビルドとテストは、雛形ができたら別のジョブとして加える
 
 name: CI
 
@@ -15,8 +21,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
+# 権限はジョブごとに、必要な分だけ付ける
+permissions: {}
 
 # 同じ PR に続けて push したら、古い方を止める
 concurrency:
@@ -27,6 +33,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # PR の中のファイルを実行するので、シークレットと書き込みの権限は渡さない
+    permissions:
+      contents: read
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7

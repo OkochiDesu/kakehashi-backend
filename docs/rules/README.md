@@ -7,6 +7,8 @@
 | ファイル | どんなときに読むか |
 | --- | --- |
 | [commit-message.md](commit-message.md) | commit するとき、コミットメッセージの種類を選ぶとき |
+| [workflow.md](workflow.md) | `.github/workflows/` のワークフローを作るとき、変えるとき |
+| [shell-script.md](shell-script.md) | `.sh` のファイルや git フックを作るとき、変えるとき |
 
 ## 書く基準
 

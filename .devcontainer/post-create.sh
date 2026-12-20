@@ -1,5 +1,15 @@
 #!/usr/bin/env bash
-# devcontainer の作成時に1回だけ実行される。
+# devcontainer を使えるように、権限、git、開発ツールを設定する。
+#
+# 全体の流れ
+#
+#   きっかけ: devcontainer の作成時に1回だけ（devcontainer.json の postCreateCommand）
+#     1. ボリュームの所有者をそろえる
+#     2. git を設定する（安全なディレクトリ、git フック）
+#     3. 改行が CRLF のシェルスクリプトがあれば警告する
+#     4. mise.toml に書かれたツールを入れる
+#     5. Claude Code を入れる
+#     6. 入ったツールの版を表示する
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

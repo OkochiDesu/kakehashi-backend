@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 # gh と git を、GitHub App「kakehashi-ai」の権限で実行する。投稿と push は kakehashi-ai[bot] の名前になる。
+#
+# 全体の流れ
+#
+#   きっかけ: 手元の Claude Code が、PR や Issue に投稿するときと push するとき
+#     1. 秘密鍵で署名し、App 本人であることを証明する
+#     2. このリポジトリだけで使える、1時間で切れるトークンを受け取る
+#     3. そのトークンで gh か git を実行する
+#   結果: 実行した gh か git の出力と終了コード
+#
 # 使い方: bash .claude/scripts/gh-ai.sh pr comment 5 --body "..."
 #         bash .claude/scripts/gh-ai.sh git push -u origin <ブランチ>
-# 秘密鍵の置き方は docs/notes/github-app.md を参照
+# 使う環境変数: KAKEHASHI_AI_KEY_FILE（秘密鍵の場所。なければ ~/.config/gh/kakehashi-ai.pem）
+#
+# 前提
+#   - 秘密鍵の置き方は docs/notes/github-app.md
 set -euo pipefail
 
 app_id=6295109

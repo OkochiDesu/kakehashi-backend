@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# ラベルの付け間違いで実装が始まらないように、始めてよいかを確かめる（ai-implement.yml の start ジョブ）。
-# 結果は、ステップの出力 go に true か false で書く。
+# ラベルの付け間違いで実装が始まらないように、始めてよいかを確かめる。
 #
-#   1. この Issue から作った PR が開いていれば、始めずに Issue で知らせる
-#   2. ラベルで始まったときは少し待ち、その間に人間がラベルを外していれば、始めない
+# 全体の流れ
 #
-# 使う環境変数: GH_TOKEN、GH_REPO、ISSUE_NUMBER、START_LABEL（始めるときのラベル）、WAIT_SECONDS と、GitHub Actions が用意する GITHUB_*
+#   きっかけ: ai-implement.yml の start ジョブ。ラベルを「04_Workflows実行中」に変える前
+#     1. この Issue から作った PR が開いていれば、始めずに Issue で知らせる
+#     2. ラベルで始まったときは少し待ち、その間に人間がラベルを外していれば、始めない
+#   結果: ステップの出力 go に true か false を書く
+#
+# 使い方: bash .github/scripts/ai-implement/confirm-start.sh
+# 使う環境変数: GH_TOKEN、GH_REPO、ISSUE_NUMBER、START_LABEL（始めるときのラベル）、WAIT_SECONDS（待つ秒数）と、GitHub Actions が用意する GITHUB_*
 set -euo pipefail
 
 # ブランチの名前は ai-implement.yml の publish ジョブで決めている
