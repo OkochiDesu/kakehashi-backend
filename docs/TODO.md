@@ -4,8 +4,8 @@
 
 ## 動作未検証
 
-- [ ] `ai-implement.yml` を実際に Issue 登録→PR作成まで1回通して動作確認する
-  - 「確認したい点」からフォローアップ Issue を自動作成する処理（`gh issue create`）
+- [ ] 自動実装で、確認が必要な点から Issue を作る処理（`.ai/followups/`）を実際に動かして確認する
+- [ ] 自動実装で、ファイルの削除を含む変更が PR に反映されるか確認する
 
 ## Kotlin プロジェクト本体（まだ雛形がない）
 
@@ -20,6 +20,9 @@
   - 現状は「Issue 作成」「PR マージ」は人間が担当する前提
   - 前提として、AI が書いたコードのビルド・テストを自動検証する CI が必要
   - 設定を含む PR（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）は、AI だけではマージできないようにする。判定は PR から書き換えられないよう、`main` にあるワークフローで行う
+- [ ] 人間が PR に書いた指摘を、Claude が自動で直して返信する
+  - `issue_comment`（PR の Conversation へのコメント）をきっかけにする見込み。`main` のワークフローで動くため、Environment のトークンを使える
+  - 動かせる人を `OkochiDesu` に限り、繰り返しの上限を決める
 - [ ] CI が失敗したら、Claude が自動で直して CI をやり直す（修正の繰り返し）
   - 前提として、上の「Claude が生成した PR を検証する CI」が必要。最初はビルド・テストの失敗だけを対象にする
   - 自動実装は GitHub App で push するため、PR の CI は起動する見込み。CI の失敗をきっかけに Claude を動かす方法を決める
