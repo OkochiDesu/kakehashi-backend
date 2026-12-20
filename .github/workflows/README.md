@@ -45,7 +45,7 @@ flowchart TD
 ### 設計上のポイント（人間向け）
 
 - **Claude Code には書き込みできるトークンを渡さない。** `claude-code-action` は受け取ったトークンを Claude の環境変数や git の設定に入れるため、Claude の Bash ツールから読めます。そこで、Claude を動かす `implement` ジョブのトークンは読み取り専用にし、書き込みに使う GitHub App の秘密鍵は、Claude が動かない `publish` ジョブだけに渡しています。`git push` や `gh` の禁止を `curl` などで迂回されても、リポジトリには書き込めません。
-- **コミット・push・PR作成・Issueコメントは、すべてスクリプト側（人間が書いた固定ロジック）が行う。** `implement` から `publish` に渡すのは、変更内容と要約のファイルだけです。変更に `.github/` 配下が含まれていれば、push せずに失敗させます。
+- **コミット・push・PR作成・Issueコメントは、すべて [scripts/](../scripts/README.md) のスクリプト（固定の処理）が行う。** `implement` から `publish` に渡すのは、変更内容と要約のファイルだけです。変更に `.github/` 配下が含まれていれば、push せずに失敗させます。
 - **起動できる人を制限する。** `implement` ジョブの `if` で、Issue の作成者と実行した人が許可した人かを確かめます。加えて `claude-code-action` も、書き込み権限があるかを確認します。
 - **トークンは `main` のワークフローからしか読めない場所に置く。** Environment を `ai-implement` と `ai-publish` に分けています（[作り方](../../docs/notes/github-actions.md)）。
 - **成果物にトークンが含まれていれば止める。** 保存する前に `implement` がトークンそのものを探し、`publish` がトークンの形をした文字列を探します。文字を分けて書くなど、形を変えられたものは見つけられません。
