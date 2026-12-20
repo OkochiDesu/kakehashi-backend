@@ -21,7 +21,7 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 - [.github/README.md](.github/README.md)
 - [docs/README.md](docs/README.md)
 
-## 開発の流れ（HOOTL）
+## 開発の流れ（HOOTL）：Issue から PR まで
 
 人間は判断だけを行い、実装の途中には入らない進め方（HOOTL: Human-out-of-the-loop）を目指しています。確認の場は PR に集めます。
 
