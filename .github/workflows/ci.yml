@@ -1,0 +1,70 @@
+# すべての PR で動かす検査。1つでも失敗したら、PR の画面に失敗と表示する。
+#
+#   1. ワークフローの書き方     … actionlint（中のシェルスクリプトは shellcheck で調べる）
+#   2. シェルスクリプトの書き方 … shellcheck
+#   3. スクリプトの試験         … scripts/ の test-*.sh
+#   4. 文書のリンク切れと、目次への載せ忘れ … scripts/ci/check-docs.sh
+#
+# 途中で失敗しても残りを続け、1回で問題をすべて見つける。
+# Kotlin のビルドとテストは、雛形ができたら別のジョブとして加える。
+# PR の中のファイルを実行するので、シークレットと書き込みの権限は渡さない。
+
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同じ PR に続けて push したら、古い方を止める
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # 更新するときは、版と SHA256 の両方を変える（値は https://github.com/rhysd/actionlint/releases の checksums.txt）
+      - name: actionlint を用意する
+        id: actionlint
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/actionlint"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
+
+      - name: ワークフローの書き方を調べる
+        if: ${{ !cancelled() && steps.actionlint.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/actionlint/actionlint" -color'
+
+      - name: シェルスクリプトの書き方を調べる
+        if: ${{ !cancelled() }}
+        run: git ls-files -z -- '*.sh' '.githooks/*' | xargs -0 shellcheck
+
+      - name: スクリプトの試験を行う
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          while IFS= read -r test; do
+            echo "::group::$test"
+            bash "$test" || { status=1; echo "::error::試験に失敗しました: $test"; }
+            echo "::endgroup::"
+          done < <(git ls-files -- '.github/scripts/**/test-*.sh')
+          exit "$status"
+
+      - name: 文書のリンク切れと、目次への載せ忘れを調べる
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/ci/check-docs.sh
