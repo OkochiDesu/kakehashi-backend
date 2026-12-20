@@ -142,16 +142,31 @@ jobs:
             echo
           done > "$patterns"
 
-          if grep -rqaF -f "$patterns" "$out" "$RUNNER_TEMP/scan"; then
-            echo "::error::成果物にトークンが含まれているため、中止しました。トークンを無効にして作り直してください"
-            exit 1
-          fi
+          # ファイル名も調べる（成果物をダウンロードした人に見えるため）
+          names="$RUNNER_TEMP/names.txt"
+          find "$out" > "$names"
+
+          # 見つからなかったとき（grep の終了コードが 1）だけ先へ進む。読み取りに失敗したとき（2 以上）も止める
+          stop_if_found() {
+            local message="$1" status=0
+            shift
+            grep -rqa "$@" || status=$?
+            if [ "$status" -eq 0 ]; then
+              echo "::error::${message}"
+              exit 1
+            elif [ "$status" -ne 1 ]; then
+              echo "::error::成果物を調べられなかったため、中止しました"
+              exit 1
+            fi
+          }
+
+          stop_if_found "成果物にトークンが含まれているため、中止しました。トークンを無効にして作り直してください" \
+            -F -f "$patterns" "$out" "$RUNNER_TEMP/scan" "$names"
 
           # ほかのトークンや秘密鍵も、形で探す（publish の検査と同じ形。保存すると公開されるので、ここでも調べる）
-          if grep -rqaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$out" "$RUNNER_TEMP/scan"; then
-            echo "::error::成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました"
-            exit 1
-          fi
+          stop_if_found "成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました" \
+            -E 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+            "$out" "$RUNNER_TEMP/scan" "$names"
 
       - name: publish ジョブに渡す
         uses: actions/upload-artifact@v7
@@ -203,11 +218,28 @@ jobs:
           patch="$handoff/changes.patch"
           summary="$handoff/summary.md"
 
+          # ファイル名も調べる（成果物をダウンロードした人に見えるため）
+          names="$RUNNER_TEMP/names.txt"
+          find "$handoff" > "$names"
+
+          # 見つからなかったとき（grep の終了コードが 1）だけ先へ進む。読み取りに失敗したとき（2 以上）も止める
+          stop_if_found() {
+            local message="$1" status=0
+            shift
+            grep -rqa "$@" || status=$?
+            if [ "$status" -eq 0 ]; then
+              echo "::error::${message}"
+              exit 1
+            elif [ "$status" -ne 1 ]; then
+              echo "::error::成果物を調べられなかったため、中止しました"
+              exit 1
+            fi
+          }
+
           # トークンや秘密鍵の形をした文字列があれば、公開せずに止める（implement の検査との二重の確認）
-          if grep -rqaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$handoff"; then
-            echo "::error::成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました"
-            exit 1
-          fi
+          stop_if_found "成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました" \
+            -E 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+            "$handoff" "$names"
 
           # 先頭の「[AI]」と「要確認:」は、PR のタイトルでは重複するので除く
           title=$(gh issue view "$ISSUE_NUMBER" --json title --jq '.title')
