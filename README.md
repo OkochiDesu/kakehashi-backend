@@ -19,7 +19,12 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 
 - [.devcontainer/README.md](.devcontainer/README.md)
 - [.github/README.md](.github/README.md)
-- [docs/README.md](docs/README.md)
+
+`docs/` には、次の文書があります。
+
+- [docs/adr/README.md](docs/adr/README.md): 「何を、なぜ決めたか」の記録（ADR）
+- [docs/notes/README.md](docs/notes/README.md): 仕組みの説明、設定の手順、つまずいた点（備忘録）
+- [docs/TODO.md](docs/TODO.md): 動作未検証の項目、将来検討する拡張などのチェックリスト
 
 ## 開発の流れ（HOOTL）：Issue から PR まで
 
@@ -85,7 +90,7 @@ PR の指摘への対応を自動で始める仕組みと、影響の小さい P
 | すでにある PR の修正 | できない | 実行するたびに、新しいブランチと PR を作る。その PR にコメントし、手元の Claude Code に頼む |
 | GitHub の設定（シークレット、`main` の保護など） | できない | ファイルの変更しかできない。人間が GitHub の画面で行う |
 
-1つの Issue には、1つの作業だけを書きます。実装は30分、または30回のやり取りで打ち切られるので、大きな作業は分けます。
+1つの Issue には、1つの作業だけを書きます。実装は30分、または60回のやり取りで打ち切られるので、大きな作業は分けます。
 
 ### Issue の種類
 
