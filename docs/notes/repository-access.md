@@ -20,7 +20,7 @@ public リポジトリでは、初期設定のままだと誰でも Issue と PR
 次のコマンドで、どちらも `COLLABORATORS_ONLY` と出れば設定済みです。
 
 ```bash
-gh api graphql -f query='{repository(owner:"OkochiDesu",name:"kakehashi-backend"){issueCreationPolicy pullRequestCreationPolicy}}'
+gh api graphql -F owner="{owner}" -F name="{repo}" -f query='query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issueCreationPolicy pullRequestCreationPolicy}}'
 ```
 
 ## この設定で制限されないもの
