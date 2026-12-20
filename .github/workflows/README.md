@@ -19,7 +19,7 @@ flowchart TD
         direction TB
         B1["リポジトリを取得する\n(認証情報を残さない)"] --> B2["Issueのtitle/bodyを読み込む"]
         B2 --> B3["Claude Code で実装\n（git commit・push・ghコマンド禁止）"]
-        B3 --> B4["トークンが含まれていないか調べ、\n変更内容と要約を保存"]
+        B3 --> B5["別の Claude が変更を確かめる\n（読むだけ。最大2往復）"]        B5 -->|"直した（1回まで）"| B5        B5 --> B4["トークンが含まれていないか調べ、\n変更内容と要約を保存"]
     end
 
     B4 -->|ファイルだけを渡す| C1
@@ -49,6 +49,8 @@ flowchart TD
 - **起動できる人を制限する。** `implement` ジョブの `if` で、Issue の作成者と実行した人が許可した人かを確かめます。加えて `claude-code-action` も、書き込み権限があるかを確認します。
 - **トークンは `main` のワークフローからしか読めない場所に置く。** Environment を `ai-implement` と `ai-publish` に分けています（[作り方](../../docs/notes/github-actions.md)）。
 - **成果物にトークンが含まれていれば止める。** 保存する前に `implement` がトークンそのものを探し、`publish` がトークンの形をした文字列を探します。文字を分けて書くなど、形を変えられたものは見つけられません。
+- **PR を出す前に、別の Claude が変更を確かめる。** 変更を作った Claude は自分の思い込みに気づきにくいため、経緯を知らない [goldfish-review](../../.claude/agents/goldfish-review.md) に、依頼と差分だけを渡して見せます。考え方は Google の [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) を参考にしました。最大2往復で、2回目は1回目の問題を直したときだけ行います。残った問題は PR に書きます。テストや人間の確認の代わりにはなりません。
+- **使用量を記録する。** 実行画面の Summary に、やり取りの回数、レビューの回数、使用量を書きます。上限やモデルを見直すときに使います。
 - **Claude の同時実行は1件まで。** `concurrency` で直列化し、Claude Code Pro プランの利用枠を使い切らないようにしています。
 - **フォローアップIssueの自動作成。** Claude は、判断できなかったこと・今回対応しなかったこと・範囲外で見つけたバグを、1件ずつ `.ai/followups/` のファイルに書きます。`publish` ジョブが、1ファイルから1つの Issue を作ります（最大5件）。形式は [followup-issue.md](../followup-issue.md) で決め、足りない見出しがあれば Issue に書き添えます。Issue を作るのは GitHub App で、起動できる人ではないため、自動では次の実装が走りません（人間が内容を見て判断します）。
 

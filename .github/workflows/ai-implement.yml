@@ -8,9 +8,11 @@
 #     1. リポジトリを取得する
 #     2. Issue を読み込む             … scripts/ai-implement/read-issue.sh（回答欄が空なら止める）
 #     3. Claude Code で成果物を作る
-#     4. 変更内容と要約をファイルにまとめる
-#     5. 成果物にトークンが含まれていないか調べる
-#     6. publish ジョブに渡す
+#        別の Claude が変更を確かめる（最大2往復） … .claude/agents/goldfish-review.md
+#     4. 使用量とレビューの回数を記録する
+#     5. 変更内容と要約をファイルにまとめる
+#     6. 成果物にトークンが含まれていないか調べる
+#     7. publish ジョブに渡す
 #     │ 変更内容、要約、確認が必要な点のファイルだけを渡す
 #   [publish]    GitHub に書き込む。Claude は動かさない
 #     1. GitHub App のトークンを作る
