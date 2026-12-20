@@ -9,6 +9,7 @@
 | [infra-0001](infra-0001-public-repository.md) | このリポジトリを public に変え、Claude の認証トークンは `main` のワークフローからだけ使えるようにする | 承認 |
 | [infra-0002](infra-0002-github-app.md) | Claude の commit、push、PR の作成、コメントには、自分用の GitHub App を使う | 承認 |
 | [infra-0003](infra-0003-testcontainers.md) | DB を使うテストの DB は、Testcontainers でテストの実行時に起動する | 承認 |
+| [infra-0004](infra-0004-ai-review.md) | PR の AI レビューは自前のワークフローで行い、指摘は専用の bot が書く | 承認 |
 
 ## ファイル名
 

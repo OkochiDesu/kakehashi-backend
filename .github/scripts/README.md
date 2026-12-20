@@ -21,6 +21,17 @@
 | [create-followup-issues.sh](ai-implement/create-followup-issues.sh) | `publish`（`create-pr.sh` から） | Claude の報告から確認用の Issue を作る |
 | [test-ai-implement.sh](ai-implement/test-ai-implement.sh) | なし（手元で実行する） | 上の5つと、成果物の検査を試す |
 
+## ai-review/
+
+[ai-review.yml](../workflows/ai-review.yml) が使います。
+
+| ファイル | 呼び出すジョブ | 内容 |
+| --- | --- | --- |
+| [select-pr.sh](ai-review/select-pr.sh) | `select` | 対象の PR と、レビューする必要があるかを調べる |
+| [collect-pr.sh](ai-review/collect-pr.sh) | `review`（Claude が動く前） | 差分、依頼、前の指摘をファイルにまとめる |
+| [post-review.sh](ai-review/post-review.sh) | `publish` | 指摘を、差分の行へのコメントとして書く。承認はしない |
+| [test-ai-review.sh](ai-review/test-ai-review.sh) | なし（CI と手元で実行する） | 上の3つを試す |
+
 ## ci/
 
 [ci.yml](../workflows/ci.yml) が使います。
@@ -32,7 +43,7 @@
 
 ## ここに出さない処理
 
-`implement` ジョブで **Claude が動いた後**の処理は、ワークフローに直接書きます。Claude は作業フォルダのファイルを書き換えられるため、ここのスクリプトを呼ぶと、検査の中身を変えられるおそれがあります。`publish` ジョブは `main` を新しく取り出して動くので、この問題はありません。
+`ai-implement.yml` の `implement` ジョブと、`ai-review.yml` の `review` ジョブで **Claude が動いた後**の処理は、ワークフローに直接書きます。`implement` の Claude は作業フォルダのファイルを書き換えられるため、ここのスクリプトを呼ぶと、検査の中身を変えられるおそれがあります。`review` の Claude は読むだけですが、同じ書き方にそろえます。`publish` ジョブは `main` を新しく取り出して動くので、この問題はありません。
 
 ## 試し方
 
@@ -40,6 +51,7 @@ PR を作ると、CI がすべての試験を実行します。手元で試す�
 
 ```bash
 bash .github/scripts/ai-implement/test-ai-implement.sh
+bash .github/scripts/ai-review/test-ai-review.sh
 bash .github/scripts/ci/test-ci.sh
 bash .github/scripts/ci/check-docs.sh
 ```

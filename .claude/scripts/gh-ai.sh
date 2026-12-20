@@ -21,7 +21,7 @@
 #   - 秘密鍵の置き方は docs/notes/github-app.md
 set -euo pipefail
 
-app_id=6295109
+client_id=Iv23liLuDGE0OQY8NFHG
 repo=OkochiDesu/kakehashi-backend
 api=https://api.github.com
 key="${KAKEHASHI_AI_KEY_FILE:-$HOME/.config/gh/kakehashi-ai.pem}"
@@ -36,7 +36,7 @@ base64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 # 秘密鍵で署名して、App 本人であることを証明するトークン（JWT）を作る。時計のずれに備えて1分前から有効にする
 now=$(date +%s)
 header=$(printf '{"alg":"RS256","typ":"JWT"}' | base64url)
-payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' "$((now - 60))" "$((now + 300))" "$app_id" | base64url)
+payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' "$((now - 60))" "$((now + 300))" "$client_id" | base64url)
 signature=$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -sign "$key" -binary | base64url)
 jwt="$header.$payload.$signature"
 

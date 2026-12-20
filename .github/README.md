@@ -6,6 +6,7 @@ CI/CD と、「Issue に『03_Workflows実行依頼』ラベルを付けると C
 .github/
 ├── workflows/                 GitHub Actions のワークフロー本体
 │   ├── ai-implement.yml         Issue → Claude Code → PR の自動化
+│   ├── ai-review.yml            CI が成功した PR を Claude がレビューする
 │   ├── ci.yml                   すべての PR で、スクリプト、ワークフロー、文書を検査する
 │   ├── label-new-issue.yml      人間が登録した Issue を「01_作成中」にする
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
@@ -35,7 +36,13 @@ flowchart LR
 
 ## 自動実行できるユーザー
 
-`ai-implement.yml` を起動できるのは、リポジトリの持ち主だけです。ワークフローの `if` で、「03_Workflows実行依頼」ラベルを付けた人（手動のときは実行した人）を確かめています。
+### ai-implement.yml
+
+起動できるのは、リポジトリの持ち主だけです。ワークフローの `if` で、「03_Workflows実行依頼」ラベルを付けた人（手動のときは実行した人）を確かめています。
 
 - ほかの人がラベルを付けても動きません。ほかの人や AI が作った Issue も、持ち主がラベルを付けると動きます。付ける前に、Issue の本文に Claude への不審な指示がないか確かめてください。
 - Issue を作れる人も、リポジトリの設定で招待した人だけに制限しています（[設定の場所](../docs/notes/repository-access.md)）。
+
+### ai-review.yml
+
+CI が成功すると自動で動きます。対象は、リポジトリの持ち主か `kakehashi-ai[bot]` が push した PR だけです。手動で起動できるのは、リポジトリの持ち主だけです。

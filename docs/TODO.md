@@ -7,6 +7,9 @@
 - [ ] 自動実装のレビュー（`goldfish-review`）を GitHub 上で動かし、レビューの回数、2往復目の動き、使用量を確認する。見落としが多ければ、レビュー役のモデルを `opus` に上げる
 - [ ] 確認用の Issue の「回答欄」が空のまま実行すると、止まって理由がコメントされることを、GitHub 上で確認する
 
+- [ ] AI レビュー（`ai-review.yml`）を実際の PR で動かし、指摘の内容、2回目のレビュー、失敗したときの知らせを確認する
+- [ ] `kakehashi-reviewer` の承認が、`main` の保護で必要な「1人の承認」に数えられないことを確認する（理由は [infra-0004](adr/infra-0004-ai-review.md)）
+
 ## Kotlin プロジェクト本体（まだ雛形がない）
 
 - [ ] `build.gradle.kts` / `settings.gradle.kts` / `gradlew` / `src/` を作成する
@@ -23,9 +26,9 @@
   - 現状は「Issue 作成」「PR マージ」は人間が担当する前提
   - 前提として、AI が書いたコードのビルド・テストを自動検証する CI が必要
   - 設定を含む PR（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）は、AI だけではマージできないようにする。判定は PR から書き換えられないよう、`main` にあるワークフローで行う
-- [ ] 人間が PR に書いた指摘を、Claude が自動で直して返信する
-  - `issue_comment`（PR の Conversation へのコメント）をきっかけにする見込み。`main` のワークフローで動くため、Environment のトークンを使える
-  - 動かせる人をリポジトリの持ち主に限り、繰り返しの上限を決める
+- [ ] 人間と AI レビューが PR に書いた指摘を、Claude が自動で直して返信する
+  - レビューの送信をきっかけにする。対象は、リポジトリの持ち主と `kakehashi-reviewer` の指摘だけにする
+  - AI の指摘への対応は、1つの PR で2回までにする。`.github/` を変える PR は対象にしない
 - [ ] CI が失敗したら、Claude が自動で直して CI をやり直す（修正の繰り返し）
   - 前提として、上の「Claude が生成した PR を検証する CI」が必要。最初はビルド・テストの失敗だけを対象にする
   - 自動実装は GitHub App で push するため、PR の CI は起動する見込み。CI の失敗をきっかけに Claude を動かす方法を決める

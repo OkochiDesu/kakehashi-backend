@@ -12,3 +12,8 @@ paths:
   .github/workflows/label-new-issue.yml:
     ignore:
       - 'unexpected key "queue" for "concurrency" section'
+  .github/workflows/ai-review.yml:
+    ignore:
+      # ai-implement.yml と同じ理由
+      - 'missing input "app-id" which is required by action "actions/create-github-app-token@v3"'
+      - 'input "client-id" is not defined in action "actions/create-github-app-token@v3"'
