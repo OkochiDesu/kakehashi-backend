@@ -1,0 +1,42 @@
+# 登録された Issue を、最初の状態「作成中」にする。
+#
+# - 「作成中」は、人間が Issue の内容を書いている途中という意味
+# - 対象は、人間が登録した Issue だけ。AI が登録する Issue は、内容を書き終えているので、登録するときに「確認待ち」を付ける
+# - 登録するときに状態のラベルを選んでいれば、何もしない
+# - 実装は始まらない。始めるのは「Workflows実行依頼」ラベル（ai-implement.yml）
+
+name: Label new issue
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+# 同じ Issue の ai-implement.yml とは、同時に動かさない（状態のラベルが二重に付くのを防ぐ）
+concurrency:
+  group: issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  label:
+    if: github.event.issue.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 状態のラベルがなければ「作成中」を付ける
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: bash .github/scripts/ai-implement/set-status.sh --if-none "作成中"

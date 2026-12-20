@@ -29,6 +29,7 @@ cat > "$work/bin/gh" <<'GH'
 kind="$1 $2"
 case "$kind" in
   "issue view")
+    if [ -n "${ISSUE_LABELS:-}" ]; then jq "{labels: map({name: .})}" <<< "$ISSUE_LABELS"; exit; fi
     if [ -n "${ISSUE_BODY:-}" ]; then jq -Rs '{title: "t", body: .}' "$ISSUE_BODY"; else echo "$ISSUE_TITLE"; fi
     exit ;;
   "issue create")
@@ -63,7 +64,7 @@ followup() { mkdir -p "$handoff/followups"; cat > "$handoff/followups/$1"; }
 create_pr() { # create_pr <Issue のタイトル>
   LOG="$dir/log"
   : > "$LOG"
-  LOG="$LOG" ISSUE_TITLE="$1" RUNNER_TEMP="$dir/tmp" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/create-pr.sh" > "$dir/out" 2>&1
+  LOG="$LOG" ISSUE_TITLE="$1" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/pr-output" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/create-pr.sh" > "$dir/out" 2>&1
   status=$?
   created=$(grep -c '^>>> gh issue create' "$LOG")
 }
@@ -74,10 +75,12 @@ setup normal; change_docs; create_pr "[AI] 手順を消す"
 check "確認なし: 成功する" "0/0" "$status/$created"
 check "タイトルから [AI] を除く" あり "$(log_has '--title AI: 手順を消す --body-file')"
 check "ファイルの削除もコミットする" "docs/notes/README.md" "$(git -C "$dir/origin.git" show --diff-filter=D --name-only --format= ai/test)"
+check "PR の URL を finish ジョブに渡す" "pr_url=https://example.com/pull/99" "$(cat "$dir/pr-output")"
 setup prefix; change_docs; create_pr "要確認: [AI] 手順"
 check "続いている接頭辞をまとめて除く" あり "$(log_has '--title AI: 手順 --body-file')"
 setup nochange; create_pr t
-check "変更も確認もなし: 再実行を案内する" "0/あり" "$status/$(log_has '再実行してください')"
+check "変更も確認もなし: ラベルの付け直しを案内する" "0/あり" "$status/$(log_has 'ラベルをもう一度付けてください')"
+check "変更なし: PR の URL は渡さない" なし "$([ -s "$dir/pr-output" ] && echo あり || echo なし)"
 setup github; echo x >> .github/README.md; save_patch; create_pr t
 check ".github/ の変更: 何も公開せずに止まる" "1/" "$status/$(cat "$LOG")"
 
@@ -86,7 +89,8 @@ setup one; change_docs; followup 1.md < .github/followup-issue.md; create_pr t
 check "1件: Issue を作り、PR で知らせる" "0/1/あり" "$status/$created/$(log_has '- https://example.com/issues/1')"
 check "見出しがそろっていれば警告しない" なし "$(log_has '見出しがありませんでした')"
 setup only; followup 1.md < .github/followup-issue.md; create_pr t
-check "変更なしで1件: 確認用の Issue へ案内する" "0/1/なし" "$status/$created/$(log_has '再実行してください')"
+check "変更なしで1件: 確認用の Issue へ案内する" "0/1/なし" "$status/$created/$(log_has 'ラベルをもう一度付けてください')"
+check "確認用の Issue に「確認待ち」を付ける" あり "$(log_has '--label 確認待ち')"
 setup many; change_docs; for i in 1 2 3 4 5 6 7; do echo "# t$i" | followup "$i.md"; done; create_pr t
 check "7件: 5件で止め、残りがあることを知らせる" "0/5/あり" "$status/$created/$(log_has '5件を超えた')"
 setup empty; change_docs; echo なし | followup 1.md; echo なし。 | followup 2.md; printf ' \n\n' | followup 3.md; : | followup 4.md; create_pr t
@@ -95,6 +99,23 @@ setup fail; change_docs; for i in 1 2 3; do echo "# t$i" | followup "$i.md"; don
 check "2件目の作成に失敗: 残りを作り、知らせてから失敗にする" "1/2/あり/あり" "$status/$created/$(log_has '- https://example.com/issues/3')/$(log_has 'Issue を作れませんでした: t2')"
 setup allfail; echo "# t1" | followup 1.md; FAIL_AT=1 create_pr t
 check "すべて作成に失敗: Issue へ案内しない" "1/0/なし" "$status/$created/$(log_has '次の Issue で判断し')"
+
+check "2件目の作成に失敗しても、PR の URL は渡す" あり "$([ -s "$work/fail/pr-output" ] && echo あり || echo なし)"
+
+echo "--- 状態のラベル"
+set_status() { # set_status <今のラベル（JSON）> <set-status.sh の引数...> : gh issue edit に渡した引数を出す
+  local labels="$1"
+  shift
+  LOG="$dir/log"
+  : > "$LOG"
+  LOG="$LOG" ISSUE_LABELS="$labels" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/set-status.sh" "$@"
+  sed -n 's/^>>> gh issue edit 9 //p' "$LOG"
+}
+check "前の状態だけを外し、ほかのラベルには触らない" "--add-label Workflows実行中 --remove-label 作成中 --remove-label Workflows実行依頼" "$(set_status '["作成中","bug","Workflows実行依頼"]' Workflows実行中)"
+check "ラベルがなくても付ける" "--add-label 確認待ち" "$(set_status '[]' 確認待ち)"
+check "同じ状態なら外さない" "--add-label 確認待ち" "$(set_status '["確認待ち"]' 確認待ち)"
+check "--if-none: 状態がなければ付ける" "--add-label 作成中" "$(set_status '["bug"]' --if-none 作成中)"
+check "--if-none: 状態があれば何もしない" "" "$(set_status '["Workflows実行中"]' --if-none 作成中)"
 
 echo "--- 公開する前の検査"
 setup token; change_docs; echo "$fake_token" | followup 1.md; create_pr t
@@ -106,7 +127,7 @@ check "読み取れないファイル" "1/" "$status/$(cat "$LOG")"
 
 echo "--- 回答欄"
 read_issue() { # read_issue <本文のファイル>
-  ISSUE_BODY="$1" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/output" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/read-issue.sh" > /dev/null 2>&1
+  ISSUE_BODY="$1" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/output" GITHUB_EVENT_NAME=workflow_dispatch PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/read-issue.sh" > /dev/null 2>&1
   echo $?
 }
 answer() { # answer <説明> : 直前に作った Issue の本文で、未回答なら止まり、回答すれば進むことを確かめる
@@ -126,6 +147,19 @@ setup short; sed '/^### 目的/,$d' .github/followup-issue.md | followup 1.md; c
 setup missing; printf '# t\n\n### 目的\nx\n' | followup 1.md; create_pr t; answer "回答欄を書き忘れた"
 printf '### 目的\nx\n' > "$dir/plain.md"
 check "回答欄のない普通の Issue は進む" 0 "$(read_issue "$dir/plain.md")"
+
+setup event
+printf '書き換え後\n' > "$dir/edited.md"
+read_event() { # read_event <ラベルを付けた時点の本文> : 今の本文は「書き換え後」
+  jq -n --arg body "$1" '{issue: {title: "付けた時点の題", body: $body}}' > "$dir/event.json"
+  rm -f .ai/review/issue.md
+  ISSUE_BODY="$dir/edited.md" RUNNER_TEMP="$dir/tmp" GITHUB_OUTPUT="$dir/output" GITHUB_EVENT_NAME=issues GITHUB_EVENT_PATH="$dir/event.json" \
+    PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/read-issue.sh" > /dev/null 2>&1
+  echo $?
+}
+check "ラベルで始まったとき: 進む" 0 "$(read_event 確かめた本文)"
+check "ラベルで始まったとき: 付けた時点の内容を使い、後の書き換えは使わない" "# 付けた時点の題  確かめた本文" "$(tr '\n' ' ' < .ai/review/issue.md | sed 's/ *$//')"
+check "ラベルで始まったとき: 回答欄が空なら止まる" 1 "$(read_event "$(cat .github/followup-issue.md)")"
 
 echo "--- 成果物を保存する前の検査（ai-implement.yml の中のスクリプト）"
 awk '/- name: 成果物にトークンが含まれていないか/ { step=1 } step && /run: \|/ { run=1; next } run && NF && !/^          / { exit } run { sub(/^          /, ""); print }' \

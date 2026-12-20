@@ -19,14 +19,14 @@
 
 ## 将来検討（今回は対応しない）
 
-- [ ] 開発者を増やす前に、CODEOWNERS と `main` の保護で `OkochiDesu` の承認を必須にする（理由は [infra-0002](adr/infra-0002-github-app.md)）
+- [ ] 開発者を増やす前に、CODEOWNERS と `main` の保護で、リポジトリの持ち主の承認を必須にする（理由は [infra-0002](adr/infra-0002-github-app.md)）
 - [ ] PR の影響度を評価し、影響が小さいものは AI がマージまで行えるようにする
   - 現状は「Issue 作成」「PR マージ」は人間が担当する前提
   - 前提として、AI が書いたコードのビルド・テストを自動検証する CI が必要
   - 設定を含む PR（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）は、AI だけではマージできないようにする。判定は PR から書き換えられないよう、`main` にあるワークフローで行う
 - [ ] 人間が PR に書いた指摘を、Claude が自動で直して返信する
   - `issue_comment`（PR の Conversation へのコメント）をきっかけにする見込み。`main` のワークフローで動くため、Environment のトークンを使える
-  - 動かせる人を `OkochiDesu` に限り、繰り返しの上限を決める
+  - 動かせる人をリポジトリの持ち主に限り、繰り返しの上限を決める
 - [ ] CI が失敗したら、Claude が自動で直して CI をやり直す（修正の繰り返し）
   - 前提として、上の「Claude が生成した PR を検証する CI」が必要。最初はビルド・テストの失敗だけを対象にする
   - 自動実装は GitHub App で push するため、PR の CI は起動する見込み。CI の失敗をきっかけに Claude を動かす方法を決める

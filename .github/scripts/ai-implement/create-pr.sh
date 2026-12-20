@@ -2,7 +2,7 @@
 # Claude が書いた変更を検査し、コミットして PR を作る（ai-implement.yml の publish ジョブ）。
 # 書き込みの権限を持つので、main から取り出したこのファイルだけを実行し、Claude の変更は作業フォルダに展開しない。
 #
-# 使う環境変数: GH_TOKEN、ISSUE_NUMBER、BRANCH、BASE_BRANCH、RUNNER_TEMP と、GitHub Actions が用意する GITHUB_*
+# 使う環境変数: GH_TOKEN、ISSUE_NUMBER、BRANCH、BASE_BRANCH、RUNNER_TEMP、GITHUB_OUTPUT と、GitHub Actions が用意する GITHUB_*
 set -eu
 
 handoff="$RUNNER_TEMP/handoff"
@@ -55,7 +55,7 @@ if [ ! -s "$patch" ]; then
     if [ -s "$followup_comment" ]; then
       cat "$followup_comment"
     else
-      echo "Issue の内容を見直し、Actions の「AI implement from issue」から Issue 番号を指定して再実行してください。"
+      echo "Issue の内容を見直し、「Workflows実行依頼」ラベルをもう一度付けてください。"
     fi
   } > "$comment"
   gh issue comment "$ISSUE_NUMBER" --body-file "$comment"
@@ -87,6 +87,7 @@ body="$RUNNER_TEMP/pr-body.md"
 } > "$body"
 
 pr_url=$(gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "AI: ${title}" --body-file "$body" --assignee "$GITHUB_TRIGGERING_ACTOR")
+echo "pr_url=${pr_url}" >> "$GITHUB_OUTPUT"
 gh issue comment "$ISSUE_NUMBER" --body "PR を作成しました: ${pr_url}"
 
 # 人間は PR だけを見ればよいように、作った Issue は PR で知らせる

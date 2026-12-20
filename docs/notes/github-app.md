@@ -69,9 +69,9 @@ bash .claude/scripts/gh-ai.sh git push -u origin <ブランチ>    # git も使�
 
 ## 招待した人が使うとき
 
-秘密鍵は、App の持ち主（`OkochiDesu`）だけが発行できます。
+秘密鍵は、App の持ち主（このリポジトリの持ち主と同じ人）だけが発行できます。
 
-1. 持ち主が、先に CODEOWNERS と `main` の保護で、`OkochiDesu` の承認を必須にする
+1. 持ち主が、先に CODEOWNERS と `main` の保護で、自分の承認を必須にする
 2. 持ち主が、「Credentials」>「Key pairs」>「New key」で、その人専用の鍵を作る。1つの App に25個まで作れる
 3. 持ち主が、どの鍵を誰に渡したかを控え、パスワード管理アプリの共有機能などで渡す。メールやチャットでは送らない
 4. 受け取った人が、上の「秘密鍵の置き場所」のとおりに、自分の devcontainer に置く
