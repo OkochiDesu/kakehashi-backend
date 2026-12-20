@@ -147,6 +147,12 @@ jobs:
             exit 1
           fi
 
+          # ほかのトークンや秘密鍵も、形で探す（publish の検査と同じ形。保存すると公開されるので、ここでも調べる）
+          if grep -rqaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$out"; then
+            echo "::error::成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました"
+            exit 1
+          fi
+
       - name: publish ジョブに渡す
         uses: actions/upload-artifact@v7
         with:
@@ -205,7 +211,7 @@ jobs:
 
           # 先頭の「[AI]」と「要確認:」は、PR のタイトルでは重複するので除く
           title=$(gh issue view "$ISSUE_NUMBER" --json title --jq '.title')
-          title=$(printf '%s' "$title" | sed -E 's/^(\[AI\]|要確認:)[[:space:]]*//')
+          title=$(printf '%s' "$title" | sed -E 's/^((\[AI\]|要確認:)[[:space:]]*)+//')
           title="${title:-Issue #${ISSUE_NUMBER} の対応}"
 
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
@@ -214,6 +220,7 @@ jobs:
           # Claude 自身には gh コマンドを渡さず、このスクリプト側だけで Issue を作る
           followup_list="$RUNNER_TEMP/followup-list.md"
           : > "$followup_list"
+          followup_failed=0
           create_followup_issues() {
             local source="$1" max=5 count=0 file heading missing followup_title url
             local body="$RUNNER_TEMP/followup-body.md"
@@ -246,8 +253,14 @@ jobs:
                 echo "---"
                 echo "**進め方**: 決めたことを、この本文の「判断してほしいこと」に書き加えてください（コメントは AI に渡りません）。その後、[Actions の画面](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/ai-implement.yml)の「Run workflow」で、この Issue の番号を指定すると実装が始まります。対応しない場合は、この Issue を閉じてください。"
               } > "$body"
-              url=$(gh issue create --title "要確認: ${followup_title:-$title}" --body-file "$body" --assignee "$GITHUB_TRIGGERING_ACTOR")
-              echo "- ${url}" >> "$followup_list"
+
+              # 1件失敗しても残りを続け、一覧を知らせた後でジョブを失敗にする
+              if url=$(gh issue create --title "要確認: ${followup_title:-$title}" --body-file "$body" --assignee "$GITHUB_TRIGGERING_ACTOR"); then
+                echo "- ${url}" >> "$followup_list"
+              else
+                followup_failed=1
+                echo "- Issue を作れませんでした: ${followup_title:-$title}（内容は[実行ログ](${run_url})の成果物の followups/$(basename "$file")）" >> "$followup_list"
+              fi
             done
           }
 
@@ -255,16 +268,18 @@ jobs:
             create_followup_issues "ファイルの変更なし"
             comment="$RUNNER_TEMP/comment.md"
             {
-              echo "AI が作業しましたが、ファイルの変更はありませんでした。Issue の内容を見直し、Actions の「AI implement from issue」から Issue 番号を指定して再実行してください。"
+              echo "AI が作業しましたが、ファイルの変更はありませんでした。"
+              echo
               if [ -s "$followup_list" ]; then
-                echo
-                echo "確認が必要な点があったため、Issue を作成しました。"
+                echo "確認が必要な点があります。次の Issue で判断し、その Issue の「進め方」に沿って実装を始めてください。"
                 echo
                 cat "$followup_list"
+              else
+                echo "Issue の内容を見直し、Actions の「AI implement from issue」から Issue 番号を指定して再実行してください。"
               fi
             } > "$comment"
             gh issue comment "$ISSUE_NUMBER" --body-file "$comment"
-            exit 0
+            exit "$followup_failed"
           fi
 
           # コミット対象（インデックス）にだけ取り込み、作業フォルダのファイルは書き換えない
@@ -298,12 +313,13 @@ jobs:
           create_followup_issues "$pr_url"
           if [ -s "$followup_list" ]; then
             {
-              echo "この PR とは別に、確認が必要な点があったため、Issue を作成しました。"
+              echo "この PR とは別に、確認が必要な点があります。次の Issue で判断してください。"
               echo
               cat "$followup_list"
             } > "$RUNNER_TEMP/comment.md"
             gh pr comment "$pr_url" --body-file "$RUNNER_TEMP/comment.md"
           fi
+          exit "$followup_failed"
 
   # implement は読み取り専用で Issue にコメントできないため、失敗の通知は別のジョブで行う
   notify-failure:

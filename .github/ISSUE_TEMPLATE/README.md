@@ -25,4 +25,4 @@ flowchart TD
 
 ## AI が作る Issue の形式
 
-フォームは、GitHub の画面で Issue を作るときにしか使われません。AI の報告から自動で作る Issue は、[../followup-issue.md](../followup-issue.md) の見出しに合わせます。フォームの4項目に「判断してほしいこと」を加えたものです。フォームの項目名を変えるときは、このファイルも直します。
+フォームは、GitHub の画面で Issue を作るときにしか使われません。AI の報告から自動で作る Issue は、[../followup-issue.md](../followup-issue.md) の見出しに合わせます。フォームの4項目に「判断してほしいこと」を加えたものです。フォームの項目名を変えるときは、`followup-issue.md` の見出しも同じ名前に直します。
