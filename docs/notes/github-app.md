@@ -1,10 +1,10 @@
 # Claude 用の GitHub App
 
-- 最後に確認した日: 2026-12-19
+- 最後に確認した日: 2026-12-20
 
 `kakehashi-ai` は、Claude が GitHub に投稿するときの身分として使う GitHub App です。App の権限で投稿すると、人間のアカウントではなく `kakehashi-ai[bot]` と表示されます。
 
-自動実装（`.github/workflows/ai-implement.yml`）と、手元の Claude Code の投稿で使います。
+自動実装（`.github/workflows/ai-implement.yml`）と、手元の Claude Code の投稿で使います。PR のレビューには、別の App を使います（[レビュー用の App](#レビュー用の-app)）。
 
 ## 仕組み
 
@@ -66,6 +66,17 @@ Claude Code が次の仕組みで使います。人間が自分で実行する `
 bash .claude/scripts/gh-ai.sh pr comment 5 --body "コメント"   # 引数は gh と同じ
 bash .claude/scripts/gh-ai.sh git push -u origin <ブランチ>    # git も使える
 ```
+
+## レビュー用の App
+
+`kakehashi-reviewer` は、AI レビュー（`.github/workflows/ai-review.yml`）の指摘を書く GitHub App です。作り方は `kakehashi-ai` と同じで、次の点だけが違います。
+
+| 項目 | 設定 |
+| --- | --- |
+| Contents | Read-only |
+| Pull requests | Read and write |
+| そのほかの権限 | No access |
+| 秘密鍵の置き場所 | Environment `ai-review` のシークレット `KAKEHASHI_REVIEWER_PRIVATE_KEY` だけ。手元には置かない |
 
 ## 招待した人が使うとき
 

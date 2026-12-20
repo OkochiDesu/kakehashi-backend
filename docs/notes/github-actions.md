@@ -1,6 +1,6 @@
 # GitHub Actions の仕組みと、トークンの守り方
 
-- 最後に確認した日: 2026-12-19
+- 最後に確認した日: 2026-12-20
 
 ## ワークフローと Action
 
@@ -50,21 +50,22 @@ uses: <作者>/<リポジトリの名前>@<40桁のコミット ID> # v4.0.0
 Settings > Rules > Rulesets の「main の保護」で設定しています。
 
 - PR を通さない変更、強制 push、削除を禁止する
-- マージには、1人の承認と、すべての指摘の解決が必要
+- マージには、1人の承認、すべての指摘の解決、CI（`ci.yml` の `check` ジョブ）の成功が必要
 - 管理者（リポジトリの持ち主）だけは、PR の画面から承認なしでマージできる。自分で作った PR は自分で承認できないため。直接の push は、管理者もできない
 
 Claude の PR は bot が作るので、この例外を使わず、承認してからマージします。
 
 ## Environment の作り方
 
-リポジトリの Settings > Environments で、次の2つを作ります。どちらも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
+リポジトリの Settings > Environments で、次の3つを作ります。どれも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
 
 | Environment | シークレット | 使うジョブ |
 | --- | --- | --- |
-| `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かす `implement` |
-| `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App の `.pem` の中身すべて） | push と PR の作成をする `publish` |
+| `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かすジョブ（`ai-implement.yml` の `implement` と `ai-review.yml` の `review`） |
+| `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App `kakehashi-ai` の `.pem` の中身すべて） | push と PR の作成をする、`ai-implement.yml` の `publish` |
+| `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY`（GitHub App `kakehashi-reviewer` の `.pem` の中身すべて） | PR に指摘を書く、`ai-review.yml` の `publish` |
 
-2つに分けるのは、Claude を動かすジョブから App の秘密鍵を使えないようにするためです。リポジトリ全体のシークレットには登録しません。どのブランチのワークフローからも読めてしまうためです。
+分けるのは、Claude を動かすジョブから App の秘密鍵を使えないようにし、書き込むジョブにも自分の App の鍵だけを渡すためです。リポジトリ全体のシークレットには登録しません。どのブランチのワークフローからも読めてしまうためです。
 
 ## 誰から、何で守るか
 
@@ -85,7 +86,7 @@ Action の作者を            ラベルを付け替える               コミ�
 知らない人                 Issue を作って Claude を動かす   作れる人と起動できる人の制限
 ```
 
-Issue から起動するときは、どのブランチで作業していても、必ず `main` のワークフローが使われます。
+Issue から起動するときと、CI の終了をきっかけに起動するとき（`workflow_run`）は、どのブランチで作業していても、必ず `main` のワークフローが使われます。
 
 ## 参考
 
