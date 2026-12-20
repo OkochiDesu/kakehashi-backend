@@ -10,7 +10,7 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 ├── .devcontainer/   人間が開発するための VS Code devcontainer 定義
 ├── .githooks/       git フック（main への直接 push と、種類のないコミットメッセージを止める）
 ├── .github/         CI/CD と、Issue → AI 実装の自動化ワークフロー
-├── docs/            TODO・設計判断の記録（ADR）・技術的な備忘録
+├── docs/            開発のルール・TODO・設計判断の記録（ADR）・技術的な備忘録
 ├── CLAUDE.md        このリポジトリで作業する AI へのルール
 └── mise.toml        開発ツール（JDK）のバージョン定義
 ```

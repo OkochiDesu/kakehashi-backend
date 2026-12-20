@@ -73,7 +73,7 @@ fi
 
 git config user.name "kakehashi-ai[bot]"
 git config user.email "370975753+kakehashi-ai[bot]@users.noreply.github.com"
-# 種類は Claude が選ぶ。決めた語でなければ chore にする（種類の意味は CLAUDE.md の「コミットメッセージ」）
+# 種類は Claude が選ぶ。決めた語でなければ chore にする（種類の意味は docs/rules/commit-message.md）
 type=$(tr -d '[:space:]' 2> /dev/null < "$handoff/commit-type.txt" || true)
 case "$type" in
   feat | fix | refactor | test | docs | ci | build | chore) ;;
