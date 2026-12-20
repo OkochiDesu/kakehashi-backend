@@ -4,11 +4,11 @@
 
 ## 一覧
 
-| ファイル | 内容 |
-| --- | --- |
-| [github-app.md](github-app.md) | Claude 用の GitHub App の仕組みと作り方 |
-| [repository-access.md](repository-access.md) | Issue と PR を作れる人を制限する設定の場所 |
-| [github-actions.md](github-actions.md) | ワークフローと Action の仕組み、Action の指定の仕方、トークンの守り方 |
+| ファイル | 内容 | どんなときに読むか |
+| --- | --- | --- |
+| [github-app.md](github-app.md) | Claude 用の GitHub App の仕組みと作り方 | GitHub App の設定や権限を変えるとき、Claude の投稿者の名前や鍵で困ったとき |
+| [repository-access.md](repository-access.md) | Issue と PR を作れる人を制限する設定の場所 | Issue や PR を作れる人を変えるとき、知らない人が作れてしまうと分かったとき |
+| [github-actions.md](github-actions.md) | ワークフローと Action の仕組み、Action の指定の仕方、トークンの守り方 | ワークフローを書く・変えるとき、Action を追加・更新するとき |
 
 ## 書く基準
 
