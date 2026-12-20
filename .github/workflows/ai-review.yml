@@ -241,7 +241,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@v3
         with:
-          app-id: 6308359 # kakehashi-reviewer（秘密ではない）
+          client-id: Iv23li61Kz9xsqAKOtyB # kakehashi-reviewer（秘密ではない）
           private-key: ${{ secrets.KAKEHASHI_REVIEWER_PRIVATE_KEY }}
           permission-pull-requests: write
 
