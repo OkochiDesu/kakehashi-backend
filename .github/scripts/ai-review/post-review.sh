@@ -14,7 +14,7 @@
 #     4. 1つのレビューとしてまとめて書き込む
 #
 # 使い方: bash .github/scripts/ai-review/post-review.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、PR_NUMBER、HEAD_SHA、ROUND（何回目か）、MAX_REVIEWS、MANUAL（手動の実行なら true）、
+# 使う環境変数: GH_TOKEN、GH_REPO、PR_NUMBER、HEAD_SHA、ROUND（自動のレビューの何回目か）、TOTAL（手動の実行も含めた通しの何回目か）、MAX_REVIEWS、MANUAL（手動の実行なら true）、
 #               MANUAL_MARKER（手動の実行のレビューの本文の最後に入れる HTML コメント）と、GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
 set -euo pipefail
 
@@ -46,7 +46,7 @@ awk '
 
 run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA" --arg run "$run_url" \
-  --argjson round "$ROUND" --argjson max "$MAX_REVIEWS" --argjson manual "$MANUAL" --arg marker "$MANUAL_MARKER" '
+  --argjson round "$ROUND" --argjson total "$TOTAL" --argjson max "$MAX_REVIEWS" --argjson manual "$MANUAL" --arg marker "$MANUAL_MARKER" '
   # 「@名前」で無関係の人に通知しないように、間に見えない文字を入れる
   def safe: gsub("(?<a>^|[^A-Za-z0-9_/`.-])@(?<b>[A-Za-z0-9])"; "\(.a)@\u200b\(.b)");
   # Claude が選んだ「影響の種類」から、重大度を決める。種類の説明は ai-review.yml の指示にあり、一覧は README.md にもある
@@ -73,7 +73,8 @@ jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA
       event: "COMMENT",
       comments: [$findings[] | select(.inline) | {path, line, side: "RIGHT", body: text}],
       body: (
-        "## AI レビュー（" + (if $manual then "手動の実行" else "\($round)回目" end) + "）: "
+        # 番号は、手動の実行も含めた通しの番号。PR の上に並んだ順番と合うようにする。自動の上限は round で数える
+        "## AI レビュー（\($total)回目" + (if $manual then "、手動の実行" else "" end) + "）: "
         + (if ($findings | length) == 0 then "指摘なし" else "指摘 \($findings | length)件" end)
         + "\n\n"
         + (if ($findings | length) > 0 then

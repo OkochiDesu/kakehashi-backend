@@ -1,6 +1,6 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。10あります。
+GitHub Actions のワークフロー本体。11あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
@@ -13,7 +13,8 @@ GitHub Actions のワークフロー本体。10あります。
 | [toolchain-check.yml](toolchain-check.yml) | `mise.toml`/`.devcontainer/**` を変更するPR | 開発環境の定義が壊れていないか確認する |
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
-| [pr-ready.yml](pr-ready.yml) | PR への push / CI、AI レビュー、自動修正、レビューの送信の終了 / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
+| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、レビューの送信の開始と終了（PR の作成と push では CI が始まる） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
+| [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 
 ## ai-implement.yml
 
@@ -91,7 +92,7 @@ flowchart TD
 - AI レビューが2回未満で、今の版をまだ見ていない
 - 自動実装が作ったばかりではない（PR を作る前に確かめているため。その後に push があれば見る）。このときだけ、レビューしない理由を PR のコメントに書く（`notify-skipped` ジョブ）。同じ PR では、前のコメントを書き直す
 
-もう一度見てほしいときは、Actions の「AI review」の「Run workflow」に PR の番号を入力します。回数の上限と、下書きかどうかは問いません。手動の実行は、自動のレビューの回数に数えません。前の指摘が直ったかに加えて、PR 全体を初めから見直します。
+もう一度見てほしいときは、Actions の「AI review」の「Run workflow」に PR の番号を入力します。回数の上限と、下書きかどうかは問いません。手動の実行は、自動のレビューの回数に数えません。レビューの見出しには、自動と手動を合わせた通しの番号を書き、手動の実行には「手動の実行」と付けます（例: 「AI レビュー（3回目、手動の実行）」）。前の指摘が直ったかに加えて、PR 全体を初めから見直します。
 
 重大度は、その問題が残ったときに何が起きるかで決まります。Claude は「影響の種類」を選ぶだけで、重大度はスクリプトが次の表から決めます。複数に当てはまるときは、表の上にあるものを選びます。
 
@@ -209,11 +210,25 @@ push すると、新しい版の CI がまだないので外れます。CI、AI 
 
 - **毎回、開いている PR をすべて調べ直す。** AI レビューや自動修正は `workflow_run` で動くので、その終了をきっかけにしても、どの PR のことかが分かりません。PR は数件なので、すべてを調べても短く終わり、取りこぼしもありません。
 - **下書きを解除したら、CI からやり直す。** 下書きの間は AI レビューが飛ばされるためです。`ci.yml` は下書きの解除でも動き、その成功をきっかけに AI レビューが動きます。
-- **`pull_request_target` で動かし、PR のファイルは取り出さない。** PR の版のワークフローで書き込みをさせないためです。取り出すのは `main` だけです。
+- **CI などの開始と終了（`workflow_run`）で動かし、PR のファイルは取り出さない。** `workflow_run` は `main` の版で動くので、PR の版のワークフローに書き込みをさせずに済みます。PR の作成、push、下書きの解除では CI が始まるので、その開始で、新しい版のラベルをすぐに外せます。`pull_request_target` は使いません。公開リポジトリでは、GitHub が既定でブロックするためです。下書きに戻しただけでは CI が動かないので、次のきっかけ（コメントなど）までラベルが残ります。
 - **人間の指摘は数えない。** 人間が書いた指摘は、人間がレビューの中で確かめるためです。
 - **AI レビューが動かない版には付かない。** AI レビューは、持ち主か `kakehashi-ai` が動かした CI の後にだけ動きます（`ai-review.yml`）。ほかの人が push した版には、持ち主が CI をやり直すか push するまで付きません。今は持ち主だけが push する運用なので、この制約を残します。
 - **PR ではない Issue へのコメントでは、動いている実行を止めない。** 調べる PR がないので、すぐに終わる実行が、ほかのきっかけで動いていた判定を止めないようにします。
 - **Claude は動かさない。** Claude の利用枠は使いません。
+
+## sync-labels.yml
+
+GitHub のラベルを、[.github/labels.yml](../labels.yml) の一覧に合わせます（[ADR infra-0010](../../docs/adr/infra-0010-labels-as-code.md)）。ラベルの名前はワークフローとスクリプトが使うので、ラベルもコードと同じ PR で変え、マージした時点でそろうようにします。
+
+| きっかけ | 動くジョブ | すること |
+| --- | --- | --- |
+| `.github/labels.yml` かこのワークフローを変える PR | `dry-run` | 作る、直す、名前を変える、消すラベルを、実行ログに出す。ラベルは変えない |
+| その `main` への push、`main` での手動の実行 | `sync` | 一覧のとおりに、ラベルを作る、直す、名前を変える。一覧にないラベルは消す |
+
+- **一覧にないラベルは消す。** 一覧が GitHub のラベルのすべてを表すようにするためです。GitHub の画面で作ったラベルも消えるので、ラベルは一覧に足します。Dependabot が付けるラベル（dependencies、github_actions）も、一覧に書いています。
+- **名前を変えるときは、前の名前を `from_name` に書く。** 作り直さずに名前を変えるので、付いている Issue と PR からラベルが外れません。名前を変えた後、次の PR で `from_name` を消します。
+- **コードの中の名前は、CI で一覧と比べる。** [test-sync-labels.sh](../scripts/sync-labels/tests/test-sync-labels.sh) が、ワークフロー、スクリプト、文書の中のラベルの名前がすべて一覧にあるかと、Issue の状態の並びが `set-status.sh` と同じかを調べます。
+- **Action は [crazy-max/ghaction-github-labeler](https://github.com/crazy-max/ghaction-github-labeler) を使う。** 一覧は、Action が GitHub の API で読むので、リポジトリは取得しません。
 
 ## toolchain-check.yml
 

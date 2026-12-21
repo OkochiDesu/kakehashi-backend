@@ -30,7 +30,7 @@
 #
 # 前提
 #   - 自動のレビューは、1つの PR で2回まで（select と publish の MAX_REVIEWS）。手動の実行には上限がなく、自動の回数にも数えない。
-#     手動の実行のレビューは、本文の最後にある HTML コメント（MANUAL_MARKER）で見分ける
+#     手動の実行のレビューは、本文の最後にある HTML コメント（MANUAL_MARKER）で見分ける。見出しの番号は、手動も含めた通しの番号（select の total）
 #   - 指摘の項目や「影響の種類」を変えるときは、--json-schema、指示の文章、post-review.sh を一緒に直す
 #   - 起動できる人は、リポジトリの持ち主と kakehashi-ai[bot] だけ。持ち主の Claude の利用枠を使うため
 #   - main からしか使えない Environment に、シークレットを登録する（手順は docs/notes/github-actions.md）
@@ -86,6 +86,7 @@ jobs:
       pr: ${{ steps.select.outputs.pr }}
       sha: ${{ steps.select.outputs.sha }}
       round: ${{ steps.select.outputs.round }}
+      total: ${{ steps.select.outputs.total }}
       model: ${{ steps.select.outputs.model }}
       notice: ${{ steps.select.outputs.notice }}
     steps:
@@ -333,6 +334,7 @@ jobs:
           PR_NUMBER: ${{ needs.select.outputs.pr }}
           HEAD_SHA: ${{ needs.select.outputs.sha }}
           ROUND: ${{ needs.select.outputs.round }}
+          TOTAL: ${{ needs.select.outputs.total }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: bash .github/scripts/ai-review/post-review.sh
 

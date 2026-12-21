@@ -69,6 +69,14 @@
 | [update-pr-ready.sh](pr-ready/update-pr-ready.sh) | 開いている PR を調べ、人間がレビューしてよい PR に、ラベル「PR_確認待ち」を付ける（複数の PR に付く）。条件を満たさなくなった PR からは外す |
 | [test-pr-ready.sh](pr-ready/tests/test-pr-ready.sh) | 上のスクリプトと、`ai-review.yml` との食い違いを試す |
 
+## sync-labels/
+
+[sync-labels.yml](../workflows/sync-labels.yml) のための試験だけを置きます。ラベルを合わせる処理は、外部の Action が行います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [test-sync-labels.sh](sync-labels/tests/test-sync-labels.sh) | `.github/labels.yml` の一覧と、コードの中のラベルの名前が食い違わないかを試す |
+
 ## report-failures/
 
 [report-failures.yml](../workflows/report-failures.yml) が使います。
