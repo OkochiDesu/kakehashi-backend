@@ -1,5 +1,5 @@
 name: AI に作業を依頼する
-description: 登録した後に「03_Workflows実行依頼」ラベルを付けると、Claude Code が成果物を作って PR を出します
+description: 登録した後に「Issue_03_Workflows実行依頼」ラベルを付けると、Claude Code が成果物を作って PR を出します
 title: "[AI] "
 body:
   - type: textarea

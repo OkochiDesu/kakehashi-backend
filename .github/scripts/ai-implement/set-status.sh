@@ -20,7 +20,7 @@
 set -euo pipefail
 
 # 先頭の番号は、進む順番を表す。名前を変えるときや増やすときは、README.md の「Issue の状態」と GitHub のラベルも直す
-statuses='["01_作成中", "02_確認待ち", "03_Workflows実行依頼", "04_Workflows実行中", "05_PR作成済み"]'
+statuses='["Issue_01_作成中", "Issue_02_確認待ち", "Issue_03_Workflows実行依頼", "Issue_04_Workflows実行中", "Issue_05_PR作成済み"]'
 
 if_none=0
 if [ "$1" = --if-none ]; then

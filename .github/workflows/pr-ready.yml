@@ -1,0 +1,71 @@
+# PR の状態が変わるたびに、人間がレビューしてよい PR にだけ、ラベル「PR_確認待ち」を付ける。
+#
+# 目的
+#   人間は、CI が成功し、AI レビューと指摘への対応が終わった版だけをレビューしたい。
+#   それを PR ごとに自分で確かめるのは手間で、壊れた版や、AI がまだ直している版を見てしまう。
+#   ラベルで知らせ、PR の一覧から、今レビューしてよい PR だけを探せるようにする。
+#
+# 全体の流れ（図と設計の理由は .github/workflows/README.md）
+#
+#   きっかけ: PR への push と、下書きの切り替え。CI、AI レビュー、自動修正、レビューの送信（review-submitted.yml）の終了。
+#             PR の会話欄へのコメント。または手動の実行
+#     │
+#   [update]  開いている PR をすべて調べ、ラベルを付け外しする。権限は PR と Issue への書き込みと、検査の結果の読み取り
+#     1. リポジトリ（main）を取得する
+#     2. PR ごとに、レビューしてよいかを調べ、ラベルを付け外しする … scripts/pr-ready/update-pr-ready.sh
+#
+# 前提
+#   - ラベル「PR_確認待ち」は、リポジトリに作っておく
+#   - REVIEWER、MAX_REVIEWS、MANUAL_MARKER は ai-review.yml と同じ値にする（食い違いは test-pr-ready.sh が見つける）
+#   - きっかけのワークフローの名前（CI、AI review、AI fix、Review submitted）を変えるときは、ここも直す
+
+name: PR ready
+
+on:
+  # PR の版で動かないように、pull_request ではなく pull_request_target を使う。PR のファイルは取り出さない
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  workflow_run:
+    workflows: [CI, AI review, AI fix, Review submitted]
+    types: [completed]
+  # 手元の Claude Code が、レビューの本文の指摘に会話欄で返信したとき
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+
+# 権限はジョブごとに、必要な分だけ付ける
+permissions: {}
+
+# 毎回すべての PR を調べ直すので、新しい実行が始まったら古い方は止めてよい
+concurrency:
+  group: pr-ready
+  cancel-in-progress: true
+
+jobs:
+  update:
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # 検査（CI のジョブ「check」）の結果を読む
+      checks: read
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # pull_request_target でも、取り出すのは main の版
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: レビューしてよい PR にラベルを付け、ほかの PR から外す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LABEL: PR_確認待ち
+          REVIEWER: kakehashi-reviewer[bot]
+          MAX_REVIEWS: 2
+          MANUAL_MARKER: "<!-- ai-review: manual -->"
+        run: bash .github/scripts/pr-ready/update-pr-ready.sh

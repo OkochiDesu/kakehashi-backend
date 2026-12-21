@@ -113,7 +113,7 @@ check "1件: Issue を作り、PR で知らせる" "0/1/あり" "$status/$create
 check "見出しがそろっていれば警告しない" なし "$(log_has '見出しがありませんでした')"
 setup only; followup 1.md < .github/followup-issue.md; create_pr t
 check "変更なしで1件: 確認用の Issue へ案内する" "0/1/なし" "$status/$created/$(log_has 'ラベルをもう一度付けてください')"
-check "確認用の Issue に「02_確認待ち」を付ける" あり "$(log_has '--label 02_確認待ち')"
+check "確認用の Issue に「Issue_02_確認待ち」を付ける" あり "$(log_has '--label Issue_02_確認待ち')"
 setup many; change_docs; for i in 1 2 3 4 5 6 7; do echo "# t$i" | followup "$i.md"; done; create_pr t
 check "7件: 5件で止め、残りがあることを知らせる" "0/5/あり" "$status/$created/$(log_has '5件を超えた')"
 setup empty; change_docs; echo なし | followup 1.md; echo なし。 | followup 2.md; printf ' \n\n' | followup 3.md; : | followup 4.md; create_pr t
@@ -134,19 +134,19 @@ set_status() { # set_status <今のラベル（JSON）> <set-status.sh の引数
   LOG="$LOG" ISSUE_LABELS="$labels" PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/set-status.sh" "$@"
   sed -n 's/^>>> gh issue edit 9 //p' "$LOG"
 }
-check "前の状態だけを外し、ほかのラベルには触らない" "--add-label 04_Workflows実行中 --remove-label 01_作成中 --remove-label 03_Workflows実行依頼" "$(set_status '["01_作成中","bug","03_Workflows実行依頼"]' 04_Workflows実行中)"
-check "ラベルがなくても付ける" "--add-label 02_確認待ち" "$(set_status '[]' 02_確認待ち)"
-check "同じ状態なら外さない" "--add-label 02_確認待ち" "$(set_status '["02_確認待ち"]' 02_確認待ち)"
-check "--if-none: 状態がなければ付ける" "--add-label 01_作成中" "$(set_status '["bug"]' --if-none 01_作成中)"
-check "--if-none: 状態があれば何もしない" "" "$(set_status '["04_Workflows実行中"]' --if-none 01_作成中)"
+check "前の状態だけを外し、ほかのラベルには触らない" "--add-label Issue_04_Workflows実行中 --remove-label Issue_01_作成中 --remove-label Issue_03_Workflows実行依頼" "$(set_status '["Issue_01_作成中","bug","Issue_03_Workflows実行依頼"]' Issue_04_Workflows実行中)"
+check "ラベルがなくても付ける" "--add-label Issue_02_確認待ち" "$(set_status '[]' Issue_02_確認待ち)"
+check "同じ状態なら外さない" "--add-label Issue_02_確認待ち" "$(set_status '["Issue_02_確認待ち"]' Issue_02_確認待ち)"
+check "--if-none: 状態がなければ付ける" "--add-label Issue_01_作成中" "$(set_status '["bug"]' --if-none Issue_01_作成中)"
+check "--if-none: 状態があれば何もしない" "" "$(set_status '["Issue_04_Workflows実行中"]' --if-none Issue_01_作成中)"
 
 echo "--- 始めてよいかの確認"
 confirm() { # confirm <説明> <期待する go> <開いている PR（JSON）> <Issue の記録（JSON）> [きっかけ]
   : > "$dir/log"; : > "$dir/confirm-output"
   echo "$3" > "$dir/prs.json"; echo "$4" > "$dir/events.json"
   echo '{"issue":{"updated_at":"2026-01-01T00:00:10Z"}}' > "$dir/event.json"
-  LOG="$dir/log" PRS="$dir/prs.json" EVENTS="$dir/events.json" ISSUE_LABELS='["03_Workflows実行依頼"]' GH_REPO=o/r \
-    START_LABEL=03_Workflows実行依頼 WAIT_SECONDS=0 GITHUB_OUTPUT="$dir/confirm-output" GITHUB_EVENT_NAME="${5:-issues}" GITHUB_EVENT_PATH="$dir/event.json" \
+  LOG="$dir/log" PRS="$dir/prs.json" EVENTS="$dir/events.json" ISSUE_LABELS='["Issue_03_Workflows実行依頼"]' GH_REPO=o/r \
+    START_LABEL=Issue_03_Workflows実行依頼 WAIT_SECONDS=0 GITHUB_OUTPUT="$dir/confirm-output" GITHUB_EVENT_NAME="${5:-issues}" GITHUB_EVENT_PATH="$dir/event.json" \
     PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/confirm-start.sh" > /dev/null 2>&1
   check "$1" "0/go=$2" "$?/$(cat "$dir/confirm-output")"
   LOG="$dir/log"
@@ -154,17 +154,17 @@ confirm() { # confirm <説明> <期待する go> <開いている PR（JSON）> 
 removed() { echo "[{\"event\":\"unlabeled\",\"label\":{\"name\":\"$1\"},\"actor\":{\"type\":\"$2\"},\"created_at\":\"2026-01-01T00:00:$3Z\"}]"; }
 pr() { echo "[{\"headRefName\":\"$1\",\"isCrossRepository\":$2,\"url\":\"https://example.com/pull/5\"}]"; }
 confirm "PR も取り消しもなければ始める" true "[]" "[]"
-confirm "待つ間に人間がラベルを外したら始めない" false "[]" "$(removed 03_Workflows実行依頼 User 30)"
+confirm "待つ間に人間がラベルを外したら始めない" false "[]" "$(removed Issue_03_Workflows実行依頼 User 30)"
 check "取り消したときは、コメントもラベルの変更もしない" "" "$(cat "$dir/log")"
-confirm "付ける前に外した記録は数えない" true "[]" "$(removed 03_Workflows実行依頼 User 05)"
-confirm "bot が外した記録は数えない" true "[]" "$(removed 03_Workflows実行依頼 Bot 30)"
-confirm "ほかのラベルを外しても始める" true "[]" "$(removed 02_確認待ち User 30)"
-confirm "記録が複数ページでも数える" false "[]" "$(echo "[]"; removed 03_Workflows実行依頼 User 30)"
+confirm "付ける前に外した記録は数えない" true "[]" "$(removed Issue_03_Workflows実行依頼 User 05)"
+confirm "bot が外した記録は数えない" true "[]" "$(removed Issue_03_Workflows実行依頼 Bot 30)"
+confirm "ほかのラベルを外しても始める" true "[]" "$(removed Issue_02_確認待ち User 30)"
+confirm "記録が複数ページでも数える" false "[]" "$(echo "[]"; removed Issue_03_Workflows実行依頼 User 30)"
 confirm "この Issue の PR が開いていれば始めない" false "$(pr ai/issue-9-3 false)" "[]"
-check "PR が開いていることを知らせ、状態を戻す" "あり/あり" "$(log_has https://example.com/pull/5)/$(log_has '--add-label 05_PR作成済み --remove-label 03_Workflows実行依頼')"
+check "PR が開いていることを知らせ、状態を戻す" "あり/あり" "$(log_has https://example.com/pull/5)/$(log_has '--add-label Issue_05_PR作成済み --remove-label Issue_03_Workflows実行依頼')"
 confirm "番号の先頭だけが同じ Issue の PR は関係ない" true "$(pr ai/issue-91-3 false)" "[]"
 confirm "fork の PR は関係ない" true "$(pr ai/issue-9-3 true)" "[]"
-confirm "手動の実行では取り消しを調べない" true "[]" "$(removed 03_Workflows実行依頼 User 30)" workflow_dispatch
+confirm "手動の実行では取り消しを調べない" true "[]" "$(removed Issue_03_Workflows実行依頼 User 30)" workflow_dispatch
 
 echo "--- 公開する前の検査"
 setup token; change_docs; echo "$fake_token" | followup 1.md; create_pr t

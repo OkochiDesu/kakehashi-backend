@@ -31,7 +31,7 @@ answer=$(jq -r '.body // ""' "$RUNNER_TEMP/issue.json" | tr -d '\r' \
   | awk '/^### 回答欄[[:space:]]*$/ { found=1; print "found"; next } /^### / { found=0 } /^---/ { found=0 } found { print }')
 if [ -n "$answer" ] && ! printf '%s\n' "$answer" | grep -qE '^[[:space:]]*- \[[xX]\]' \
   && ! printf '%s\n' "$answer" | sed -n '/^補足:/,$p' | sed '1s/^補足://' | grep -q '[^[:space:]]'; then
-  message="Issue の「回答欄」が空のため、実装を始めませんでした。選択肢にチェックを付けるか、補足を書いてから、「03_Workflows実行依頼」ラベルをもう一度付けてください。"
+  message="Issue の「回答欄」が空のため、実装を始めませんでした。選択肢にチェックを付けるか、補足を書いてから、「Issue_03_Workflows実行依頼」ラベルをもう一度付けてください。"
   echo "reason=${message}" >> "$GITHUB_OUTPUT"
   echo "::error::${message}"
   exit 1

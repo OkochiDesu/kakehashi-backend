@@ -1,27 +1,28 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。9つあります。
+GitHub Actions のワークフロー本体。10あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
-| [ai-implement.yml](ai-implement.yml) | Issueに「03_Workflows実行依頼」ラベルを付ける / 手動実行 | Issueの内容をClaude Codeが実装し、PRを作る |
+| [ai-implement.yml](ai-implement.yml) | Issueに「Issue_03_Workflows実行依頼」ラベルを付ける / 手動実行 | Issueの内容をClaude Codeが実装し、PRを作る |
 | [ai-review.yml](ai-review.yml) | CIの成功 / 手動実行 | PRをClaudeがレビューし、指摘をコメントする |
 | [review-submitted.yml](review-submitted.yml) | PRのレビューの送信 | 次の `ai-fix.yml` を始めるきっかけを作る |
-| [ai-fix.yml](ai-fix.yml) | `review-submitted.yml` の成功 / PR の会話欄へのコメント / 手動実行 | PRの指摘をClaudeが直し、返信する |
-| [label-new-issue.yml](label-new-issue.yml) | Issue作成 | 人間が登録したIssueを、最初の状態「01_作成中」にする |
+| [ai-fix.yml](ai-fix.yml) | `review-submitted.yml` の成功 / PR の会話欄へのコメント / CI の終了 / 手動実行 | PRの指摘と CI の失敗をClaudeが直し、返信する |
+| [label-new-issue.yml](label-new-issue.yml) | Issue作成 | 人間が登録したIssueを、最初の状態「Issue_01_作成中」にする |
 | [ci.yml](ci.yml) | すべてのPR / 手動実行 | スクリプト、ワークフロー、文書を検査する |
 | [toolchain-check.yml](toolchain-check.yml) | `mise.toml`/`.devcontainer/**` を変更するPR | 開発環境の定義が壊れていないか確認する |
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
+| [pr-ready.yml](pr-ready.yml) | PR への push / CI、AI レビュー、自動修正、レビューの送信の終了 / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
 
 ## ai-implement.yml
 
 ```mermaid
 flowchart TD
-    Start(["「03_Workflows実行依頼」ラベルが付く\nor 手動実行(issue_number指定)"]) --> B0{"起動できる人?"}
+    Start(["「Issue_03_Workflows実行依頼」ラベルが付く\nor 手動実行(issue_number指定)"]) --> B0{"起動できる人?"}
     B0 -- はい --> A0{"ジョブ: start\n(issues: write)\n開いている PR がなく、\n1分以内にラベルが\n外されていない?"}
     A0 -- いいえ --> Skip
-    A0 -- はい --> A1["ラベルを「04_Workflows実行中」にする"]
+    A0 -- はい --> A1["ラベルを「Issue_04_Workflows実行中」にする"]
     A1 --> B1
     B0 -- いいえ --> Skip(["動かさない"])
 
@@ -49,7 +50,7 @@ flowchart TD
         C7 --> End1
     end
 
-    job2 --> Fin["ジョブ: finish\n(issues: write)\nラベルを「05_PR作成済み」か\n「02_確認待ち」にする。\n失敗したときはIssueに通知"]
+    job2 --> Fin["ジョブ: finish\n(issues: write)\nラベルを「Issue_05_PR作成済み」か\n「Issue_02_確認待ち」にする。\n失敗したときはIssueに通知"]
     C4 -- はい --> Fin
     job1 -.失敗時.-> Fin
 ```
@@ -65,9 +66,9 @@ flowchart TD
 - **PR を出す前に、別の Claude が変更を確かめる。** 変更を作った Claude は自分の思い込みに気づきにくいため、経緯を知らない [goldfish-review](../../.claude/agents/goldfish-review.md) に、依頼と差分だけを渡して見せます。考え方は Google の [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) を参考にしました。最大2往復で、2回目は1回目の問題を直したときだけ行います。残った問題は PR に書きます。レビュー役は裏で動かさない設定（`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`）にしています。裏で動かすと、`claude-code-action` が結果を待たずに打ち切るためです。テストや人間の確認の代わりにはなりません。
 - **使用量を記録する。** 実行画面の Summary に、やり取りの回数、レビューの回数、使用量を書きます。上限やモデルを見直すときに使います。
 - **Claude の同時実行は1件まで。** `concurrency` で直列化し、Claude の利用枠を使い切らないようにしています。
-- **フォローアップIssueの自動作成。** Claude は、判断できなかったこと・今回対応しなかったこと・範囲外で見つけたバグを、1件ずつ `.ai/followups/` のファイルに書きます。`publish` ジョブが、1ファイルから1つの Issue を作ります（最大5件）。形式は [followup-issue.md](../followup-issue.md) で決め、足りない見出しがあれば Issue に書き添えます。Issue には「02_確認待ち」が付きます。「03_Workflows実行依頼」を GitHub App が付けても、起動できる人ではないため実装は始まりません（人間が内容を見て判断します）。
-- **状態のラベルは、Claude が動かないジョブで付け替える。** Claude を動かす `implement` は読み取り専用なので、前後の `start` と `finish` が行います。`finish` は、失敗や時間切れで止まっても動き、「04_Workflows実行中」のまま残さないようにします。標準のトークンで付け替えるので、付け替えをきっかけに別の実行は始まりません。
-- **同じ Issue の処理は、1つずつ順番に動かす。** 同時に動くと、前の実行の `finish` が次の実行の状態を上書きしたり、「01_作成中」が後から付いたりするためです。`label-new-issue.yml` とも同じ `concurrency` のグループを使います。
+- **フォローアップIssueの自動作成。** Claude は、判断できなかったこと・今回対応しなかったこと・範囲外で見つけたバグを、1件ずつ `.ai/followups/` のファイルに書きます。`publish` ジョブが、1ファイルから1つの Issue を作ります（最大5件）。形式は [followup-issue.md](../followup-issue.md) で決め、足りない見出しがあれば Issue に書き添えます。Issue には「Issue_02_確認待ち」が付きます。「Issue_03_Workflows実行依頼」を GitHub App が付けても、起動できる人ではないため実装は始まりません（人間が内容を見て判断します）。
+- **状態のラベルは、Claude が動かないジョブで付け替える。** Claude を動かす `implement` は読み取り専用なので、前後の `start` と `finish` が行います。`finish` は、失敗や時間切れで止まっても動き、「Issue_04_Workflows実行中」のまま残さないようにします。標準のトークンで付け替えるので、付け替えをきっかけに別の実行は始まりません。
+- **同じ Issue の処理は、1つずつ順番に動かす。** 同時に動くと、前の実行の `finish` が次の実行の状態を上書きしたり、「Issue_01_作成中」が後から付いたりするためです。`label-new-issue.yml` とも同じ `concurrency` のグループを使います。
 
 ## ai-review.yml
 
@@ -146,7 +147,7 @@ flowchart TD
 | 返信の種類 | 対応した、対応しない（理由を書く）、確認したい（選択肢を書く）、ファイルを変えずに答えた・返事をした |
 | CI の失敗 | 対応する PR の CI が失敗したら、失敗したステップとログを1件の指摘として直す。直すのは、コードを直せば治るステップ（「Gradle でビルドとテストを行う」と「文書のリンク切れと、目次への載せ忘れを調べる」）が失敗したときだけで、1つの PR で2回まで |
 
-CI の失敗を直さないとき（ほかのステップの失敗、時間切れ、ジョブが始まらなかった、2回直しても失敗した）は、理由を PR のコメントに書き、ラベル「AIで直せない」を付けます（`notify-ci` ジョブ）。Claude がファイルを変えずに終えたときと、自動の修正そのものが失敗したときも、同じラベルを付けます。CI の失敗の修正をやり直すときは、`ai-fix.yml` の実行ログの「Re-run all jobs」を押します。「Run workflow」では、CI の失敗ではなく指摘を集めるので、CI の失敗は直りません。CI が成功すると、ラベルは外れます（`clear-ci-label` ジョブ）。設定を変える PR と、人間が作った PR では、CI の失敗について何も書きません。CI の結果は PR の画面に出るので、手元で直します。
+CI の失敗を直さないとき（ほかのステップの失敗、時間切れ、ジョブが始まらなかった、2回直しても失敗した）は、理由を PR のコメントに書き、ラベル「PR_AIで直せない」を付けます（`notify-ci` ジョブ）。Claude がファイルを変えずに終えたときと、自動の修正そのものが失敗したときも、同じラベルを付けます。CI の失敗の修正をやり直すときは、`ai-fix.yml` の実行ログの「Re-run all jobs」を押します。「Run workflow」では、CI の失敗ではなく指摘を集めるので、CI の失敗は直りません。CI が成功すると、ラベルは外れます（`clear-ci-label` ジョブ）。設定を変える PR と、人間が作った PR では、CI の失敗について何も書きません。CI の結果は PR の画面に出るので、手元で直します。
 
 `ai-fix.yml` は、対応しない PR のレビューや会話欄のコメントでも始まり、`select` ジョブで直さないと決めます。対応しない PR に、返信していない指摘があるときは、その理由と次にすることを、PR の会話欄に `github-actions[bot]` が書きます。コメントは1つの PR に1つだけで、指摘が付くたびに書き直します。
 
@@ -193,7 +194,23 @@ PR の本文の「## マージ前に人間がすること」に、チェック�
 - **失敗の後に成功していれば、Issue を作らない。** 人間がすでに直した失敗で、Issue を増やさないためです。直ったかどうかは、AI に推測させず、同じワークフローが後で成功したかで決めます。途中が skipped（条件に合わず動かなかった）だけのときは、直った証拠にしません。
 - **終わった時刻で選び、26時間を調べる。** 作られた時刻で選ぶと、毎日の実行のときにまだ動いていた実行が、どの日にも数えられないためです。24時間より長くするのは、毎日の実行が遅れても、前の日に調べた範囲と重なるようにするためです。
 - **同じワークフローの失敗は、Issue を閉じるまで1つにまとめる。** 毎日同じ Issue が増えると、読まれなくなるためです。直したら Issue を閉じます。
-- **Claude は動かさない。** Claude の利用枠は使いません。作る Issue には、「03_Workflows実行依頼」ラベルを付けないよう書きます。自動実装は、このラベルでしか始まりません。
+- **Claude は動かさない。** Claude の利用枠は使いません。作る Issue には、「Issue_03_Workflows実行依頼」ラベルを付けないよう書きます。自動実装は、このラベルでしか始まりません。
+
+## pr-ready.yml
+
+人間がレビューしてよい PR に、ラベル「PR_確認待ち」を付けます。PR の一覧をこのラベルで絞ると（リンクは [README](../../README.md) の「人間が行うこと」）、今レビューしてよい PR だけが出ます。次をすべて満たす PR に付け、満たさなくなったら外します。
+
+- 下書きではない
+- 今の版で、CI（`ci.yml` のジョブ「check」）が成功している
+- 今の版の AI レビューが終わっている。今の版をレビュー済みか、自動のレビューが上限（2回）に達したか、自動実装が作ったばかりの PR
+- AI レビューの指摘に、すべて返信が付いている。行への指摘は解決済みか、最後に `kakehashi-ai` が返信したもの。レビューの本文の指摘は、返信済みを示す HTML コメントがあるもの
+
+push すると、新しい版の CI がまだないので外れます。CI、AI レビュー、指摘への対応が終わると、また付きます。
+
+- **毎回、開いている PR をすべて調べ直す。** AI レビューや自動修正は `workflow_run` で動くので、その終了をきっかけにしても、どの PR のことかが分かりません。PR は数件なので、すべてを調べても短く終わり、取りこぼしもありません。
+- **`pull_request_target` で動かし、PR のファイルは取り出さない。** PR の版のワークフローで書き込みをさせないためです。取り出すのは `main` だけです。
+- **人間の指摘は数えない。** 人間が書いた指摘は、人間がレビューの中で確かめるためです。
+- **Claude は動かさない。** Claude の利用枠は使いません。
 
 ## toolchain-check.yml
 

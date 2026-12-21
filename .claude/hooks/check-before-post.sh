@@ -5,14 +5,14 @@
 #   書き方の規約（tech-writing スキル）は、会話が長くなって前半が要約されると、Claude の手元から消える。
 #   そのまま投稿すると、作業中に作った言葉など、読む人に伝わらない文章が残る。
 #   投稿のたびに規約を見せ、照らし合わせてから投稿させる。
-#   また、「03_Workflows実行依頼」ラベルは人間が付けると決めているが（CLAUDE.md）、手元の Claude は人間の gh のログインも使える。
+#   また、「Issue_03_Workflows実行依頼」ラベルは人間が付けると決めているが（CLAUDE.md）、手元の Claude は人間の gh のログインも使える。
 #   ルールに書くだけでは忘れることがあるので、ラベルを付ける操作と、自動実装を手動で始める操作を止める。
 #
 # 全体の流れ
 #
 #   きっかけ: Claude が Bash でコマンドを実行する直前（.claude/settings.json の PreToolUse）
 #     1. コマンドから、文章など実行されない部分を除く（strip-text.awk）
-#     2. 「03_Workflows実行依頼」ラベルを付ける操作か、自動実装（ai-implement.yml）を手動で始める操作なら、止める
+#     2. 「Issue_03_Workflows実行依頼」ラベルを付ける操作か、自動実装（ai-implement.yml）を手動で始める操作なら、止める
 #     3. PR や Issue の作成と編集、コメント、返信なら、初めての内容のときだけ止め、tech-writing スキルの「必ず守ること」を見せる。
 #        同じコマンドをもう一度実行したら、照らし合わせたとみなして止めない
 #   結果: 止めるときは、止める指示と理由を標準出力に書く。終了コードは常に 0
@@ -46,8 +46,8 @@ caller="(^|[;&|(])[[:space:]]*(((env|command|exec|time)${space}|[A-Za-z_][A-Za-z
 # ラベルの名前は引用符の中にあり、上で除いてしまうので、元のコマンドから値を取り出す
 labels=$(grep -oE "(--add-label|--label|-l)(=|${space})(\"[^\"]*\"|'[^']*'|[^[:space:]]+)|labels(\[\])?=(\"[^\"]*\"|'[^']*'|[^[:space:]]+)" <<< "$command" || true)
 # 一覧の絞り込み（gh issue list -l ...）は止めない。作成、編集、gh api だけを調べる
-if grep -qE "${caller}((issue|pr)${repo}${space}(create|edit)|api)([[:space:]]|\$)" <<< "$code" && grep -qF 03_Workflows実行依頼 <<< "$labels"; then
-  deny "「03_Workflows実行依頼」ラベルは人間が付けます（CLAUDE.md）。付けると自動実装が始まり、持ち主の Claude の利用枠を使います。ラベルを付けずに、依頼した人に付けてもらうよう伝えてください。"
+if grep -qE "${caller}((issue|pr)${repo}${space}(create|edit)|api)([[:space:]]|\$)" <<< "$code" && grep -qF Issue_03_Workflows実行依頼 <<< "$labels"; then
+  deny "「Issue_03_Workflows実行依頼」ラベルは人間が付けます（CLAUDE.md）。付けると自動実装が始まり、持ち主の Claude の利用枠を使います。ラベルを付けずに、依頼した人に付けてもらうよう伝えてください。"
 fi
 # gh workflow run と、gh api での dispatches への書き込みを止める。実行の一覧などを読む操作は止めない。
 # gh を呼んでいるかは $code で、ワークフローの名前とパスは引用符で囲まれることがあるので、元のコマンドで調べる。
@@ -56,7 +56,7 @@ quote="[\"']?"
 if { grep -qE "${caller}workflow${repo}${space}run" <<< "$code" \
   && grep -qE "(^|[\"'[:space:]=/])(ai-implement(\.yml)?|AI implement from issue)([\"'[:space:];&|)]|\$)" <<< "$command"; } \
   || { grep -qE "${caller}api([[:space:]]|\$)" <<< "$code" && grep -qF ai-implement.yml/dispatches <<< "$command"; }; then
-  deny "自動実装（ai-implement.yml）は、人間が「03_Workflows実行依頼」ラベルを付けて始めます（CLAUDE.md）。手動で始めずに、依頼した人に頼んでください。"
+  deny "自動実装（ai-implement.yml）は、人間が「Issue_03_Workflows実行依頼」ラベルを付けて始めます（CLAUDE.md）。手動で始めずに、依頼した人に頼んでください。"
 fi
 
 # 投稿の操作。編集と gh api では、本文かタイトルを送るものだけを対象にする（ラベルや担当者だけの変更は止めない）。
