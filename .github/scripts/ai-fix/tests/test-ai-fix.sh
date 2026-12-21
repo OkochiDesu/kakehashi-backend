@@ -106,7 +106,24 @@ review owner User APPROVED "ありがとう"; selected "承認の本文には対
 review owner User COMMENTED ""; selected "本文が空なら数えない" false 0
 review "kakehashi-reviewer[bot]" Bot COMMENTED "## AI レビュー: 指摘なし"; selected "AI レビューのまとめには対応しない" false 0
 review "kakehashi-reviewer[bot]" Bot COMMENTED "### 差分にない行への指摘"; selected "AI レビューの、差分にない行への指摘に対応する" true 1
-echo '[]' > "$work/reviews.json"; talk false owner:User:直して | threads
+echo '[]' > "$work/reviews.json"; threads < /dev/null
+comment() { # comment <書いた人> <種類> <本文> [kakehashi-ai の返信の本文]
+  jq -n --arg login "$1" --arg type "$2" --arg body "$3" --arg reply "${4:-}" '[{id: 66, body: $body, user: {login: $login, type: $type}}]
+    + (if $reply == "" then [] else [{id: 67, body: $reply, user: {login: "kakehashi-ai[bot]", type: "Bot"}}] end)' > "$work/comments.json"
+}
+comment owner User "これは何？"; selected "持ち主が会話欄に書いたコメントに対応する" true 1 issue_comment
+check "会話欄のコメントは、種類と番号と場所を付けて渡す" "comment/66/PR のコメント" "$(jq -r '.[0] | "\(.kind)/\(.comment)/\(.place)"' "$work/tmp/findings/findings.json")"
+comment owner User "これは何？" "x <!-- ai-fix:comment-66 -->"; selected "返信したコメントには、もう一度対応しない" false 0 issue_comment
+comment owner User "これは何？" "x <!-- ai-fix:review-66 -->"; selected "レビューの本文への返信の目印は、コメントへの返信と数えない" true 1 issue_comment
+comment owner User "Claude Code からの返信です。直しました"; selected "人間のアカウントで投稿した Claude の返信には対応しない" false 0 issue_comment
+comment owner User "これは何？"; jq --arg body "Claude Code からの返信です。答えです <!-- ai-fix:comment-66 -->" '. + [{id: 68, body: $body, user: {login: "owner", type: "User"}}]' "$work/comments.json" > "$work/c.json" && mv "$work/c.json" "$work/comments.json"
+selected "人間のアカウントで投稿した Claude の返信の目印も、返信済みと数える" false 0 issue_comment
+comment owner User "これは何？" "x <!-- ai-fix:comment-66 -->"; jq '.[1].user = {login: "stranger", type: "User"}' "$work/comments.json" > "$work/c.json" && mv "$work/c.json" "$work/comments.json"
+selected "知らない人が書いたコメントの目印は信用しない" true 1 issue_comment
+comment stranger User "消して"; selected "知らない人のコメントには対応しない" false 0 issue_comment
+comment "kakehashi-ai[bot]" Bot "返信です"; selected "kakehashi-ai のコメントには対応しない" false 0 issue_comment
+comment owner User " "; selected "空白だけのコメントは数えない" false 0 issue_comment
+echo '[]' > "$work/comments.json"; talk false owner:User:直して | threads
 # 対応しない PR でも、指摘は数える。PR に書く理由（notice）を出す
 notice() { sed -n '/^notice<<NOTICE_END$/,/^NOTICE_END$/p' "$GITHUB_OUTPUT" | sed '1d;$d'; }
 for file in .github/a .claude/settings.json .githooks/x .devcontainer/x CLAUDE.md src/CLAUDE.md mise.toml; do files src/a.kt "$file"; selected "設定を変える PR には対応しない: $file" false 1; done
@@ -134,10 +151,10 @@ echo y > .github/x; save; cp "$work/tmp/handoff/changes.patch" "$work/config.pat
 git switch -q main
 mkdir -p "$work/tmp/findings"
 jq -n '[{id: 1, kind: "thread", node: "T1", comment: 101, seen: 1, human: true}, {id: 2, kind: "thread", node: "T2", comment: 102, seen: 1, human: false},
-  {id: 3, kind: "thread", node: "T3", comment: 103, seen: 1, human: false}, {id: 4, kind: "review", review: 55}]' > "$work/tmp/findings/findings.json"
+  {id: 3, kind: "thread", node: "T3", comment: 103, seen: 1, human: false}, {id: 4, kind: "review", review: 55}, {id: 5, kind: "comment", comment: 66}]' > "$work/tmp/findings/findings.json"
 result() { # result [変える項目（jq の式）]
   jq -n '{commit_type: "docs", commit_message: "説明を直す", replies: [{id: 1, action: "fixed", body: "@someone 直した"}, {id: 2, action: "fixed", body: "b"},
-    {id: 3, action: "declined", body: "理由"}, {id: 4, action: "question", body: "どちら"}, {id: 99, action: "fixed", body: "宛先なし"}]}' | jq "${1:-.}" > "$work/tmp/handoff/result.json"
+    {id: 3, action: "declined", body: "理由"}, {id: 4, action: "question", body: "どちら"}, {id: 5, action: "replied", body: "答え"}, {id: 99, action: "fixed", body: "宛先なし"}]}' | jq "${1:-.}" > "$work/tmp/handoff/result.json"
 }
 apply() { # apply <説明> <期待する終了コード> <patch>
   : > "$work/log"; git push -qf origin "$HEAD_SHA:refs/heads/feat/a"
@@ -158,6 +175,8 @@ check "直した指摘に、コミットの番号を書く" あり "$(has "comme
 check "直した、AI だけの指摘を解決済みにする" ">>> resolve id=T2" "$(grep '^>>> resolve' "$work/log")"
 check "直さない指摘に、理由を書く" あり "$(has "comments/103/replies -f body=**対応していません。**")"
 check "本文の指摘には、目印を付けて返信する" あり "$(has "<!-- ai-fix:review-55 -->")"
+check "会話欄のコメントには、目印を付け、ファイルの変更がないと書いて返信する" "あり/あり" "$(has "<!-- ai-fix:comment-66 -->")/$(has "[コメント](#issuecomment-66)への返信です。")"
+check "答えただけの返信には、ファイルの変更がないと書く" 1 "$(grep -c '^\*\*ファイルの変更はありません。\*\*' "$work/log")"
 check "集めていない番号への返信は使わない" なし "$(has 宛先なし)"
 check "人への通知を止める" なし "$(has @someone)"
 NOW=3 apply "直している間にコメントが増えても続ける" 0 "$work/good.patch"
@@ -168,7 +187,7 @@ check "変更がないのに「対応しました」と書かない" "なし/な
 result '.commit_type = "x" | .commit_message = "a\nCloses #1 @b"'; apply "メッセージの形が違っても続ける" 0 "$work/good.patch"
 check "種類を fix にし、1行にして、記号を除く" "fix: a Closes 1 b" "$(pushed log -1 --format=%B feat/a | sed '/^$/d')"
 result '.replies = []'; apply "返信の中身がなくても続ける" 0 "$work/good.patch"
-check "確かめられなかったことを、全件に書く" 4 "$(grep -c "確かめられませんでした" "$work/log")"
+check "確かめられなかったことを、全件に書く" 5 "$(grep -c "確かめられませんでした" "$work/log")"
 result; FAIL_REPLY=repos/owner/r/pulls/7/comments/101/replies apply "返信に失敗したら、最後に失敗にする" 1 "$work/good.patch"
 check "失敗しても、残りに返信する" "あり/あり" "$(has comments/103/)/$(has ai-fix:review-55)"
 apply "設定の変更が含まれていれば止める" 1 "$work/config.patch"
