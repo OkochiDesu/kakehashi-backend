@@ -1,6 +1,6 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。11あります。
+GitHub Actions のワークフロー本体。12あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
@@ -8,12 +8,13 @@ GitHub Actions のワークフロー本体。11あります。
 | [ai-review.yml](ai-review.yml) | CIの成功 / 手動実行 | PRをClaudeがレビューし、指摘をコメントする |
 | [review-submitted.yml](review-submitted.yml) | PRのレビューの送信 | 次の `ai-fix.yml` を始めるきっかけを作る |
 | [ai-fix.yml](ai-fix.yml) | `review-submitted.yml` の成功 / PR の会話欄へのコメント / CI の終了 / 手動実行 | PRの指摘と CI の失敗をClaudeが直し、返信する |
+| [ai-resolve-conflict.yml](ai-resolve-conflict.yml) | `main` への push / PR の CI の開始 / 手動実行 | `main` と競合した PR を、AI が作った PR ではClaudeが解消し、ほかの PR ではラベルで知らせる |
 | [label-new-issue.yml](label-new-issue.yml) | Issue作成 | 人間が登録したIssueを、最初の状態「Issue_作成中」にする |
 | [ci.yml](ci.yml) | すべてのPR（作成、push、下書きの解除） / 手動実行 | スクリプト、ワークフロー、文書を検査する |
 | [toolchain-check.yml](toolchain-check.yml) | `mise.toml`/`.devcontainer/**` を変更するPR | 開発環境の定義が壊れていないか確認する |
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
-| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、レビューの送信の開始と終了（PR の作成と push では CI が始まる） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
+| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の解消、レビューの送信の開始と終了（PR の作成と push では CI が始まる） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 
 ## ai-implement.yml
@@ -166,6 +167,45 @@ CI の失敗を直さないとき（ほかのステップの失敗、時間切�
 - **指摘への対応は、全体で1つずつ順番に動かす。** 同時に動くと、同じ指摘に二重に対応するためです。PR ごとに分けないのは、自動の実行では PR の番号が分からないことがあり、手動の実行と重なるのを防げないためです。
 - **直している間に新しい push があれば、上書きせずに止める。** 手元の作業と重なっても、どちらの変更も失わないためです。
 
+## ai-resolve-conflict.yml
+
+```mermaid
+flowchart TD
+    MP(["main への push"]) --> S{"ジョブ: scan\n(PR へのラベルとコメント)\n競合している PR は?"}
+    CIR(["PR の CI（ci.yml）が始まる"]) --> S
+    M(["手動実行(pr_number指定)"]) --> S
+    S -- "競合していない" --> Clear["ラベル「PR_競合あり」があれば外す"]
+    S -- "人間が作った PR、設定を変える PR、\nほかの人が push した版" --> Notice["ラベルを付け、\n理由をコメントに書く"]
+    S -- "Dependabot の PR、\nラベルが付いた AI の PR" --> Skip(["何もしない"])
+    S -- "AI が作った PR" --> R["ジョブ: resolve（PR ごと）\n(読み取りのみ)\nmain を取り込み、\nClaude が競合を解消する"]
+    R -->|解消した結果のファイルだけを渡す| P["ジョブ: publish（PR ごと）\n(kakehashi-ai の権限で書き込む)\n※Claudeは動かさない\n検査して push し、PR に知らせる"]
+    P --> CI(["CI → ai-review.yml"])
+    P -.解消できなかった.-> Fail["ラベルを付け、\n理由をコメントに書く"]
+```
+
+PR が `main` と競合すると、マージできなくなります（[ADR infra-0011](../../docs/adr/infra-0011-ai-resolve-conflict.md)）。
+
+| PR | すること |
+| --- | --- |
+| `kakehashi-ai[bot]` が作り、設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）を変えず、今の版をリポジトリの持ち主か `kakehashi-ai[bot]` が push した PR | Claude が `main` を取り込んで競合を解消し、`main` を取り込むコミット（merge のコミット）を push する。解消した内容を PR のコメントに書く |
+| 人間が作った PR、設定を変える PR、今の版をほかの人が push した PR | ラベル「PR_競合あり」を付け、AI が解消しない理由をコメントに書く |
+| Dependabot の PR | 何もしない。Dependabot が自分で rebase する |
+
+AI が解消できなかったとき（Claude が解消できないと答えた、競合の印が残っていた、設定のファイルを書き換えていた、push が拒否された、途中で止まった）も、ラベル「PR_競合あり」を付け、理由をコメントに書きます。そのラベルが付いている間は、`main` が進んでも自動ではやり直しません。やり直すときは、Actions の「AI resolve conflicts」の「Run workflow」に PR の番号を入力します。競合がなくなると、ラベルは外れます。
+
+### 設計上のポイント（人間向け）
+
+- **`main` への push のたびに、開いている PR をすべて調べる。** 競合は、ほとんどが `main` が進んだときに起きるためです。競合を知らせる Action（[actions-label-merge-conflict](https://github.com/eps1lon/actions-label-merge-conflict) など）も、同じきっかけを勧めています。PR への push で競合が生まれたとき、競合が解消したときのために、PR の CI の開始でも、その PR だけを調べます。
+- **GitHub が競合を計算し終えるのを待つ。** 競合しているかは、問い合わせを受けてから GitHub が計算するので、初めは分からないことがあります。10秒おきに6回まで調べ直し、それでも分からなければ、次のきっかけで調べ直します。
+- **rebase ではなく merge で取り込む。** rebase は強制 push が必要で、コミットが作り直されるので、行への指摘が古い版のものになります。merge なら、今までのコミットと指摘が残り、解消した内容が1つのコミットで見られます。
+- **競合を知らせるのは、専用のラベルにする。** 競合した PR にラベルを付け、解消したら外すのは、Kubernetes の `needs-rebase` などで広く使われているやり方です。「PR_AI対応不可」は CI の失敗を直さなかったことを表し、CI が成功すると外れるので、分けます。
+- **解消できなかった PR は、自動ではやり直さない。** 解消できない競合は、`main` が進んでも解消できないことが多く、そのたびに Claude の利用枠を使うためです。
+- **今の版を push した人を確かめる。** Claude は PR の版のファイルを読み、`./gradlew build` でビルドスクリプトを実行します。そのジョブには Claude のトークンがあるので、今の版の CI を始めた人が、リポジトリの持ち主か `kakehashi-ai[bot]` のときだけ解消させます。`ai-review.yml` と `ai-fix.yml` が CI の後に動く条件と同じです。
+- **Claude には書き込みをさせない。** `ai-implement.yml` と同じ守り方です。push の前に、競合の印が残っていないこと、設定のファイルが `main` の版と同じこと（Claude が書き換えていないこと）を確かめます。
+- **`.github/workflows/` の変更を取り込むと、push が拒否されることがある。** `kakehashi-ai` には workflows の権限を渡していないためです。権限を足すと、`kakehashi-ai` のトークンでワークフローを書き換えられるようになるので、足さずに、拒否されたら人間に知らせます。
+- **全体で1つずつ順番に動かす。** 同じ PR を二重に解消しないためです。Claude は、自動実装と自動修正と合わせて、同時に1件だけ動きます。
+- **解消している間に新しい push があれば、上書きせずに止める。** 新しい版の CI が始まると、もう一度調べます。
+
 ## ci.yml
 
 すべての PR で、次の5つを調べます。途中で失敗しても残りを続けるので、1回で問題がすべて分かります。
@@ -202,6 +242,7 @@ PR の本文の「## マージ前に人間がすること」に、チェック�
 人間がレビューしてよい PR に、ラベル「PR_確認待ち」を付けます。PR の一覧をこのラベルで絞ると（リンクは [README](../../README.md) の「人間が行うこと」）、今レビューしてよい PR だけが出ます。次をすべて満たす PR に付け、満たさなくなったら外します。
 
 - 下書きではない
+- `main` と競合していない。GitHub が競合を計算し終えていないときは、競合していないとみなす
 - 今の版で、CI（`ci.yml` のジョブ「check」）が成功している
 - 今の版の AI レビューが終わっている。今の版をレビュー済みか、自動のレビューが上限（2回）に達したか、自動実装が作ったばかりの PR。Dependabot の PR は、AI レビューが動かないので待たない
 - AI レビューの指摘に、すべて返信が付いている。行への指摘は解決済みか、最後に Claude の返信があるもの。レビューの本文の指摘は、返信済みを示す HTML コメントがあるもの。Claude の返信は、`kakehashi-ai` の投稿か、持ち主のアカウントで「Claude Code からの返信です。」から始まる投稿
@@ -211,6 +252,7 @@ push すると、新しい版の CI がまだないので外れます。CI、AI 
 - **毎回、開いている PR をすべて調べ直す。** AI レビューや自動修正は `workflow_run` で動くので、その終了をきっかけにしても、どの PR のことかが分かりません。PR は数件なので、すべてを調べても短く終わり、取りこぼしもありません。
 - **下書きを解除したら、CI からやり直す。** 下書きの間は AI レビューが飛ばされるためです。`ci.yml` は下書きの解除でも動き、その成功をきっかけに AI レビューが動きます。
 - **CI などの開始と終了（`workflow_run`）で動かし、PR のファイルは取り出さない。** `workflow_run` は `main` の版で動くので、PR の版のワークフローに書き込みをさせずに済みます。PR の作成、push、下書きの解除では CI が始まるので、その開始で、新しい版のラベルをすぐに外せます。`pull_request_target` は使いません。公開リポジトリでは、GitHub が既定でブロックするためです。下書きに戻しただけでは CI が動かないので、次のきっかけ（コメントなど）までラベルが残ります。
+- **`main` への push では、競合の解消が終わってから調べる。** `main` が進むと PR が競合することがありますが、`main` への push の直後は、GitHub が競合を計算し終えていません。`ai-resolve-conflict.yml` は計算し終えるのを待つので、その終了をきっかけにします。
 - **人間の指摘は数えない。** 人間が書いた指摘は、人間がレビューの中で確かめるためです。
 - **AI レビューが動かない版には付かない。** AI レビューは、持ち主か `kakehashi-ai` が動かした CI の後にだけ動きます（`ai-review.yml`）。ほかの人が push した版には、持ち主が CI をやり直すか push するまで付きません。今は持ち主だけが push する運用なので、この制約を残します。
 - **PR ではない Issue へのコメントでは、動いている実行を止めない。** 調べる PR がないので、すぐに終わる実行が、ほかのきっかけで動いていた判定を止めないようにします。

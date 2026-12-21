@@ -31,13 +31,16 @@
   color: "#c2e0c6"
   description: "PR ができた。続きは PR で確認する"
 
-# PR の状態（pr-ready.yml、ai-fix.yml）
+# PR の状態（pr-ready.yml、ai-fix.yml、ai-resolve-conflict.yml）
 - name: "PR_確認待ち"
   color: "#0e8a16"
   description: "CI、AI レビュー、指摘への対応が終わった。人間がレビューしてよい"
 - name: "PR_AI対応不可"
   color: "#d93f0b"
   description: "CI の失敗を AI が直さなかった。人間か手元の Claude Code が直す"
+- name: "PR_競合あり"
+  color: "#b60205"
+  description: "main と競合していて、AI が解消しない。人間か手元の Claude Code が解消する"
 
 # Dependabot が自分の PR に付ける（dependabot.yml でラベルを指定しないときの既定）。消しても Dependabot が作り直す
 - name: "dependencies"

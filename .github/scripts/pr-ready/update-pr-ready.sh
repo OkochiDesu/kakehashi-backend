@@ -12,6 +12,7 @@
 #     1. 開いている、main 向けの、このリポジトリのブランチの PR を集める
 #     2. PR ごとに、次をすべて満たすか調べる
 #          - 下書きではない
+#          - main と競合していない（GitHub が計算し終えていないときは、競合していないとみなす。ai-resolve-conflict.yml の終了で調べ直す）
 #          - 今の版で、CI（ci.yml のジョブ「check」）が成功している
 #          - 今の版の AI レビューが終わっている。今の版をレビュー済みか、自動のレビューが上限（MAX_REVIEWS）に達したか、
 #            自動実装が作ったばかりの PR（ai-review の select-pr.sh が、レビューせずに PR に理由を書く）。
@@ -42,6 +43,8 @@ not_ready_reason() { # not_ready_reason <PR の JSON>
   number=$(jq -r .number <<< "$pr")
   sha=$(jq -r .headRefOid <<< "$pr")
   [ "$(jq -r .isDraft <<< "$pr")" = false ] || { echo "下書き"; return 0; }
+  # 競合しているとマージできないので、AI か人間が解消するまで待つ
+  [ "$(jq -r '.mergeable // ""' <<< "$pr")" != CONFLICTING ] || { echo "main と競合している"; return 0; }
 
   # 同じ版で CI をやり直したときは、最後に始まった実行の結果を使う
   check=$(gh api "repos/${GH_REPO}/commits/${sha}/check-runs?check_name=check&per_page=100" \
@@ -90,7 +93,7 @@ not_ready_reason() { # not_ready_reason <PR の JSON>
   [ "$open_bodies" = 0 ] || { echo "返信していない AI のレビューの本文の指摘がある（${open_bodies}件）"; return 0; }
 }
 
-prs=$(gh pr list --state open --base main --limit 100 --json number,author,headRefName,headRefOid,isDraft,isCrossRepository,labels \
+prs=$(gh pr list --state open --base main --limit 100 --json number,author,headRefName,headRefOid,isDraft,isCrossRepository,labels,mergeable \
   | jq -c '.[] | select(.isCrossRepository | not)')
 while IFS= read -r pr; do
   [ -n "$pr" ] || continue

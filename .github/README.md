@@ -9,6 +9,7 @@ CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付ける�
 │   ├── ai-review.yml            CI が成功した PR を Claude がレビューする
 │   ├── review-submitted.yml     レビューの送信を ai-fix.yml に知らせる
 │   ├── ai-fix.yml               PR の指摘を Claude が直し、返信する
+│   ├── ai-resolve-conflict.yml  main と競合した PR を Claude が解消する。AI が作った PR 以外は知らせる
 │   ├── ci.yml                   すべての PR で、スクリプト、ワークフロー、文書を検査する
 │   ├── label-new-issue.yml      人間が登録した Issue を「Issue_作成中」にする
 │   ├── sync-labels.yml          GitHub のラベルを labels.yml の一覧に合わせる
@@ -38,6 +39,7 @@ flowchart LR
     W2["workflows/toolchain-check.yml"] --> A
     W3["workflows/ci.yml"] --> A
     W4["workflows/ai-fix.yml"] --> A
+    W5["workflows/ai-resolve-conflict.yml"] --> A
 ```
 
 ## 自動実行できるユーザー
@@ -56,3 +58,7 @@ CI が成功すると自動で動きます。対象は、リポジトリの持�
 ### ai-fix.yml
 
 リポジトリの持ち主か `kakehashi-reviewer[bot]` が、PR にレビューを書くと動きます。ほかの人が書いても動かず、その文章は Claude に渡りません。手動で起動できるのは、リポジトリの持ち主だけです。
+
+### ai-resolve-conflict.yml
+
+`main` への push と、このリポジトリのブランチから作った PR の CI の開始で、自動で動きます。Claude が競合を解消するのは、`kakehashi-ai[bot]` が作り、設定を変えず、今の版の CI をリポジトリの持ち主か `kakehashi-ai[bot]` が始めた PR だけです。ほかの PR には、ラベルとコメントで知らせるだけで、Claude は動きません。手動で起動できるのは、リポジトリの持ち主だけです。

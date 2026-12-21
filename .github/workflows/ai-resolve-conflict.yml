@@ -1,0 +1,375 @@
+# PR が main と競合したら、AI が作った PR では Claude が main を取り込んで解消し、ほかの PR ではラベルで人間に知らせる。
+#
+# 目的
+#   main が進むと、PR が競合してマージできなくなる。人間が気づいて手元で解消するまで、軽い変更でも止まったままになる。
+#   AI が作った PR は、人間がレビューする前に AI が解消し、人間はマージできる版だけを見ればよいようにする。
+#   AI に任せない PR（人間が作った PR、設定を変える PR）と、AI が解消できなかった PR は、ラベルで知らせる。
+#
+# 全体の流れ（図と設計の理由は .github/workflows/README.md）
+#
+#   きっかけ: main への push、PR の CI（ci.yml）の開始、または PR の番号を指定した手動の実行
+#     │
+#   [scan]     競合している PR を探し、解消させる PR を選ぶ。権限は PR と Issue への書き込み（ラベルとコメント）
+#     1. リポジトリ（main）を取得する
+#     2. 競合していない PR からラベルを外し、AI に任せない PR にはラベルを付けて知らせる … scripts/ai-resolve-conflict/scan-conflicts.sh
+#     │ 解消させる PR の一覧と、取り込む main の版
+#   [resolve]  PR ごとに、Claude が競合を解消する。権限は読み取りだけ
+#     1. PR の版を取得する
+#     2. main を取り込み、競合したファイルを調べる
+#     3. 文章の書き方の規約を、tech-writing スキルから読み込む
+#     4. JDK を入れる                         … actions/setup-toolchain/action.yml
+#     5. Claude が競合を解消する。Gradle のファイルがあれば、ビルドとテストの成功を確かめさせる
+#     6. 解消した結果をファイルにまとめる
+#     7. 成果物にトークンが含まれていないか調べる
+#     8. publish ジョブに渡す
+#     │ 解消した結果のファイルだけを渡す
+#   [publish]  PR ごとに、GitHub に書き込む。Claude は動かさない。resolve が失敗しても動く
+#     1. GitHub App「kakehashi-ai」のトークンを作る
+#     2. main を取得し、ファイルを受け取る
+#     3. main を取り込むコミットを push し、PR に知らせる … scripts/ai-resolve-conflict/apply-merge.sh
+#        解消できなかったときは、ラベル「PR_競合あり」を付け、理由を書く
+#
+# 前提
+#   - 解消するのは、kakehashi-ai[bot] が作り、設定（.github/ など）を変えず、今の版の CI を持ち主か kakehashi-ai[bot] が始めた PR だけ。
+#     Dependabot の PR は、Dependabot が自分で解消する
+#   - 解消できなかった PR は、ラベルが外れるまで自動ではやり直さない。やり直すときは、PR の番号を指定して手動で実行する
+#   - kakehashi-ai には workflows の権限がないので、取り込む main に .github/workflows/ の変更があると、push が拒否されることがある。
+#     そのときも、ラベルを付けて知らせる
+#   - ラベル「PR_競合あり」（LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
+#   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
+
+name: AI resolve conflicts
+
+on:
+  push:
+    branches: [main]
+  # PR への push で競合が生まれたとき、競合が解消したときのため。workflow_run は main の版で動く
+  workflow_run:
+    workflows: [CI]
+    types: [requested]
+  # 解消できなかった PR を、やり直すとき
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "対象の PR の番号"
+        required: true
+        type: number
+
+# 権限はジョブごとに、必要な分だけ付ける
+permissions: {}
+
+env:
+  # 競合を AI が解消しないとき、解消できなかったときに、PR に付けるラベル
+  LABEL: PR_競合あり
+
+# 同じ PR を二重に解消しないように、1つずつ順番に動かす。
+# main への push ではすべての PR を調べるので、PR ごとには分けない
+concurrency:
+  group: ai-resolve-conflict
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  scan:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.triggering_actor == github.repository_owner) ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    # GitHub が競合を計算し終えるのを待つことがある
+    timeout-minutes: 10
+    permissions:
+      # 今の版の CI を始めた人を読む
+      actions: read
+      contents: read
+      # ラベルの付け外しと、コメント
+      issues: write
+      pull-requests: write
+    outputs:
+      resolve: ${{ steps.scan.outputs.resolve }}
+      main: ${{ steps.scan.outputs.main }}
+    steps:
+      # workflow_run でも、取り出すのは main の版
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: 競合している PR を探し、解消させる PR を選ぶ
+        id: scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          MERGEABLE_TRIES: 6
+          MERGEABLE_WAIT: 10
+        run: bash .github/scripts/ai-resolve-conflict/scan-conflicts.sh
+
+  # Claude はこのジョブのトークンを読めるため、読み取り権限だけにする
+  resolve:
+    needs: scan
+    if: needs.scan.outputs.resolve != '[]' && needs.scan.outputs.resolve != ''
+    strategy:
+      # 1つの PR で失敗しても、ほかの PR は解消する
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.scan.outputs.resolve) }}
+    environment: ai-implement
+    # Claude の利用枠を使い切らないよう、自動実装と合わせて、同時に動くのは1件だけにする
+    concurrency:
+      group: ai-implement
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # 設定を変える PR は対象にしていないので、Claude の設定と hook は、main に入ったことのあるもの
+      - name: PR の版を取得する
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.sha }}
+          # 共通の祖先を探して取り込むので、履歴をすべて取る
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: main を取り込み、競合したファイルを調べる
+        id: merge
+        env:
+          MAIN_SHA: ${{ needs.scan.outputs.main }}
+        run: |
+          git fetch -q --no-tags origin "$MAIN_SHA"
+          # 競合すると終了コードが 0 以外になるので、結果は MERGE_HEAD と競合したファイルの一覧で確かめる
+          git -c user.name=ai -c user.email=ai@localhost merge --no-commit --no-ff "$MAIN_SHA" || true
+          if ! git rev-parse -q --verify MERGE_HEAD > /dev/null; then
+            echo "::error::main を取り込めませんでした"
+            exit 1
+          fi
+          git -c core.quotePath=false diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt"
+          if [ -s "$RUNNER_TEMP/conflicts.txt" ]; then
+            mkdir -p .ai/conflict
+            cp "$RUNNER_TEMP/conflicts.txt" .ai/conflict/files.txt
+          else
+            # GitHub の計算の後に、PR か main が変わったとき
+            echo "::notice::競合はありませんでした。main を取り込むだけにします"
+            echo "none=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # 説明は人間が読むので、手元と同じ規約で書かせる。スキルの全文は読ませず、往復を増やさない
+      - name: 文章の書き方の規約を読み込む
+        id: writing
+        if: steps.merge.outputs.none != 'true'
+        run: |
+          rules=$(awk '/^## 必ず守ること/ { on = 1; next } /^## / { on = 0 } on && /^- /' .claude/skills/tech-writing/SKILL.md)
+          if [ -z "$rules" ]; then
+            echo "::error::.claude/skills/tech-writing/SKILL.md に「必ず守ること」の章が見つかりません。章の名前を変えたら、このステップも直してください"
+            exit 1
+          fi
+          printf 'rules<<RULES_END\n%s\nRULES_END\n' "$rules" >> "$GITHUB_OUTPUT"
+
+      # Claude が Gradle でビルドとテストを確かめられるように、JDK を入れる。
+      # Claude が JDK のファイルを書き換えられるので、キャッシュには保存しない
+      - name: JDK を入れる
+        if: steps.merge.outputs.none != 'true'
+        uses: ./.github/actions/setup-toolchain
+        with:
+          cache: "false"
+
+      - name: Claude が競合を解消する
+        id: claude
+        if: steps.merge.outputs.none != 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          # kakehashi-ai が始めた CI（自動実装が作った PR、自動修正の push）から動いたときも動かす
+          allowed_bots: kakehashi-ai
+          prompt: |
+            あなたはこのリポジトリの開発者です。PR のブランチに main を取り込んだところ、競合が起きました。競合を解消してください。今のフォルダは、取り込みの途中の状態です。
+
+            ## 読むもの
+            - .ai/conflict/files.txt: 競合したファイルの一覧
+            - PR 側の変更: `git log -p MERGE_HEAD..HEAD -- <ファイル>`。main 側の変更: `git log -p HEAD..MERGE_HEAD -- <ファイル>`
+            - CLAUDE.md と、その中で案内されている docs/rules/ のうち、競合したファイルに当てはまるルール
+
+            ## 行うこと
+            1. 競合したファイルごとに、PR 側と main 側の変更の目的を、それぞれのコミットと差分から確かめる。
+            2. 両方の目的が保たれるように、競合の印（<<<<<<<、=======、>>>>>>>）のある部分を書き直す。どちらかの変更を黙って捨てない。
+            3. 競合したファイルのほかは変えない。ただし、両方の変更を合わせた結果、ビルドやテストが通らなくなったときは、その原因の箇所だけ直してよい。
+            4. リポジトリの一番上に gradlew があれば、`./gradlew build` を実行し、ビルドとテストが成功することを確かめる。
+            5. 両方の目的を保つ書き方を決められないとき（同じ箇所を、互いに反する目的で変えている）は、推測で選ばず、resolved を false にして理由を書く。
+
+            ## 守ること
+            - 作業はファイルの編集だけにする。git add、git commit、git merge、git checkout、git restore、git reset、git push、gh は、後続のジョブが行うか、取り込みの状態を壊すので実行しない。
+            - 設定（.github/、.claude/、.githooks/、.devcontainer/、CLAUDE.md、mise.toml）は変更しない。必要なら resolved を false にして、理由を書く。
+            - .ai/followups/ と .ai/summary.md は作らない。
+
+            ## 文章の書き方
+            summary は人間が読みます。次の規約に従って書きます（.claude/skills/tech-writing/SKILL.md の「必ず守ること」）。
+            ${{ steps.writing.outputs.rules }}
+
+            ## 返す形
+            - resolved: すべての競合を解消し、ビルドとテストが成功したら true。そうでなければ false
+            - summary: 事情を知らない人にも分かる日本語で、5文以内で書く。true のときは、ファイルごとに、両方の変更をどう合わせたか。false のときは、解消できなかった理由と、人間が決めること
+          claude_args: |
+            --model sonnet
+            --max-turns 60
+            --disallowedTools "Bash(git add:*),Bash(git commit:*),Bash(git merge:*),Bash(git checkout:*),Bash(git restore:*),Bash(git reset:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**),Edit(./.claude/**),Write(./.claude/**)"
+            --json-schema '{"type":"object","additionalProperties":false,"required":["resolved","summary"],"properties":{"resolved":{"type":"boolean"},"summary":{"type":"string"}}}'
+
+      # 上限やモデルを見直す材料にする。誰でも見られるので、数字だけを書く
+      - name: 使用量を記録する
+        if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          jq -r '
+            (map(select(.type == "result")) | last) as $result
+            | "| 項目 | 値 |", "| --- | --- |",
+              "| やり取りの回数（上限 60） | \($result.num_turns | tonumber) |",
+              "| API の料金に換算した使用量（実際の請求ではない） | $\($result.total_cost_usd | tonumber) |"
+          ' "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 解消した結果をファイルにまとめる
+        env:
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+          NONE: ${{ steps.merge.outputs.none }}
+          HEAD_SHA: ${{ matrix.sha }}
+        run: |
+          out="$RUNNER_TEMP/handoff"
+          mkdir -p "$out"
+          if [ "$NONE" = true ]; then
+            RESULT='{"resolved": true, "summary": "GitHub が競合と判断した後に PR か main が変わり、取り込むときには競合しませんでした。"}'
+          fi
+          if ! jq -e '(.resolved | type) == "boolean" and (.summary | type) == "string"' <<< "$RESULT" > /dev/null; then
+            echo "::error::Claude が結果を返さずに終わったため、中止しました"
+            exit 1
+          fi
+          printf '%s\n' "$RESULT" > "$out/result.json"
+          cp "$RUNNER_TEMP/conflicts.txt" "$out/conflicts.txt"
+          rm -rf .ai
+          # 競合したファイルも、ここで解消済みとして登録する。印が残っていないかは publish が調べる
+          git add -A
+          git diff --cached --binary --no-ext-diff --no-textconv "$HEAD_SHA" > "$out/changes.patch"
+
+      # 成果物は他人も見られ、ログと違って自動では伏せ字にならない。保存する前に調べて、含まれていれば止める
+      # 作業フォルダのファイルは Claude が書き換えられるので、この検査は .github/scripts/ に出さず、ここに書く。
+      # ai-implement.yml と同じ内容にする（違っていれば test-ai-resolve-conflict.sh が失敗する）
+      - name: 成果物にトークンが含まれていないか調べる
+        env:
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          JOB_TOKEN: ${{ github.token }}
+        run: |
+          out="$RUNNER_TEMP/handoff"
+
+          # シンボリックリンクは拒否する。下の検索はリンク先を調べないが、保存するときはリンク先の中身が読まれるため
+          if [ -n "$(find "$out" ! -type f ! -type d)" ]; then
+            echo "::error::成果物に、通常のファイルではないもの（シンボリックリンクなど）が含まれているため、中止しました"
+            exit 1
+          fi
+
+          # 変更したファイルそのものも調べる（patch の中のバイナリは圧縮されていて検索できない）
+          mkdir -p "$RUNNER_TEMP/scan"
+          git checkout-index -a --prefix="$RUNNER_TEMP/scan/"
+
+          # トークンそのものと、base64 に変換したものを探す
+          patterns="$RUNNER_TEMP/patterns.txt"
+          if [ -z "$CLAUDE_TOKEN" ] || [ -z "$JOB_TOKEN" ]; then
+            echo "::error::トークンが空のため、調べられません"
+            exit 1
+          fi
+          for token in "$CLAUDE_TOKEN" "$JOB_TOKEN"; do
+            printf '%s\n' "$token"
+            printf '%s' "$token" | base64 -w0
+            echo
+          done > "$patterns"
+
+          # ファイル名も調べる（成果物をダウンロードした人に見えるため）
+          names="$RUNNER_TEMP/names.txt"
+          find "$out" > "$names"
+
+          # 見つからなかったとき（grep の終了コードが 1）だけ先へ進む。読み取りに失敗したとき（2 以上）も止める
+          stop_if_found() {
+            local message="$1" status=0
+            shift
+            grep -rqa "$@" || status=$?
+            if [ "$status" -eq 0 ]; then
+              echo "::error::${message}"
+              exit 1
+            elif [ "$status" -ne 1 ]; then
+              echo "::error::成果物を調べられなかったため、中止しました"
+              exit 1
+            fi
+          }
+
+          stop_if_found "成果物にトークンが含まれているため、中止しました。トークンを無効にして作り直してください" \
+            -F -f "$patterns" "$out" "$RUNNER_TEMP/scan" "$names"
+
+          # ほかのトークンや秘密鍵も、形で探す（publish の検査と同じ形。保存すると公開されるので、ここでも調べる）
+          stop_if_found "成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました" \
+            -E 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+            "$out" "$RUNNER_TEMP/scan" "$names"
+
+      - name: publish ジョブに渡す
+        uses: actions/upload-artifact@v7
+        with:
+          name: handoff-${{ matrix.pr }}
+          path: ${{ runner.temp }}/handoff
+          if-no-files-found: error
+          retention-days: 7
+
+  # push と投稿を行うジョブ。書き込み権限を持つので、Claude は動かさない。
+  # resolve が失敗したときも、PR に知らせるために動く（成果物がないことを apply-merge.sh が見つける）
+  publish:
+    needs: [scan, resolve]
+    if: ${{ !cancelled() && needs.scan.result == 'success' && needs.scan.outputs.resolve != '[]' && needs.scan.outputs.resolve != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.scan.outputs.resolve) }}
+    environment: ai-publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 書き込みは GitHub App のトークンで行うので、標準のトークンには権限を付けない
+    permissions: {}
+    steps:
+      - name: GitHub App のトークンを作る
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: Iv23liLuDGE0OQY8NFHG # kakehashi-ai（秘密ではない）
+          private-key: ${{ secrets.KAKEHASHI_AI_PRIVATE_KEY }}
+          permission-contents: write        # PR のブランチへの push
+          permission-pull-requests: write   # コメント
+          permission-issues: write          # ラベルの付け外し
+
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          # App のトークンで push すると、PR の CI が起動する（標準のトークンでは起動しない）
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 1
+
+      # resolve が失敗したときは成果物がない。このステップでは止めず、次のステップで PR に知らせる
+      - name: 解消した結果を受け取る
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: handoff-${{ matrix.pr }}
+          path: ${{ runner.temp }}/handoff
+
+      - name: main を取り込むコミットを push し、PR に知らせる
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ matrix.pr }}
+          HEAD_SHA: ${{ matrix.sha }}
+          HEAD_BRANCH: ${{ matrix.branch }}
+          MAIN_SHA: ${{ needs.scan.outputs.main }}
+        run: bash .github/scripts/ai-resolve-conflict/apply-merge.sh

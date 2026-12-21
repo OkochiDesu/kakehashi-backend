@@ -7,8 +7,9 @@
 #
 # 全体の流れ（図と設計の理由は .github/workflows/README.md）
 #
-#   きっかけ: CI、AI レビュー、自動修正、レビューの送信（review-submitted.yml）の開始と終了。
-#             PR の作成、push、下書きの解除では CI が始まるので、その開始で動く。PR の会話欄へのコメント。または手動の実行
+#   きっかけ: CI、AI レビュー、自動修正、競合の解消（ai-resolve-conflict.yml）、レビューの送信（review-submitted.yml）の開始と終了。
+#             PR の作成、push、下書きの解除では CI が始まるので、その開始で動く。main への push では、競合の解消が終わったときに動く。
+#             PR の会話欄へのコメント。または手動の実行
 #     │
 #   [update]  開いている PR をすべて調べ、ラベルを付け外しする。権限は PR と Issue への書き込みと、検査の結果の読み取り
 #     1. リポジトリ（main）を取得する
@@ -17,7 +18,7 @@
 # 前提
 #   - ラベル「PR_確認待ち」は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - REVIEWER、MAX_REVIEWS、MANUAL_MARKER は ai-review.yml と同じ値にする（食い違いは test-pr-ready.sh が見つける）
-#   - きっかけのワークフローの名前（CI、AI review、AI fix、Review submitted）を変えるときは、ここも直す
+#   - きっかけのワークフローの名前（CI、AI review、AI fix、AI resolve conflicts、Review submitted）を変えるときは、ここも直す
 #   - pull_request_target は使わない。公開リポジトリでは、GitHub が既定でブロックする（#48 で、ジョブが動かずに止まった）。
 #     workflow_run は main の版で動くので、PR の版のワークフローに書き込みをさせない、という同じ考え方を保てる
 #   - 下書きに戻しただけでは CI が動かないので、次のきっかけ（コメントなど）までラベルが残る
@@ -27,7 +28,7 @@ name: PR ready
 on:
   # requested: push の直後に、新しい版の CI が始まったところでラベルを外すため。終わるのを待つと、その間は古い版にラベルが残る
   workflow_run:
-    workflows: [CI, AI review, AI fix, Review submitted]
+    workflows: [CI, AI review, AI fix, AI resolve conflicts, Review submitted]
     types: [requested, completed]
   # 手元の Claude Code が、レビューの本文の指摘に会話欄で返信したとき
   issue_comment:

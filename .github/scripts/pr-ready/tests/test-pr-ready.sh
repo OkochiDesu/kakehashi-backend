@@ -82,6 +82,9 @@ echo "--- レビューしてよいか"
 reset; labeled "CI が成功し、今の版をレビュー済みで、指摘がなければ付ける" 付ける
 pr '.[0].isDraft = true'; labeled "下書きには付けない" なし
 pr '.[0].isDraft = true | .[0].labels = [{name: "PR_確認待ち"}]'; labeled "下書きにしたら外す" 外す
+pr '.[0].mergeable = "CONFLICTING" | .[0].labels = [{name: "PR_確認待ち"}]'; labeled "main と競合したら外す" 外す
+pr '.[0].mergeable = "CONFLICTING"'; labeled "main と競合している PR には付けない" なし
+pr '.[0].mergeable = "UNKNOWN"'; labeled "競合しているか分からないときは、競合していないとみなす" 付ける
 reset; checks failure; labeled "CI が失敗していれば付けない" なし
 pr '.[0].labels = [{name: "PR_確認待ち"}]'; labeled "CI が失敗したら外す" 外す
 checks; labeled "今の版の CI がなければ外す" 外す
