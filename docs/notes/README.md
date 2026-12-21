@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | [github-app.md](github-app.md) | Claude 用の GitHub App の仕組みと作り方 | GitHub App の設定や権限を変えるとき、Claude の投稿者の名前や鍵で困ったとき |
 | [repository-access.md](repository-access.md) | Issue と PR を作れる人を制限する設定の場所 | Issue や PR を作れる人を変えるとき、知らない人が作れてしまうと分かったとき |
+| [security-settings.md](security-settings.md) | 脆弱性の検査と通知（Dependabot、CodeQL、非公開の報告）の設定と、無効にした機能 | セキュリティの設定を変える・点検するとき、Security タブの警告の出どころを知りたいとき |
 | [github-actions.md](github-actions.md) | ワークフローと Action の仕組み、Action の指定の仕方、トークンの守り方 | ワークフローを書く・変えるとき、Action を追加・更新するとき |
 
 ## 書く基準
