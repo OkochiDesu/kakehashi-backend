@@ -6,7 +6,7 @@
 #
 # 全体の流れ（図と設計の理由は .github/workflows/README.md）
 #
-#   きっかけ: レビューの送信（review-submitted.yml の成功）、または PR の番号を指定した手動の実行
+#   きっかけ: レビューの送信（review-submitted.yml の成功）、持ち主が PR の会話欄に書いたコメント、または PR の番号を指定した手動の実行
 #     │
 #   [select]   直すか決める。権限は読み取りだけ
 #     1. リポジトリを取得する
@@ -44,6 +44,9 @@ on:
   workflow_run:
     workflows: [Review submitted]
     types: [completed]
+  # PR の会話欄のコメント。このイベントは main の版で動くので、review-submitted.yml のように中継しない
+  issue_comment:
+    types: [created]
   # 自動で始まらなかったときや、失敗した後にやり直すとき
   workflow_dispatch:
     inputs:
@@ -71,7 +74,11 @@ jobs:
       github.event.workflow_run.event == 'pull_request_review' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       (github.event.workflow_run.triggering_actor.login == github.repository_owner ||
-      github.event.workflow_run.triggering_actor.login == 'kakehashi-reviewer[bot]'))
+      github.event.workflow_run.triggering_actor.login == 'kakehashi-reviewer[bot]')) ||
+      (github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      github.event.comment.user.login == github.repository_owner &&
+      !startsWith(github.event.comment.body, 'Claude Code からの返信です。'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -96,7 +103,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          PR_NUMBER: ${{ inputs.pr_number }}
+          PR_NUMBER: ${{ inputs.pr_number || github.event.issue.number }}
         run: bash .github/scripts/ai-fix/select-findings.sh
 
       - name: 指摘を次のジョブに渡す
@@ -190,7 +197,7 @@ jobs:
             あなたはこのリポジトリの開発者です。PR に付いた指摘を確かめ、正しいものを直してください。今のフォルダには、その PR の版があります。
 
             ## 読むもの
-            - .ai/review/issue.md: 対応する指摘と、PR の説明。「人間」はリポジトリの持ち主、「AI レビュー」はレビュー役の AI、「返信」は前のあなたの返信
+            - .ai/review/issue.md: 対応する指摘と、PR の説明。「人間」はリポジトリの持ち主、「AI レビュー」はレビュー役の AI、「返信」は前のあなたの返信。場所が「PR のコメント」のものは、PR の会話欄に人間が書いたもので、頼みごと、質問、連絡のどれもある
             - CLAUDE.md と、その中で案内されている docs/rules/ のうち、変更するファイルに当てはまるルール
 
             ## 指摘ごとに行うこと
@@ -198,7 +205,8 @@ jobs:
             2. 次のどれかに決める。
                - fixed: 正しいので直した。すでに直っていたときも、これにする
                - declined: 指摘が間違っている、または、この PR の目的から外れるので直さない。「人間」の指摘は、事実と違うときだけこれにしてよい
-               - question: 直し方が複数あり、人間の決定が必要。「人間」の質問に答えるだけのときも、これにする。推測で直さない
+               - question: 直し方が複数あり、人間の決定が必要。推測で直さない
+               - replied: ファイルを変えずに、「人間」の質問に答えた、または連絡（お礼や、マージしたことなど）に返事をした。連絡への返事は1文にする
             3. 直すときは、指摘された問題だけを直す。指摘に「変える場所」と「完了の条件」があれば、それを作業の範囲と終わりの基準にし、条件をすべて満たしたか確かめる。違うやり方や、ほかの場所の変更が必要なときは、理由を返信に書く。同じ問題がほかの場所にもあれば、そこも直す。頼まれていない改善はしない。指摘が間違っているときは declined にし、近くで別の問題を見つけても、直さずに返信に書く。
 
             ## 守ること
@@ -220,13 +228,13 @@ jobs:
             ## 返す形
             - commit_type: コミットメッセージの種類（docs/rules/commit-message.md の表の語）
             - commit_message: 何をどう変えたかを、日本語の1文で。種類は付けない。変更がなければ空にする
-            - replies: すべての指摘に1件ずつ。id は指摘の番号、action は上の fixed、declined、question
-              - body: 指摘した人への返信。事情を知らない人にも分かる日本語で、5文以内で書く。fixed は何をどう変えたか、declined は直さない理由、question は決めてほしいことと選択肢。「対応しました」とコミットの番号は、後続のジョブが付けるので書かない
+            - replies: すべての指摘に1件ずつ。id は指摘の番号、action は上の fixed、declined、question、replied
+              - body: 指摘した人への返信。事情を知らない人にも分かる日本語で、5文以内で書く。fixed は何をどう変えたか、declined は直さない理由、question は決めてほしいことと選択肢、replied は質問への答えか、連絡への返事。「対応しました」とコミットの番号は、後続のジョブが付けるので書かない
           claude_args: |
             --model sonnet
             --max-turns 60
             --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**),Edit(./.claude/**),Write(./.claude/**)"
-            --json-schema '{"type":"object","additionalProperties":false,"required":["commit_type","commit_message","replies"],"properties":{"commit_type":{"enum":["feat","fix","refactor","test","docs","ci","build","chore"]},"commit_message":{"type":"string"},"replies":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","action","body"],"properties":{"id":{"type":"integer"},"action":{"enum":["fixed","declined","question"]},"body":{"type":"string"}}}}}}'
+            --json-schema '{"type":"object","additionalProperties":false,"required":["commit_type","commit_message","replies"],"properties":{"commit_type":{"enum":["feat","fix","refactor","test","docs","ci","build","chore"]},"commit_message":{"type":"string"},"replies":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","action","body"],"properties":{"id":{"type":"integer"},"action":{"enum":["fixed","declined","question","replied"]},"body":{"type":"string"}}}}}}'
 
       # 上限やモデルを見直す材料にする。誰でも見られるので、数字だけを書く
       - name: 使用量を記録する

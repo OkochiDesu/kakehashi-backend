@@ -12,6 +12,7 @@
 #     2. 直している間に新しい push があれば止める
 #     3. 変更があれば、設定のファイルを含まないことを確かめ、PR の版に重ねてコミットし、push する
 #     4. 指摘に1件ずつ返信する。直した AI の指摘は解決済みにする。人間が書き込んだ指摘は、人間が解決する
+#        レビューの本文と PR のコメントへの返信には、どれへの返信かを示す HTML コメントを付ける。select-findings.sh が返信済みかを調べるのに使う
 #   結果: 返信できなかった指摘があれば、残りに返信した後で終了コード 1 にする
 #
 # 使い方: bash .github/scripts/ai-fix/apply-fix.sh
@@ -88,6 +89,7 @@ while IFS= read -r finding; do
   case "$action" in
     fixed) if [ -n "$commit" ]; then head="**対応しました**（${commit:0:7}）。"; else head="**ファイルの変更はありません。**"; fi ;;
     declined) head="**対応していません。**" ;;
+    replied) head="**ファイルの変更はありません。**" ;;
     question) head="**確認させてください。** 決まったら、この指摘に返信してください。" ;;
     *) head="**この指摘に対応したか、確かめられませんでした。** 変更を見て確かめてください。" ;;
   esac
@@ -103,6 +105,10 @@ while IFS= read -r finding; do
       resolve "$(jq -r .node <<< "$finding")" "$(jq .seen <<< "$finding")" \
         || echo "::warning::指摘 ${id} を解決済みにできませんでした。PR の画面で解決してください"
     fi
+  elif [ "$(jq -r .kind <<< "$finding")" = comment ]; then
+    comment=$(jq .comment <<< "$finding")
+    printf '[コメント](#issuecomment-%s)への返信です。\n\n%s\n\n<!-- ai-fix:comment-%s -->\n' "$comment" "$body" "$comment" > "$RUNNER_TEMP/reply.md"
+    gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/reply.md" || failed=1
   else
     review=$(jq .review <<< "$finding")
     printf '[レビューの本文](#pullrequestreview-%s)への返信です。\n\n%s\n\n<!-- ai-fix:review-%s -->\n' "$review" "$body" "$review" > "$RUNNER_TEMP/reply.md"

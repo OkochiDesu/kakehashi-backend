@@ -7,7 +7,7 @@
 #
 # 全体の流れ
 #
-#   きっかけ: ai-fix.yml の select ジョブ。レビューが送信された後か、PR の番号を指定した手動の実行
+#   きっかけ: ai-fix.yml の select ジョブ。レビューが送信された後、PR にコメントが書かれた後、PR の番号を指定した手動の実行
 #     1. 対象の PR を探す。開いていない、main 向けではない、fork から作られた PR なら、直さない
 #     2. 次のどちらかに当てはまれば、直さないが、人間に理由を知らせる
 #          - kakehashi-ai が作った PR ではない
@@ -15,12 +15,13 @@
 #     3. 返信していない指摘を集める
 #          - 行へのコメント: 解決しておらず、最後に書いたのが kakehashi-ai ではないもの
 #          - レビューの本文: 持ち主が書いたものと、レビュー役の「差分にない行への指摘」
+#          - PR の会話欄のコメント: 持ち主が書いたもの。人間のアカウントで投稿した Claude の返信（「Claude Code からの返信です。」で始まる）は除く
 #     4. 1件もなければ、直さない。2に当てはまり、1件以上あれば、PR に書く理由（notice）を出す
 #   結果: ステップの出力に go（true か false）、pr、sha、branch と、2のときは notice を書く。
 #         指摘は $RUNNER_TEMP/findings/ の findings.json（返信に使う）と issue.md（Claude が読む）に書く
 #
 # 使い方: bash .github/scripts/ai-fix/select-findings.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、HEAD_BRANCH（レビューされたブランチ。手動では空）、PR_NUMBER（手動のとき）と、
+# 使う環境変数: GH_TOKEN、GH_REPO、HEAD_BRANCH（レビューされたブランチ。手動では空）、PR_NUMBER（手動とコメントのとき）と、
 #               GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
 #
 # 前提
@@ -37,7 +38,7 @@ out="$RUNNER_TEMP/findings"
 mkdir -p "$out"
 
 fields=number,state,title,body,headRefName,headRefOid,baseRefName,isCrossRepository,author
-if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$GITHUB_EVENT_NAME" = issue_comment ]; then
   pr=$(gh pr view "$PR_NUMBER" --json "$fields")
 else
   # fork にも同じ名前のブランチを作れるので、このリポジトリのものだけを選ぶ
@@ -84,8 +85,9 @@ jq -n --arg owner "$GITHUB_REPOSITORY_OWNER" \
     elif $type == "Bot" and ($login | sub("\\[bot\\]$"; "")) == "kakehashi-reviewer" then "AI レビュー"
     elif $type == "Bot" and ($login | sub("\\[bot\\]$"; "")) == "kakehashi-ai" then "返信"
     else null end;
-  # 返信したレビューの本文には、apply-fix.sh が目印を付けている
+  # 返信したレビューの本文とコメントには、apply-fix.sh が目印を付けている
   ([$comments[0][] | select(role(.user.login; .user.type) == "返信") | .body | scan("<!-- ai-fix:review-([0-9]+) -->")[0]]) as $answered
+  | ([$comments[0][] | select(role(.user.login; .user.type) == "返信") | .body | scan("<!-- ai-fix:comment-([0-9]+) -->")[0]]) as $answered_comments
   | [
       ($threads[0][] | select(.isResolved | not)
         | . as $thread
@@ -98,7 +100,11 @@ jq -n --arg owner "$GITHUB_REPOSITORY_OWNER" \
         | select(($role == "人間" and (.state == "COMMENTED" or .state == "CHANGES_REQUESTED") and (.body | test("\\S")))
             or ($role == "AI レビュー" and (.body | contains("### 差分にない行への指摘"))))
         | select((.id | tostring) as $id | $answered | index($id) | not)
-        | {kind: "review", review: .id, place: "レビューの本文", talk: [{role: $role, body}]})
+        | {kind: "review", review: .id, place: "レビューの本文", talk: [{role: $role, body}]}),
+      ($comments[0][] | role(.user.login; .user.type) as $role
+        | select($role == "人間" and (.body | test("\\S")) and (.body | startswith("Claude Code からの返信です。") | not))
+        | select((.id | tostring) as $id | $answered_comments | index($id) | not)
+        | {kind: "comment", comment: .id, place: "PR のコメント", talk: [{role: $role, body}]})
     ]
   | to_entries | map({id: (.key + 1)} + .value)
 ' > "$out/findings.json"
