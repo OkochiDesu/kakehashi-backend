@@ -52,6 +52,9 @@ for command in \
   'gh api --method POST repos/o/r/issues/5/labels -f "labels[]=03_Workflows実行依頼"' \
   'gh workflow run ai-implement.yml -f issue_number=5' \
   'gh workflow run -R o/r ai-implement' \
+  'gh workflow run --ref main ai-implement.yml -f issue_number=5' \
+  'gh workflow run -r main "ai-implement.yml"' \
+  'gh workflow run --ref=main -f issue_number=5 ai-implement.yml' \
   'gh workflow run "ai-implement.yml" -f issue_number=5' \
   "gh workflow run 'AI implement from issue' -f issue_number=5" \
   'gh api --method POST "repos/o/r/actions/workflows/ai-implement.yml/dispatches" -f ref=main' \

@@ -50,10 +50,11 @@ if grep -qE "${caller}((issue|pr)${repo}${space}(create|edit)|api)([[:space:]]|\
   deny "「03_Workflows実行依頼」ラベルは人間が付けます（CLAUDE.md）。付けると自動実装が始まり、持ち主の Claude の利用枠を使います。ラベルを付けずに、依頼した人に付けてもらうよう伝えてください。"
 fi
 # gh workflow run と、gh api での dispatches への書き込みを止める。実行の一覧などを読む操作は止めない。
-# gh を呼んでいるかは $code で、ワークフローの名前とパスは引用符で囲まれることがあるので、元のコマンドで調べる
+# gh を呼んでいるかは $code で、ワークフローの名前とパスは引用符で囲まれることがあるので、元のコマンドで調べる。
+# gh workflow run はオプションを名前の前にも後にも書けるので、名前の位置は決めず、コマンドのどこかにあれば止める
 quote="[\"']?"
 if { grep -qE "${caller}workflow${repo}${space}run" <<< "$code" \
-  && grep -qE "workflow${repo}${space}run${repo}${space}${quote}(ai-implement(\.yml)?|AI implement from issue)([\"'[:space:];&|)]|\$)" <<< "$command"; } \
+  && grep -qE "(^|[\"'[:space:]=/])(ai-implement(\.yml)?|AI implement from issue)([\"'[:space:];&|)]|\$)" <<< "$command"; } \
   || { grep -qE "${caller}api([[:space:]]|\$)" <<< "$code" && grep -qF ai-implement.yml/dispatches <<< "$command"; }; then
   deny "自動実装（ai-implement.yml）は、人間が「03_Workflows実行依頼」ラベルを付けて始めます（CLAUDE.md）。手動で始めずに、依頼した人に頼んでください。"
 fi
