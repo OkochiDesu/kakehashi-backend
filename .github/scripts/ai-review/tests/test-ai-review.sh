@@ -67,7 +67,7 @@ selected() { # selected <説明> <期待する出力（空白区切り）> [き�
   COMMITS="${COMMITS:-3}" HEAD_BRANCH=feat/a HEAD_SHA=new GITHUB_EVENT_NAME="${3:-workflow_run}" bash "$scripts/select-pr.sh" > "$work/out" 2>&1
   check "$1" "0 $2" "$? $(paste -sd' ' "$GITHUB_OUTPUT")"
 }
-go() { echo "go=true pr=7 sha=new round=$1 model=${2:-opus}"; }
+go() { echo "go=true pr=7 sha=new round=$1 total=${3:-$1} model=${2:-opus}"; } # go <自動の何回目か> [モデル] [通しの何回目か]
 files() { printf '%s\n' "$@" | jq -R '{filename: .}' | jq -s . > "$work/files.json"; }
 files src/a.kt
 pr; reviews; selected "初めての PR はレビューする" "$(go 1)"
@@ -75,7 +75,8 @@ reviews old; selected "新しい版は、2回目のレビューをする" "$(go 
 reviews new; selected "同じ版は、もう一度見ない" go=false
 reviews a b; selected "上限に達したら見ない" go=false
 selected "手動なら、上限を超えても見る" "$(go 3)" workflow_dispatch
-reviews a b:manual; selected "手動の実行のレビューは、自動の回数に数えない" "$(go 2)"
+reviews a b:manual; selected "手動の実行のレビューは、自動の回数に数えない" "$(go 2 opus 3)"
+selected "手動の実行では、通しの番号に、自動と手動の両方を数える" "$(go 2 opus 3)" workflow_dispatch
 reviews a b:quoted; selected "本文の途中に MANUAL_MARKER があるだけなら、自動の回数に数える" go=false
 reviews new:manual; selected "手動の実行で見た版も、自動ではもう一度見ない" go=false
 reviews; pr '.headRefOid = "newer"'; selected "CI の後に push があれば見ない" go=false
@@ -134,7 +135,7 @@ finding() { # finding <行> [問題] [影響の種類]
 post() { # post <説明> <期待する終了コード> : 標準入力の指摘を書き込む
   jq -s '{summary: "まとめ", findings: .}' > "$work/tmp/handoff/review.json"
   rm -f "$work/posted.json"
-  HEAD_SHA=new ROUND="${ROUND:-1}" MANUAL="${MANUAL:-false}" bash "$scripts/post-review.sh" > "$work/out" 2>&1
+  HEAD_SHA=new ROUND="${ROUND:-1}" TOTAL="${TOTAL:-${ROUND:-1}}" MANUAL="${MANUAL:-false}" bash "$scripts/post-review.sh" > "$work/out" 2>&1
   check "$1" "$2" "$?"
 }
 posted() { jq -r "$1" "$work/posted.json" 2> /dev/null || echo なし; }
@@ -154,10 +155,11 @@ for impact in $(jq -r '.[]' <<< "$enum"); do finding 2 x "$impact"; done | post 
 check "種類は10個で、High が4、Medium が4、Low が2" "10/4,4,2" "$(jq length <<< "$enum")/$(posted .body | sed -nE 's/^\| (High|Medium|Low)[^|]*\| ([0-9]+) .*/\2/p' | paste -sd,)"
 missing=$(while IFS= read -r impact; do grep -qF "| $impact |" "$scripts/../../workflows/README.md" || echo "$impact"; done < <(jq -r '.[]' <<< "$enum"))
 check "説明の表にも、すべての種類がある" "" "$missing"
-: | ROUND=2 post "指摘がなくても書き込む" 0
+: | ROUND=2 TOTAL=3 post "指摘がなくても書き込む" 0
+check "自動のレビューの見出しにも、手動を含めた通しの番号を書く" "## AI レビュー（3回目）: 指摘なし" "$(posted '.body | split("\n")[0]')"
 check "指摘なしと、自動レビューの終わりを知らせる" true "$(posted '.body | contains("指摘なし") and contains("これで終わりです")')"
-: | ROUND=2 MANUAL=true post "手動の実行の結果を書き込む" 0
-check "手動の実行と分かる見出しと MANUAL_MARKER を書き、終わりの案内は書かない" "## AI レビュー（手動の実行）: 指摘なし/true/false" "$(posted '(.body | split("\n")[0]) + "/" + (.body | contains(env.MANUAL_MARKER) | tostring) + "/" + (.body | contains("これで終わりです") | tostring)')"
+: | ROUND=2 TOTAL=3 MANUAL=true post "手動の実行の結果を書き込む" 0
+check "通しの番号と、手動の実行と分かる見出しと MANUAL_MARKER を書き、終わりの案内は書かない" "## AI レビュー（3回目、手動の実行）: 指摘なし/true/false" "$(posted '(.body | split("\n")[0]) + "/" + (.body | contains(env.MANUAL_MARKER) | tostring) + "/" + (.body | contains("これで終わりです") | tostring)')"
 for i in $(seq 12); do finding 2 "$i"; done | post "12件" 0
 check "10件で止め、残りがあることを知らせる" "10/true" "$(posted '(.comments | length | tostring) + "/" + (.body | contains("10件を超えた") | tostring)')"
 finding 2 '@someone が actions/checkout@v7 を使う' | post "@ を含む指摘" 0

@@ -18,7 +18,8 @@
 #        自動実装が作ったばかりの PR のときだけ、PR に書く理由（notice）を出す。ほかの理由は、人間がレビューを待つ場面ではないため出さない
 #        手動の実行のレビューは、自動のレビューの回数に数えない。人間が頼んだ分で、自動の分が減らないようにするため
 #     3. 変更されたファイルから、モデルを選ぶ。文書だけなら sonnet、ほかを含めば、見落としの少ない opus にする
-#   結果: ステップの出力に go（true か false）、pr（番号）、sha（レビューする版）、round（何回目か）、model（モデル）を書く。
+#   結果: ステップの出力に go（true か false）、pr（番号）、sha（レビューする版）、round（自動のレビューの何回目か）、
+#         total（手動の実行も含めた通しの何回目か。見出しに使う）、model（モデル）を書く。
 #         自動実装が作ったばかりの PR では、go=false と pr、notice（PR に書く理由）を書く
 #
 # 使い方: bash .github/scripts/ai-review/select-pr.sh
@@ -104,5 +105,6 @@ echo "モデル: $model"
   echo "pr=$number"
   echo "sha=$sha"
   echo "round=$((count + 1))"
+  echo "total=$(($(jq length <<< "$history") + 1))"
   echo "model=$model"
 } >> "$GITHUB_OUTPUT"
