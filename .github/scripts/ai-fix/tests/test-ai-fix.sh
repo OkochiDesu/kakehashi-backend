@@ -24,7 +24,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 export GH_REPO=owner/r GITHUB_REPOSITORY_OWNER=owner PR_NUMBER=7 HEAD_BRANCH=feat/a WORK="$work" RUNNER_TEMP="$work/tmp" GITHUB_OUTPUT="$work/output"
-export GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=owner/r GITHUB_RUN_ID=1
+export GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=owner/r GITHUB_RUN_ID=1 CI_LABEL=AIで直せない
 mkdir -p "$work/bin" "$work/tmp/handoff"
 failures=0
 # このファイル自体が検査に掛からないように、分けて書く
@@ -42,6 +42,7 @@ case "$*" in
   "pr view"*--jq*) jq -r .headRefOid "$WORK/pr.json" ;;
   "pr view"*) cat "$WORK/pr.json" ;;
   "pr comment"*) { echo ">>> pr comment"; cat "${@: -1}"; } >> "$WORK/log" ;;
+  "pr edit"*) echo ">>> $*" >> "$WORK/log" ;;
   *"/files?"*) cat "$WORK/files.json" ;;
   *"/reviews?"*) cat "$WORK/reviews.json" ;;
   *"/issues/7/comments?"*) cat "$WORK/comments.json" ;;
@@ -219,6 +220,7 @@ check "直さない指摘に、理由を書く" あり "$(has "comments/103/repl
 check "本文の指摘には、目印を付けて返信する" あり "$(has "<!-- ai-fix:review-55 -->")"
 check "会話欄のコメントには、目印を付け、ファイルの変更がないと書いて返信する" "あり/あり" "$(has "<!-- ai-fix:comment-66 -->")/$(has "[コメント](#issuecomment-66)への返信です。")"
 check "答えただけの返信には、ファイルの変更がないと書く" 1 "$(grep -c '^\*\*ファイルの変更はありません。\*\*' "$work/log")"
+check "CI の失敗を直して push したら、ラベルは付けない" なし "$(has ">>> pr edit")"
 check "CI の失敗には、実行ログへのリンクと、直した回数を数える目印を付けて返信する" "あり/あり/あり" "$(has "<!-- ai-fix:ci-900 -->")/$(has "[CI の失敗](https://github.com/owner/r/actions/runs/900)への対応です。")/$(has "テストを直した")"
 check "集めていない番号への返信は使わない" なし "$(has 宛先なし)"
 check "人への通知を止める" なし "$(has @someone)"
@@ -226,6 +228,7 @@ NOW=3 apply "直している間にコメントが増えても続ける" 0 "$work
 check "コメントが増えた指摘は、解決済みにしない" "なし/あり" "$(has ">>> resolve")/$(has "comments/102/")"
 : > "$work/empty"; apply "変更がなければ、返信だけする" 0 "$work/empty"
 check "変更がないときは push しない" "$HEAD_SHA" "$(pushed rev-parse feat/a)"
+check "CI の失敗を直さなかったら、ラベルを付ける" あり "$(has ">>> pr edit 7 --add-label AIで直せない")"
 check "変更がないのに「対応しました」と書かない" "なし/なし" "$(has "**対応しました**")/$(has ">>> resolve")"
 result '.commit_type = "x" | .commit_message = "a\nCloses #1 @b"'; apply "メッセージの形が違っても続ける" 0 "$work/good.patch"
 check "種類を fix にし、1行にして、記号を除く" "fix: a Closes 1 b" "$(pushed log -1 --format=%B feat/a | sed '/^$/d')"

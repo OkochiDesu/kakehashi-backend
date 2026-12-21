@@ -16,9 +16,10 @@
 #     3. 次のジョブに渡す
 #     │ 指摘のファイル、PR の番号と版。直さない PR では、PR に書く理由
 #   [notify-unsupported]  直さない PR に指摘が付いたときだけ、理由を PR のコメントに書く。権限は PR への書き込み。fix と同時に動くことはない
-#   [notify-ci]           CI の失敗を直さないとき（コードのせいではない失敗、上限に達した）、理由を PR のコメントに書き、ラベルを付ける
-#   [clear-ci-label]      CI が成功したら、notify-ci が付けたラベルを外す
 #     1. 前に書いたコメントがあれば書き直し、なければ新しく書く
+#   [notify-ci]  CI の失敗を直さないとき（コードのせいではない失敗、上限に達した）だけ動く。権限は PR と Issue への書き込み。fix と同時に動くことはない
+#     1. 理由を PR のコメントに書く。前に書いたコメントがあれば書き直す
+#     2. ラベル「AIで直せない」を付ける
 #   [fix]      Claude が直す。権限は読み取りだけ
 #     1. PR の版と、指摘のファイルを受け取る
 #     2. 文章の書き方の規約を、tech-writing スキルから読み込む
@@ -35,7 +36,11 @@
 #     2. main を取得し、ファイルを受け取る
 #     3. PR のブランチに push し、返信する      … scripts/ai-fix/apply-fix.sh
 #     │
-#   [notify-failure]  上のどれかが失敗したときだけ、PR に知らせる。権限は PR への書き込み
+#   [notify-failure]  上のどれかが失敗したときだけ、PR に知らせる。権限は PR と Issue への書き込み
+#     CI の失敗を直していたときは、やり直し方を変えて案内し、ラベル「AIで直せない」も付ける
+#
+#   [clear-ci-label]  select とは別に、CI が成功したときだけ動く。権限は PR と Issue への書き込み
+#     1. CI が成功した PR から、ラベル「AIで直せない」を外す
 #
 # 前提
 #   - 直すのは、kakehashi-ai[bot] が作った PR だけ。設定（.github/ など）を変える PR は対象にしない
@@ -427,6 +432,7 @@ jobs:
           private-key: ${{ secrets.KAKEHASHI_AI_PRIVATE_KEY }}
           permission-contents: write        # PR のブランチへの push
           permission-pull-requests: write   # 返信
+          permission-issues: write          # CI の失敗を直せなかったときに、ラベルを付ける
 
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -464,6 +470,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      issues: write
       pull-requests: write
     steps:
       - name: 失敗を PR に知らせる
@@ -471,5 +478,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ needs.select.outputs.pr }}
+          # 手動の実行（Run workflow）では、CI の失敗ではなく指摘を集めるので、CI の失敗はやり直せない
+          FROM_CI: ${{ github.event.workflow_run.name == 'CI' }}
         run: |
-          gh pr comment "$PR_NUMBER" --body "指摘への自動の対応に失敗しました。やり直すときは、Actions の「AI fix」の「Run workflow」で PR の番号を指定するか、手元の Claude Code に頼んでください。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ "$FROM_CI" = true ]; then
+            gh pr comment "$PR_NUMBER" --body "CI の失敗の自動の修正に失敗しました。やり直すときは、実行ログの「Re-run all jobs」を押すか、手元の Claude Code に頼んでください。「Run workflow」では、CI の失敗は直りません。実行ログ: $run_url"
+            gh pr edit "$PR_NUMBER" --add-label "$CI_LABEL"
+          else
+            gh pr comment "$PR_NUMBER" --body "指摘への自動の対応に失敗しました。やり直すときは、Actions の「AI fix」の「Run workflow」で PR の番号を指定するか、手元の Claude Code に頼んでください。実行ログ: $run_url"
+          fi
