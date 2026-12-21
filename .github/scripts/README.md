@@ -51,6 +51,24 @@
 | [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` の目次への載せ忘れを調べる |
 | [test-ci.sh](ci/tests/test-ci.sh) | 上のスクリプトを試す |
 
+## human-tasks/
+
+[human-tasks.yml](../workflows/human-tasks.yml) が使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [check-human-tasks.sh](human-tasks/check-human-tasks.sh) | PR の本文の「マージ前に人間がすること」に、チェックの付いていない作業がないか調べる |
+| [test-human-tasks.sh](human-tasks/tests/test-human-tasks.sh) | 上のスクリプトを試す |
+
+## report-failures/
+
+[report-failures.yml](../workflows/report-failures.yml) が使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [report-failures.sh](report-failures/report-failures.sh) | `main` で失敗したワークフローを調べ、ワークフローごとに Issue を作る |
+| [test-report-failures.sh](report-failures/tests/test-report-failures.sh) | 上のスクリプトを試す |
+
 ## ここに出さない処理
 
 `ai-implement.yml` の `implement` ジョブ、`ai-fix.yml` の `fix` ジョブ、`ai-review.yml` の `review` ジョブで **Claude が動いた後**の処理は、ワークフローに直接書きます。`implement` と `fix` の Claude は作業フォルダのファイルを書き換えられるため、ここのスクリプトを呼ぶと、検査の中身を変えられるおそれがあります。`review` の Claude は読むだけですが、同じ書き方にそろえます。`publish` ジョブは `main` を新しく取り出して動くので、この問題はありません。
@@ -64,5 +82,7 @@ bash .github/scripts/ai-implement/tests/test-ai-implement.sh
 bash .github/scripts/ai-review/tests/test-ai-review.sh
 bash .github/scripts/ai-fix/tests/test-ai-fix.sh
 bash .github/scripts/ci/tests/test-ci.sh
+bash .github/scripts/human-tasks/tests/test-human-tasks.sh
+bash .github/scripts/report-failures/tests/test-report-failures.sh
 bash .github/scripts/ci/check-docs.sh
 ```
