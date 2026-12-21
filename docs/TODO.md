@@ -14,8 +14,7 @@
 ## Kotlin プロジェクト本体（まだ雛形がない）
 
 - [ ] `build.gradle.kts` / `settings.gradle.kts` / `gradlew` / `src/` を作成する
-- [ ] Claude が生成した PR を検証する CI（`./gradlew build` 等）を用意する
-  - 今の `ci.yml` が調べるのは、スクリプト、ワークフロー、文書だけ。ここに、ビルドとテストのジョブを加える
+- [ ] 雛形の PR で、CI の「Gradle でビルドとテストを行う」と、自動実装の Claude の `./gradlew build` が動くことを確かめる（`gradlew` ができるまでは飛ばす作り）
 - [ ] DB を使うテストを、手元と CI の両方で動かせるようにする
   - [ADR infra-0003](adr/infra-0003-testcontainers.md) で、Testcontainers を使うと決めた。使う DB の種類は未定
   - devcontainer と GitHub Actions の `ubuntu-latest` で、DB のコンテナが起動することを確認する（未確認）

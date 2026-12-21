@@ -1,12 +1,17 @@
 name: Setup toolchain
 description: mise.toml に書かれたバージョンの JDK を入れる。devcontainer と同じ定義を使う
 
+inputs:
+  cache:
+    description: 入れた JDK をキャッシュに保存し、次から使うか。Claude が動くジョブでは "false" にする（Claude が書き換えた JDK を、ほかのワークフローが使わないようにするため）
+    default: "true"
+
 runs:
   using: composite
   steps:
     - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       with:
-        cache: true
+        cache: ${{ inputs.cache }}
     - name: バージョンを表示する
       shell: bash
       run: |
