@@ -11,7 +11,10 @@
 #   きっかけ: report-failures.yml。毎日1回と、手動の実行
 #     1. main で、直近の HOURS 時間に終わった実行のうち、失敗したものを集める
 #        失敗とみなすのは、failure、startup_failure、timed_out
-#     2. ワークフローごとに、同じ題の Issue が開いていれば、何もしない。なければ Issue を作る
+#     2. ワークフローごとに、次のどちらかなら Issue を作らない
+#          - 最後の失敗の後に、同じワークフローが main で成功している（人間がすでに直した）
+#          - 同じ題の Issue が開いている
+#     3. 残ったワークフローごとに、Issue を作る
 #   結果: 作った Issue の URL を出力する。失敗がなければ何もしない
 #
 # 使い方: bash .github/scripts/report-failures/report-failures.sh
@@ -25,9 +28,9 @@ set -euo pipefail
 hours="${HOURS:-24}"
 since=$(date -u -d "${hours} hours ago" +%Y-%m-%dT%H:%M:%SZ)
 
-failed=$(gh run list --branch main --limit 200 --json databaseId,workflowName,conclusion,createdAt,event,url \
-  | jq --arg since "$since" '[.[] | select(.createdAt >= $since)
-      | select(.conclusion == "failure" or .conclusion == "startup_failure" or .conclusion == "timed_out")]')
+all=$(gh run list --branch main --limit 200 --json databaseId,workflowName,conclusion,createdAt,event,url)
+failed=$(jq --arg since "$since" '[.[] | select(.createdAt >= $since)
+  | select(.conclusion == "failure" or .conclusion == "startup_failure" or .conclusion == "timed_out")]' <<< "$all")
 
 if [ "$(jq length <<< "$failed")" = 0 ]; then
   echo "直近 ${hours} 時間に、main で失敗したワークフローはありません"
@@ -38,6 +41,13 @@ open=$(gh issue list --state open --limit 200 --json title --jq '.[].title')
 
 while IFS= read -r workflow; do
   title="Actions の失敗: ${workflow}"
+  # 最後の失敗の後に成功していれば、直ったとみなす。skipped（条件に合わず動かなかった）は、直った証拠にしない
+  last=$(jq -r --arg workflow "$workflow" '[.[] | select(.workflowName == $workflow) | .createdAt] | max' <<< "$failed")
+  if jq -e --arg workflow "$workflow" --arg last "$last" \
+    'any(.[]; .workflowName == $workflow and .conclusion == "success" and .createdAt > $last)' <<< "$all" > /dev/null; then
+    echo "「${workflow}」は、最後の失敗の後に成功しているので、Issue を作りません"
+    continue
+  fi
   if grep -qxF -- "$title" <<< "$open"; then
     echo "「${title}」の Issue が開いているので、新しくは作りません"
     continue
@@ -53,9 +63,11 @@ ${runs}
 1. 実行ログを開き、どこで失敗したかを確かめる
 2. 原因を直す。直せたら、この Issue を閉じる
 
-\`startup_failure\` は、ジョブが1つも動く前に止まった失敗です。使ってよい Action の一覧（Settings > Actions > General）への登録漏れか、ワークフローの書き方の誤りが多いです。
+この後、同じワークフローはまだ成功していません。\`startup_failure\` は、ジョブが1つも動く前に止まった失敗です。使ってよい Action の一覧（Settings > Actions > General）への登録漏れか、ワークフローの書き方の誤りが多いです。
 
 ---
-\`report-failures.yml\` が、毎日1回調べて作った Issue です。この Issue が開いている間は、同じワークフローの失敗で新しい Issue は作りません。"
+\`report-failures.yml\` が、毎日1回調べて作った Issue です。この Issue が開いている間は、同じワークフローの失敗で新しい Issue は作りません。
+
+AI に実装させる Issue ではありません。「03_Workflows実行依頼」ラベルは付けないでください。"
   gh issue create --title "$title" --body "$body" --assignee "$GITHUB_REPOSITORY_OWNER"
 done < <(jq -r '[.[].workflowName] | unique | .[]' <<< "$failed")

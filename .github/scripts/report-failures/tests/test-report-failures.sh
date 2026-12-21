@@ -3,7 +3,7 @@
 #
 # 目的
 #   失敗を見落とすと、人間が気づかないまま自動の処理が止まり続ける。
-#   失敗でないものを数えたり、同じ失敗で Issue を作り続けたりすると、Issue が増えて読まれなくなる。
+#   失敗でないものや、人間がすでに直した失敗を数えたり、同じ失敗で Issue を作り続けたりすると、Issue が増えて読まれなくなる。
 #   何も書き込まずに、Issue を作る場面と作らない場面を数秒で確かめる。
 #
 # 全体の流れ
@@ -73,12 +73,23 @@ check "失敗がなければ、Issue を作らない" "" "$(report なし)"
 runs "AI fix:startup_failure:1" "AI review:success:1"
 check "ジョブが動く前に止まった失敗（startup_failure）で、Issue を作る" "Actions の失敗: AI fix" "$(report startup)"
 check "持ち主を担当者にする" owner "$(cut -f2 "$work/created")"
+check "本文に、AI に実装させる Issue ではないと書く" 1 "$(grep -c 'AI に実装させる Issue ではありません' "$work/body.md")"
 check "本文に、結果と実行ログへのリンクを書く" 2 "$(grep -cE 'startup_failure … \[実行ログ\]\(https://example.com/run\)|## すること' "$work/body.md")"
 runs "AI fix:failure:1" "AI fix:timed_out:2" "AI review:failure:3"
 check "ワークフローごとに、Issue を1つ作る" "Actions の失敗: AI fix,Actions の失敗: AI review" "$(report 複数)"
 runs "AI fix:failure:1" "AI fix:timed_out:2"
 check "同じワークフローの失敗は、1つの Issue にまとめる" "Actions の失敗: AI fix" "$(report まとめる)"
 check "まとめた Issue に、失敗した実行をすべて書く" 2 "$(grep -c '^- ' "$work/body.md")"
+runs "AI fix:startup_failure:3" "AI fix:success:1"
+check "失敗の後に成功していれば、直ったとみなして作らない" "" "$(report 直った)"
+runs "AI fix:startup_failure:3" "AI fix:skipped:1"
+check "失敗の後が skipped だけなら、直ったとはみなさない" "Actions の失敗: AI fix" "$(report skipped)"
+runs "AI fix:success:5" "AI fix:failure:1"
+check "成功の後に失敗したら作る" "Actions の失敗: AI fix" "$(report 成功の後)"
+runs "AI fix:failure:4" "AI fix:success:3" "AI fix:failure:1"
+check "成功の後にまた失敗したら、最後の失敗で判断して作る" "Actions の失敗: AI fix" "$(report また失敗)"
+runs "AI fix:failure:2" "AI review:success:1"
+check "別のワークフローの成功では、直ったとみなさない" "Actions の失敗: AI fix" "$(report 別)"
 runs "AI fix:failure:30"
 check "24時間より前の失敗は数えない" "" "$(report 古い)"
 check "HOURS で、調べる時間を変えられる" "Actions の失敗: AI fix" "$(HOURS=48 report 長い)"
