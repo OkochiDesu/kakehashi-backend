@@ -56,7 +56,7 @@ pr() { # pr [変える項目（jq の式）]
   jq -n '{number: 7, state: "OPEN", headRefName: "feat/a", headRefOid: "new", baseRefName: "main", isCrossRepository: false, isDraft: false,
     author: {login: "app/kakehashi-ai"}, title: "題", body: "本文", closingIssuesReferences: [{number: 5}]}' | jq "${1:-.}" > "$work/pr.json"
 }
-reviews() { # reviews <レビュー役が見た版...>。「版:manual」は手動の実行のレビュー、「版:quoted」は本文の途中に印を書き写したレビュー
+reviews() { # reviews <レビュー役が見た版...>。「版:manual」は手動の実行のレビュー、「版:quoted」は本文の途中に MANUAL_MARKER の HTML コメントを書き写したレビュー
   printf '%s\n' "$@" | jq -R 'select(. != "") | split(":") | {user: {login: "kakehashi-reviewer[bot]"}, commit_id: .[0],
     body: ("本文" + (if .[1] == "manual" then "\n" + env.MANUAL_MARKER elif .[1] == "quoted" then "\n" + env.MANUAL_MARKER + "\n見た結果です" else "" end))}' | jq -s '. + [{user: {login: "owner"}, commit_id: "new"}]' > "$work/reviews.json"
 }
@@ -76,7 +76,7 @@ reviews new; selected "同じ版は、もう一度見ない" go=false
 reviews a b; selected "上限に達したら見ない" go=false
 selected "手動なら、上限を超えても見る" "$(go 3)" workflow_dispatch
 reviews a b:manual; selected "手動の実行のレビューは、自動の回数に数えない" "$(go 2)"
-reviews a b:quoted; selected "本文の途中に印があるだけなら、自動の回数に数える" go=false
+reviews a b:quoted; selected "本文の途中に MANUAL_MARKER があるだけなら、自動の回数に数える" go=false
 reviews new:manual; selected "手動の実行で見た版も、自動ではもう一度見ない" go=false
 reviews; pr '.headRefOid = "newer"'; selected "CI の後に push があれば見ない" go=false
 pr '.isDraft = true'; selected "下書きは見ない" go=false
@@ -155,7 +155,7 @@ check "説明の表にも、すべての種類がある" "" "$missing"
 : | ROUND=2 post "指摘がなくても書き込む" 0
 check "指摘なしと、自動レビューの終わりを知らせる" true "$(posted '.body | contains("指摘なし") and contains("これで終わりです")')"
 : | ROUND=2 MANUAL=true post "手動の実行の結果を書き込む" 0
-check "手動の実行と分かる見出しと印を書き、終わりの案内は書かない" "## AI レビュー（手動の実行）: 指摘なし/true/false" "$(posted '(.body | split("\n")[0]) + "/" + (.body | contains(env.MANUAL_MARKER) | tostring) + "/" + (.body | contains("これで終わりです") | tostring)')"
+check "手動の実行と分かる見出しと MANUAL_MARKER を書き、終わりの案内は書かない" "## AI レビュー（手動の実行）: 指摘なし/true/false" "$(posted '(.body | split("\n")[0]) + "/" + (.body | contains(env.MANUAL_MARKER) | tostring) + "/" + (.body | contains("これで終わりです") | tostring)')"
 for i in $(seq 12); do finding 2 "$i"; done | post "12件" 0
 check "10件で止め、残りがあることを知らせる" "10/true" "$(posted '(.comments | length | tostring) + "/" + (.body | contains("10件を超えた") | tostring)')"
 finding 2 '@someone が actions/checkout@v7 を使う' | post "@ を含む指摘" 0

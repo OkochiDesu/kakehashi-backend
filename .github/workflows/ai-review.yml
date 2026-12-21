@@ -27,7 +27,7 @@
 #
 # 前提
 #   - 自動のレビューは、1つの PR で2回まで（select と publish の MAX_REVIEWS）。手動の実行には上限がなく、自動の回数にも数えない。
-#     手動の実行のレビューは、本文の最後にある MANUAL_MARKER で見分ける
+#     手動の実行のレビューは、本文の最後にある HTML コメント（MANUAL_MARKER）で見分ける
 #   - 指摘の項目や「影響の種類」を変えるときは、--json-schema、指示の文章、post-review.sh を一緒に直す
 #   - 起動できる人は、リポジトリの持ち主と kakehashi-ai[bot] だけ。持ち主の Claude の利用枠を使うため
 #   - main からしか使えない Environment に、シークレットを登録する（手順は docs/notes/github-actions.md）
@@ -60,7 +60,7 @@ concurrency:
 env:
   REVIEWER: kakehashi-reviewer[bot]
   MAX_REVIEWS: 2
-  # 手動の実行のレビューの本文に入れる印。画面には出ない
+  # 手動の実行のレビューの本文の最後に入れる HTML コメント。PR の画面には表示されない
   MANUAL_MARKER: "<!-- ai-review: manual -->"
 
 jobs:

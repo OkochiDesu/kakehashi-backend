@@ -21,7 +21,7 @@
 #
 # 使い方: bash .github/scripts/ai-review/select-pr.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、REVIEWER（レビュー役の bot の名前）、MAX_REVIEWS（自動レビューの上限）、
-#               MANUAL_MARKER（手動の実行のレビューの本文にある印）、
+#               MANUAL_MARKER（手動の実行のレビューの本文の最後にある HTML コメント）、
 #               HEAD_BRANCH と HEAD_SHA（CI を動かした版。手動では空）、PR_NUMBER（手動のとき）と、GitHub Actions が用意する GITHUB_*
 set -euo pipefail
 
@@ -55,7 +55,8 @@ esac
 history=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/reviews?per_page=100" \
   | jq -s --arg reviewer "$REVIEWER" '[add[] | select(.user.login == $reviewer)]')
 # 同じ版かどうかは、手動の実行のレビューも含めて調べる。回数は、自動のレビューだけを数える
-# 印は、本文の最後にあるものだけを見る。本文の途中には Claude の文章が入り、印を書き写すこともあるため
+# 手動の実行かどうかは、本文の最後に MANUAL_MARKER の HTML コメントがあるかで決める。
+# 本文の途中には Claude が書いた文章が入り、Claude がこの HTML コメントを書き写すこともあるため、途中にあるものは見ない
 reviewed=$(jq '[.[].commit_id]' <<< "$history")
 count=$(jq --arg marker "$MANUAL_MARKER" '[.[] | select(.body // "" | endswith($marker) | not)] | length' <<< "$history")
 

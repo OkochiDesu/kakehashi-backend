@@ -15,7 +15,7 @@
 #
 # 使い方: bash .github/scripts/ai-review/post-review.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、PR_NUMBER、HEAD_SHA、ROUND（何回目か）、MAX_REVIEWS、MANUAL（手動の実行なら true）、
-#               MANUAL_MARKER（手動の実行のレビューの本文に入れる印）と、GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
+#               MANUAL_MARKER（手動の実行のレビューの本文の最後に入れる HTML コメント）と、GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
 set -euo pipefail
 
 handoff="$RUNNER_TEMP/handoff"
@@ -87,7 +87,7 @@ jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA
           else "" end)
         + (if ($r.findings | length) > 10 then "\n指摘が10件を超えたため、重要な順に10件だけを書きました。\n" else "" end)
         + "\n---\n`\($sha[:7])` を見た結果です（[実行ログ](\($run))）。承認ではありません。"
-        # 手動の実行の印は、select-pr.sh が自動のレビューの回数から除くために使う。本文の最後に置く
+        # select-pr.sh は、本文の最後にこの HTML コメントがあるレビューを、自動のレビューの回数から除く
         + (if $manual then
             "手動の実行のため、自動のレビューの回数には数えません。\n\($marker)"
           elif $round >= $max then
