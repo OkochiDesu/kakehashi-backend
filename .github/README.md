@@ -32,8 +32,10 @@ CI/CD と、「Issue に『03_Workflows実行依頼』ラベルを付けると C
 flowchart LR
     T["ISSUE_TEMPLATE/ai-task.yml\n（Issue作成フォーム）"] --> I["Issue"]
     I --> W1["workflows/ai-implement.yml"]
-    W1 -->|使う| A["actions/setup-toolchain\n（※現状はtoolchain-checkのみが使用）"]
+    W1 -->|使う| A["actions/setup-toolchain\n（mise.toml の JDK を入れる）"]
     W2["workflows/toolchain-check.yml"] --> A
+    W3["workflows/ci.yml"] --> A
+    W4["workflows/ai-fix.yml"] --> A
 ```
 
 ## 自動実行できるユーザー
