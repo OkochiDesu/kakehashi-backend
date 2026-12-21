@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# このフォルダのスクリプトと、ai-implement.yml の「成果物にトークンが含まれていないか調べる」を試す。
+# ai-implement/ のスクリプトと、ai-implement.yml の「成果物にトークンが含まれていないか調べる」を試す。
 #
 # 目的
 #   実際の GitHub で試すと、Issue や PR が増え、Claude の利用枠も使う。
@@ -12,13 +12,13 @@
 #     2. 場面ごとにスクリプトを動かし、期待する結果と比べる
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
-# 使い方: bash .github/scripts/ai-implement/test-ai-implement.sh
+# 使い方: bash .github/scripts/ai-implement/tests/test-ai-implement.sh
 #
 # 前提
 #   - 一時フォルダの中だけで動き、GitHub には何も書き込まない
 set -u
 
-root=$(cd "$(dirname "$0")/../../.." && pwd)
+root=$(cd "$(dirname "$0")/../../../.." && pwd)
 work=$(mktemp -d)
 trap 'chmod -R u+rw "$work"; rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com

@@ -163,7 +163,7 @@ flowchart TD
 | --- | --- |
 | ワークフローの書き方 | [actionlint](https://github.com/rhysd/actionlint)。対応していない書き方は [actionlint.yaml](../actionlint.yaml) で対象から外す |
 | シェルスクリプトの書き方 | [shellcheck](https://www.shellcheck.net/) |
-| スクリプトの試験 | [scripts/](../scripts/README.md) と `.claude/hooks/tests/` の `test-*.sh` |
+| スクリプトの試験 | [scripts/](../scripts/README.md) の各フォルダと `.claude/hooks/` の `tests/test-*.sh` |
 | 文書のリンク切れと、`docs/` の目次への載せ忘れ | [check-docs.sh](../scripts/ci/check-docs.sh) |
 
 PR の中のファイルを実行するので、シークレットと書き込みの権限は渡しません。Kotlin のビルドとテストは、雛形ができたら別のジョブとして加えます。

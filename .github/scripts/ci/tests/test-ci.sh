@@ -12,10 +12,10 @@
 #     2. 場面ごとに中身を変えて check-docs.sh を動かし、期待する結果と比べる
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
-# 使い方: bash .github/scripts/ci/test-ci.sh
+# 使い方: bash .github/scripts/ci/tests/test-ci.sh
 set -u
 
-script=$(cd "$(dirname "$0")" && pwd)/check-docs.sh
+script=$(cd "$(dirname "$0")/.." && pwd)/check-docs.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0

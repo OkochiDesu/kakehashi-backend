@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# このフォルダのスクリプトと、ai-fix.yml の中の検査を試す。
+# ai-fix/ のスクリプトと、ai-fix.yml の中の検査を試す。
 #
 # 目的
 #   実際の PR で試すと、Claude の利用枠を使い、push や返信が残る。
@@ -12,13 +12,13 @@
 #     2. 場面ごとにスクリプトを動かし、期待する結果と比べる
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
-# 使い方: bash .github/scripts/ai-fix/test-ai-fix.sh
+# 使い方: bash .github/scripts/ai-fix/tests/test-ai-fix.sh
 #
 # 前提
 #   - 一時フォルダの中だけで動き、GitHub には何も書き込まない
 set -u
 
-scripts=$(cd "$(dirname "$0")" && pwd)
+scripts=$(cd "$(dirname "$0")/.." && pwd)
 workflows="$scripts/../../workflows"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
