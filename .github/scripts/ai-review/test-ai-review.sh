@@ -56,9 +56,9 @@ pr() { # pr [変える項目（jq の式）]
   jq -n '{number: 7, state: "OPEN", headRefName: "feat/a", headRefOid: "new", baseRefName: "main", isCrossRepository: false, isDraft: false,
     author: {login: "app/kakehashi-ai"}, title: "題", body: "本文", closingIssuesReferences: [{number: 5}]}' | jq "${1:-.}" > "$work/pr.json"
 }
-reviews() { # reviews <レビュー役が見た版...>。「版:manual」は手動の実行のレビュー
+reviews() { # reviews <レビュー役が見た版...>。「版:manual」は手動の実行のレビュー、「版:quoted」は本文の途中に印を書き写したレビュー
   printf '%s\n' "$@" | jq -R 'select(. != "") | split(":") | {user: {login: "kakehashi-reviewer[bot]"}, commit_id: .[0],
-    body: ("本文" + (if .[1] == "manual" then "\n" + env.MANUAL_MARKER else "" end))}' | jq -s '. + [{user: {login: "owner"}, commit_id: "new"}]' > "$work/reviews.json"
+    body: ("本文" + (if .[1] == "manual" then "\n" + env.MANUAL_MARKER elif .[1] == "quoted" then "\n" + env.MANUAL_MARKER + "\n見た結果です" else "" end))}' | jq -s '. + [{user: {login: "owner"}, commit_id: "new"}]' > "$work/reviews.json"
 }
 
 echo "--- レビューする PR を選ぶ"
@@ -76,6 +76,7 @@ reviews new; selected "同じ版は、もう一度見ない" go=false
 reviews a b; selected "上限に達したら見ない" go=false
 selected "手動なら、上限を超えても見る" "$(go 3)" workflow_dispatch
 reviews a b:manual; selected "手動の実行のレビューは、自動の回数に数えない" "$(go 2)"
+reviews a b:quoted; selected "本文の途中に印があるだけなら、自動の回数に数える" go=false
 reviews new:manual; selected "手動の実行で見た版も、自動ではもう一度見ない" go=false
 reviews; pr '.headRefOid = "newer"'; selected "CI の後に push があれば見ない" go=false
 pr '.isDraft = true'; selected "下書きは見ない" go=false

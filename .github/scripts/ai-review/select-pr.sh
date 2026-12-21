@@ -55,8 +55,9 @@ esac
 history=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/reviews?per_page=100" \
   | jq -s --arg reviewer "$REVIEWER" '[add[] | select(.user.login == $reviewer)]')
 # 同じ版かどうかは、手動の実行のレビューも含めて調べる。回数は、自動のレビューだけを数える
+# 印は、本文の最後にあるものだけを見る。本文の途中には Claude の文章が入り、印を書き写すこともあるため
 reviewed=$(jq '[.[].commit_id]' <<< "$history")
-count=$(jq --arg marker "$MANUAL_MARKER" '[.[] | select(.body // "" | contains($marker) | not)] | length' <<< "$history")
+count=$(jq --arg marker "$MANUAL_MARKER" '[.[] | select(.body // "" | endswith($marker) | not)] | length' <<< "$history")
 
 if [ "$manual" = 0 ]; then
   [ "$sha" = "$HEAD_SHA" ] || skip "CI の後に新しい push がありました"

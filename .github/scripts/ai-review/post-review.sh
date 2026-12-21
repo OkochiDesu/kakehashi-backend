@@ -87,7 +87,7 @@ jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA
           else "" end)
         + (if ($r.findings | length) > 10 then "\n指摘が10件を超えたため、重要な順に10件だけを書きました。\n" else "" end)
         + "\n---\n`\($sha[:7])` を見た結果です（[実行ログ](\($run))）。承認ではありません。"
-        # 手動の実行の印は、select-pr.sh が自動のレビューの回数から除くために使う
+        # 手動の実行の印は、select-pr.sh が自動のレビューの回数から除くために使う。本文の最後に置く
         + (if $manual then
             "手動の実行のため、自動のレビューの回数には数えません。\n\($marker)"
           elif $round >= $max then
