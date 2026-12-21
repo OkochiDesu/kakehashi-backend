@@ -42,6 +42,16 @@
 | [apply-fix.sh](ai-fix/apply-fix.sh) | `publish` | 変更を PR のブランチに push し、1件ずつ返信する |
 | [test-ai-fix.sh](ai-fix/tests/test-ai-fix.sh) | なし（CI と手元で実行する） | 上の2つと、`ai-implement.yml` との食い違いを試す |
 
+## ai-resolve-conflict/
+
+[ai-resolve-conflict.yml](../workflows/ai-resolve-conflict.yml) が使います。
+
+| ファイル | 呼び出すジョブ | 内容 |
+| --- | --- | --- |
+| [scan-conflicts.sh](ai-resolve-conflict/scan-conflicts.sh) | `scan` | 競合している PR を探し、AI に解消させる PR を選ぶ。解消させない PR にはラベルを付けて知らせる |
+| [apply-merge.sh](ai-resolve-conflict/apply-merge.sh) | `publish` | 解消した結果を検査し、`main` を取り込むコミットを push する。解消できなかったときは知らせる |
+| [test-ai-resolve-conflict.sh](ai-resolve-conflict/tests/test-ai-resolve-conflict.sh) | なし（CI と手元で実行する） | 上の2つと、`ai-implement.yml` と `ai-fix/` との食い違いを試す |
+
 ## ci/
 
 [ci.yml](../workflows/ci.yml) が使います。

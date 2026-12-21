@@ -49,7 +49,12 @@ AI に任せる範囲を広げてよいかを、感覚ではなく記録と数�
 - [ ] 「PR_確認待ち」ラベル（`pr-ready.yml`、[infra-0009](adr/infra-0009-pr-ready-label.md)）が、実際の PR で、CI と AI レビューと指摘への返信が終わった後に付き、push で外れることを確認する
   - 下書きを解除したとき、CI、AI レビュー、ラベルの順に動くこと
   - Dependabot の PR にも、AI レビューを待たずに付くこと（Dependabot が始めた CI の後の `workflow_run` で、ラベルを書き込めることを含む）
-- [ ] ラベルの一覧（`sync-labels.yml`、[infra-0010](adr/infra-0010-labels-as-code.md)）を main に入れた後、GitHub が最初に作った10個のラベルが消え、一覧の9個が残ることを確認する
+- [ ] main との競合を AI が解消する仕組み（`ai-resolve-conflict.yml`、[infra-0011](adr/infra-0011-ai-resolve-conflict.md)）を、実際に競合した PR で確認する
+  - AI が作った PR で、Claude が解消し、main を取り込むコミットを push すること。その後に CI、AI レビュー、「PR_確認待ち」の順に動くこと
+  - 取り込みの途中の状態で、`claude-code-action` が正しく動くこと
+  - 取り込む main に `.github/workflows/` の変更があるとき、`kakehashi-ai` の push が拒否されるか。拒否されたら、ラベル「PR_競合あり」と理由のコメントが付くこと
+  - 人間が作った PR と設定を変える PR に、ラベルと理由のコメントが付き、解消すると外れること
+  - 競合した PR から「PR_確認待ち」が外れること
 - [ ] 設定とビジネスロジックが混ざった PR を CI で見つける
   - 分けるには PR を作り直す必要があるため、自動で直す対象に含めるのは、ビルド・テストの修正が安定してからにする
 - [ ] `mise` 本体のバージョンや Claude Code インストーラ（`curl | sh`）のバージョン固定
