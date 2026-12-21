@@ -10,8 +10,11 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 ├── .devcontainer/   人間が開発するための VS Code devcontainer 定義
 ├── .githooks/       git フック（main への直接 push と、種類のないコミットメッセージを止める）
 ├── .github/         CI/CD と、Issue → AI 実装の自動化ワークフロー
+├── gradle/          Gradle Wrapper（Gradle の版を固定する）
+├── src/             アプリのソースコードとテスト（Kotlin）
 ├── docs/            開発のルール・TODO・設計判断の記録（ADR）・技術的な備忘録
 ├── CLAUDE.md        このリポジトリで作業する AI へのルール
+├── build.gradle.kts Gradle のビルド設定（Spring Boot 4.2.1、Kotlin 2.4.21、Java 25）
 └── mise.toml        開発ツール（JDK）のバージョン定義
 ```
 
@@ -170,3 +173,13 @@ Claude に渡るのは、Issue のタイトルと本文だけです。
 ## 開発環境
 
 JDK のバージョンは [mise.toml](mise.toml) で定義し、手元の devcontainer と GitHub Actions の両方がこれを参照します（詳細: [.devcontainer/README.md](.devcontainer/README.md)）。
+
+### ビルドとテスト
+
+リポジトリの一番上で、次のコマンドを実行します。コンパイル、テスト、実行可能な jar の作成まで行います。
+
+```
+./gradlew build
+```
+
+Gradle は Wrapper が 9.9.4 を取得します。JDK 25 は `mise.toml` のものを使い、見つからないときは Gradle の toolchain が探します。
