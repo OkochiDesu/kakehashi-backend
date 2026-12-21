@@ -30,7 +30,8 @@
 #        解消できなかったときは、ラベル「PR_競合あり」を付け、理由を書く
 #
 # 前提
-#   - 解消するのは、kakehashi-ai[bot] が作り、設定（.github/ など）を変えない PR だけ。Dependabot の PR は、Dependabot が自分で解消する
+#   - 解消するのは、kakehashi-ai[bot] が作り、設定（.github/ など）を変えず、今の版の CI を持ち主か kakehashi-ai[bot] が始めた PR だけ。
+#     Dependabot の PR は、Dependabot が自分で解消する
 #   - 解消できなかった PR は、ラベルが外れるまで自動ではやり直さない。やり直すときは、PR の番号を指定して手動で実行する
 #   - kakehashi-ai には workflows の権限がないので、取り込む main に .github/workflows/ の変更があると、push が拒否されることがある。
 #     そのときも、ラベルを付けて知らせる
@@ -80,6 +81,8 @@ jobs:
     # GitHub が競合を計算し終えるのを待つことがある
     timeout-minutes: 10
     permissions:
+      # 今の版の CI を始めた人を読む
+      actions: read
       contents: read
       # ラベルの付け外しと、コメント
       issues: write
@@ -184,6 +187,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
+          # kakehashi-ai が始めた CI（自動実装が作った PR、自動修正の push）から動いたときも動かす
+          allowed_bots: kakehashi-ai
           prompt: |
             あなたはこのリポジトリの開発者です。PR のブランチに main を取り込んだところ、競合が起きました。競合を解消してください。今のフォルダは、取り込みの途中の状態です。
 

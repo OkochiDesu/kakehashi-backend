@@ -24,7 +24,7 @@ workflows="$scripts/../../workflows"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
-export GH_REPO=owner/r LABEL=PR_競合あり WORK="$work" RUNNER_TEMP="$work/tmp" GITHUB_OUTPUT="$work/output"
+export GH_REPO=owner/r GITHUB_REPOSITORY_OWNER=owner LABEL=PR_競合あり WORK="$work" RUNNER_TEMP="$work/tmp" GITHUB_OUTPUT="$work/output"
 export GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=1 MERGEABLE_TRIES=3 MERGEABLE_WAIT=0
 mkdir -p "$work/bin" "$work/tmp"
 failures=0
@@ -36,7 +36,8 @@ check() { # check <説明> <期待> <実際>
 }
 
 # 偽の gh。$WORK のファイルを応答として返し、書き込みの内容は $WORK/log に残す。
-# $WORK/unknown に数を書くと、その回数だけ、競合しているかを UNKNOWN で返す
+# $WORK/unknown に数を書くと、その回数だけ、競合しているかを UNKNOWN で返す。
+# 版ごとの CI を始めた人は $WORK/pusher-<版> に書く（なければ持ち主。中身が空なら CI がない）
 cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 prs() {
@@ -50,6 +51,9 @@ case "$*" in
   "pr view"*headRefOid*) cat "$WORK/head" ;;
   "pr view"*labels*) cat "$WORK/labels" ;;
   "api repos/owner/r/commits/main --jq .sha") echo mainsha ;;
+  *"/actions/runs?head_sha="*)
+    sha=$(sed -E 's#.*head_sha=([^&]+).*#\1#' <<< "$*")
+    if [ -f "$WORK/pusher-$sha" ]; then cat "$WORK/pusher-$sha"; else echo owner; fi ;;
   *"/files?"*) cat "$WORK/files-$(sed -E 's#.*/pulls/([0-9]+)/files.*#\1#' <<< "$*").json" ;;
   "pr comment"*) { echo ">>> pr comment $2"; cat "${@: -1}"; } >> "$WORK/log" ;;
   "pr edit"*) echo ">>> $*" >> "$WORK/log" ;;
@@ -115,6 +119,14 @@ check "計算し終えたら、その結果を使う" "3/[1]" "$(wc -l < "$work/
 echo 5 > "$work/unknown"
 scan "上限まで集め直しても分からなければ、何もせずに終わる" push 0
 check "上限の回数だけ集め、何も選ばない" "3/[]/" "$(wc -l < "$work/queries" | tr -d ' ')/$(selected)/$(cat "$work/log")"
+
+reset; pr 1 CONFLICTING app/kakehashi-ai; pr 2 CONFLICTING app/kakehashi-ai; pr 3 CONFLICTING app/kakehashi-ai
+echo "kakehashi-ai[bot]" > "$work/pusher-sha1"; echo someone > "$work/pusher-sha2"; : > "$work/pusher-sha3"
+scan "今の版の CI を始めた人を確かめる" push 0
+check "持ち主か kakehashi-ai[bot] が push した版だけを解消させる" "[1]" "$(selected)"
+check "ほかの人が push した版には、ラベルを付けて理由を書く" "あり/あり" "$(has ">>> pr edit 2 --add-label PR_競合あり")/$(has "リポジトリの持ち主か kakehashi-ai[bot] ではないため")"
+check "CI がまだない版には何もしない（CI の開始で調べ直す）" なし "$(has "pr edit 3")"
+rm -f "$work"/pusher-*
 
 echo "--- push と知らせ"
 git init -q --bare "$work/origin.git"; git init -q -b main "$work/repo"; cd "$work/repo" || exit 1

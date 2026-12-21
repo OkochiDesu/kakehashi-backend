@@ -52,6 +52,7 @@ AI に任せる範囲を広げてよいかを、感覚ではなく記録と数�
 - [ ] main との競合を AI が解消する仕組み（`ai-resolve-conflict.yml`、[infra-0011](adr/infra-0011-ai-resolve-conflict.md)）を、実際に競合した PR で確認する
   - AI が作った PR で、Claude が解消し、main を取り込むコミットを push すること。その後に CI、AI レビュー、「PR_確認待ち」の順に動くこと
   - 取り込みの途中の状態で、`claude-code-action` が正しく動くこと
+  - `kakehashi-ai[bot]` が始めた CI（自動実装が作った PR など）から動いたときも、`claude-code-action` が bot を理由に止まらないこと（`allowed_bots`）
   - 取り込む main に `.github/workflows/` の変更があるとき、`kakehashi-ai` の push が拒否されるか。拒否されたら、ラベル「PR_競合あり」と理由のコメントが付くこと
   - 人間が作った PR と設定を変える PR に、ラベルと理由のコメントが付き、解消すると外れること
   - 競合した PR から「PR_確認待ち」が外れること

@@ -15,13 +15,16 @@
 #          - Dependabot の PR: 何もしない。Dependabot が自分で rebase する
 #          - kakehashi-ai が作った PR ではない、または設定（.github/ や CLAUDE.md など）を変える PR:
 #            ラベルを付け、理由をコメントに書く。ラベルが付いていれば、もう知らせたので何もしない
+#          - 今の版の CI を始めたのが、リポジトリの持ち主か kakehashi-ai[bot] ではない AI の PR: ラベルを付け、理由をコメントに書く。
+#            CI がまだなければ、何もしない（CI の開始で調べ直す）
 #          - ラベルが付いている AI の PR: 前に解消できなかったので、手動の実行のときだけ解消させる
 #          - ほかの AI の PR: 解消させる
 #   結果: ステップの出力に resolve（解消させる PR の JSON の配列。要素は pr、sha、branch）と main（取り込む main の版）を書く
 #
 # 使い方: bash .github/scripts/ai-resolve-conflict/scan-conflicts.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、LABEL（競合を知らせるラベル）、HEAD_BRANCH（CI の開始のとき）、PR_NUMBER（手動のとき）、
-#               MERGEABLE_TRIES（集め直す回数の上限）、MERGEABLE_WAIT（集め直すまでの秒数）と、GitHub Actions が用意する GITHUB_*
+#               MERGEABLE_TRIES（集め直す回数の上限）、MERGEABLE_WAIT（集め直すまでの秒数）と、
+#               GitHub Actions が用意する GITHUB_*（GITHUB_REPOSITORY_OWNER を含む）
 #
 # 前提
 #   - 設定のファイルの一覧は、apply-merge.sh と ai-fix の select-findings.sh と同じにする
@@ -95,13 +98,28 @@ while IFS= read -r pr; do
     if [ "$has" = true ]; then echo "#${number}: 知らせ済みです"; else notify "$number" "$reason"; fi
     continue
   fi
+  # Claude は PR の版のファイルを読み、ビルドスクリプトを実行する。そのジョブには Claude のトークンがあるので、
+  # 信用する人が push した版だけを渡す。ai-review.yml と ai-fix.yml が CI の後に動く条件と同じ
+  sha=$(get .headRefOid)
+  pusher=$(gh api "repos/${GH_REPO}/actions/runs?head_sha=${sha}&event=pull_request&per_page=100" \
+    --jq '[.workflow_runs[] | select(.name == "CI")] | sort_by(.created_at) | last | .triggering_actor.login // ""')
+  if [ -z "$pusher" ]; then
+    echo "#${number}: 今の版の CI がまだないので、CI の開始で調べ直します"
+    continue
+  fi
+  if [ "$pusher" != "$GITHUB_REPOSITORY_OWNER" ] && [ "$pusher" != "kakehashi-ai[bot]" ]; then
+    if [ "$has" = true ]; then echo "#${number}: 知らせ済みです"; else
+      notify "$number" "今の版（\`${sha:0:7}\`）の CI を始めたのが、リポジトリの持ち主か kakehashi-ai[bot] ではないため、AI は競合を解消しません。AI は PR のファイルを読み、ビルドを実行するので、信用する人が push した版だけを扱います。内容を確かめ、手元で解消してください。"
+    fi
+    continue
+  fi
   # 解消できなかった PR を main への push のたびにやり直すと、同じ失敗で Claude の利用枠を使い続ける
   if [ "$has" = true ] && [ "$manual" = false ]; then
     echo "#${number}: 前に AI が解消できなかったので、手動の実行まで待ちます"
     continue
   fi
   echo "#${number}: AI が解消します"
-  resolve=$(jq -c --argjson pr "$number" --arg sha "$(get .headRefOid)" --arg branch "$(get .headRefName)" \
+  resolve=$(jq -c --argjson pr "$number" --arg sha "$sha" --arg branch "$(get .headRefName)" \
     '. + [{pr: $pr, sha: $sha, branch: $branch}]' <<< "$resolve")
 done < <(jq -c '.[]' <<< "$prs")
 
