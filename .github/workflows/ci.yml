@@ -6,7 +6,7 @@
 #
 # 全体の流れ（図と設計の理由は .github/workflows/README.md）
 #
-#   きっかけ: PR の作成と、PR への push。または手動の実行
+#   きっかけ: PR の作成、PR への push、PR の本文の編集。または手動の実行
 #     │
 #   [check]  検査する。途中で失敗しても残りを続け、1回で問題をすべて見つける。権限は読み取りだけ
 #     1. リポジトリを取得する
@@ -15,6 +15,7 @@
 #     4. シェルスクリプトの書き方を調べる … shellcheck
 #     5. スクリプトの試験を行う           … scripts/ と .claude/hooks/tests/ の test-*.sh
 #     6. 文書のリンク切れと、目次への載せ忘れを調べる … scripts/ci/check-docs.sh
+#     7. PR の本文の「マージ前に人間がすること」が、すべて終わっているか調べる … scripts/ci/check-human-tasks.sh
 #
 # 前提
 #   - ジョブの名前「check」は、main の保護で成功を必須にしている。変えると、どの PR もマージできなくなる
@@ -25,6 +26,8 @@ name: CI
 
 on:
   pull_request:
+    # edited: 「マージ前に人間がすること」にチェックを付けたときに、もう一度調べるため
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 
 # 権限はジョブごとに、必要な分だけ付ける
@@ -84,3 +87,10 @@ jobs:
       - name: 文書のリンク切れと、目次への載せ忘れを調べる
         if: ${{ !cancelled() }}
         run: bash .github/scripts/ci/check-docs.sh
+
+      - name: マージ前に人間がする作業が、すべて終わっているか調べる
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          # 本文は PR を作った人が書けるので、run に直接埋め込まず、環境変数で渡す
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: bash .github/scripts/ci/check-human-tasks.sh

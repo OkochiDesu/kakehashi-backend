@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-docs.sh が、問題を見つけ、問題のない文書を止めないことを試す。
+# ci/ のスクリプト（check-docs.sh と check-human-tasks.sh）が、問題を見つけ、問題のないものを止めないことを試す。
 #
 # 目的
 #   検査に誤りがあると、問題を見逃したり、正しい文書の PR を止めたりする。
@@ -10,6 +10,7 @@
 #   きっかけ: ci.yml の check ジョブ、または手元での実行
 #     1. 一時フォルダに、問題のない文書を作る
 #     2. 場面ごとに中身を変えて check-docs.sh を動かし、期待する結果と比べる
+#     3. 場面ごとに PR の本文を変えて check-human-tasks.sh を動かし、期待する結果と比べる
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
 # 使い方: bash .github/scripts/ci/test-ci.sh
@@ -52,6 +53,28 @@ setup; echo '[x](https://example.com/a) [y](#a) [z](../../issues?q=1) [w](mailto
 setup; printf '```\n[x](none.md)\n```\n`[y](none.md)`\n' >> README.md; expect 0 "コードの中の例は調べない"
 setup; echo '# b' > docs/rules/b.md; expect 1 "目次への載せ忘れを見つける" "目次に載っていない文書があります: b.md"
 setup; echo '# b' > docs/rules/b.md; echo '[x](none.md)' >> README.md; expect 1 "複数の問題をすべて数える" "2件の問題があります"
+
+tasks=$(dirname "$script")/check-human-tasks.sh
+body() { # body <期待する終了コード> <説明> <PR の本文> [出るべき文]
+  PR_BODY="$3" bash "$tasks" > "$work/out" 2>&1
+  local status=$?
+  if [ "$status" = "$1" ] && grep -qF -- "${4:-}" "$work/out"; then
+    echo "OK  $2"
+  else
+    echo "NG  $2（終了コード: ${status}）"
+    cat "$work/out"
+    failures=$((failures + 1))
+  fi
+}
+h='## マージ前に人間がすること'
+body 0 "章がなければ通す" $'## 目的\n\n- [ ] これは作業ではない'
+body 0 "本文が空でも通す" ''
+body 1 "チェックのない作業があれば止める" "$h"$'\n\n- [ ] 一覧に登録する\n- [x] 終わった' '- [ ] 一覧に登録する'
+body 0 "すべてにチェックがあれば通す" "$h"$'\n\n- [x] 一覧に登録する\n- [X] 鍵を置く'
+body 0 "次の見出しの後のチェックボックスは数えない" "$h"$'\n\n- [x] 終わった\n\n## 注意点\n\n- [ ] 作業ではない'
+body 1 "改行が CRLF でも見つける" "$h"$'\r\n\r\n- [ ] 一覧に登録する\r\n' '一覧に登録する'
+body 1 "字下げした項目や * の項目も見つける" "$h"$'\n\n  * [ ] 鍵を置く' '鍵を置く'
+body 0 "見出しの深さが違えば、別の章として扱う" $'### マージ前に人間がすること\n\n- [ ] 例'
 
 echo
 if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi
