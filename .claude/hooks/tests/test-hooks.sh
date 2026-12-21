@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# このフォルダの hook を試す。
+# .claude/hooks/ の hook を試す。
 #
 # 目的
 #   hook が止めるべきコマンドを通すと、人間の名前での投稿や、頼んでいない自動実装が起きる。
@@ -13,13 +13,13 @@
 #     2. 場面ごとに、Claude Code が hook に渡すのと同じ形の JSON を渡し、止めたかどうかを期待と比べる
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
-# 使い方: bash .claude/hooks/test-hooks.sh
+# 使い方: bash .claude/hooks/tests/test-hooks.sh
 #
 # 前提
 #   - 一時フォルダの中だけで動き、コマンドは実行しない
 set -u
 
-hooks=$(cd "$(dirname "$0")" && pwd)
+hooks=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 : > "$work/key.pem"

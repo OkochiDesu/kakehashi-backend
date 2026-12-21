@@ -15,7 +15,7 @@
 #
 # 前提
 #   - 人間への確認は出さない。読み取りのコマンドと git には影響しない
-#   - 実行されない部分を除く処理（strip-text.awk）は、check-before-post.sh と共有している。試験は test-hooks.sh
+#   - 実行されない部分を除く処理（strip-text.awk）は、check-before-post.sh と共有している。試験は tests/test-hooks.sh
 
 # 鍵がない環境では自分のアカウントで投稿するので、止めない
 [ -r "${KAKEHASHI_AI_KEY_FILE:-$HOME/.config/gh/kakehashi-ai.pem}" ] || exit 0
