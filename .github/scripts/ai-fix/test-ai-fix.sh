@@ -24,6 +24,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 export GH_REPO=owner/r GITHUB_REPOSITORY_OWNER=owner PR_NUMBER=7 HEAD_BRANCH=feat/a WORK="$work" RUNNER_TEMP="$work/tmp" GITHUB_OUTPUT="$work/output"
+export GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=owner/r GITHUB_RUN_ID=1
 mkdir -p "$work/bin" "$work/tmp/handoff"
 failures=0
 # このファイル自体が検査に掛からないように、分けて書く
@@ -106,10 +107,19 @@ review owner User COMMENTED ""; selected "本文が空なら数えない" false 
 review "kakehashi-reviewer[bot]" Bot COMMENTED "## AI レビュー: 指摘なし"; selected "AI レビューのまとめには対応しない" false 0
 review "kakehashi-reviewer[bot]" Bot COMMENTED "### 差分にない行への指摘"; selected "AI レビューの、差分にない行への指摘に対応する" true 1
 echo '[]' > "$work/reviews.json"; talk false owner:User:直して | threads
-for file in .github/a .claude/settings.json .githooks/x .devcontainer/x CLAUDE.md src/CLAUDE.md mise.toml; do files src/a.kt "$file"; selected "設定を変える PR には対応しない: $file" false 0; done
-echo '[{"filename":"a","previous_filename":".github/a"}]' > "$work/files.json"; selected "設定のファイルを動かす PR には対応しない" false 0
+# 対応しない PR でも、指摘は数える。PR に書く理由（notice）を出す
+notice() { sed -n '/^notice<<NOTICE_END$/,/^NOTICE_END$/p' "$GITHUB_OUTPUT" | sed '1d;$d'; }
+for file in .github/a .claude/settings.json .githooks/x .devcontainer/x CLAUDE.md src/CLAUDE.md mise.toml; do files src/a.kt "$file"; selected "設定を変える PR には対応しない: $file" false 1; done
+check "設定を変える PR では、理由と指摘の数を PR に書く" "true/true/7" "$(notice | grep -q '設定' && echo true)/$(notice | grep -q '返信していない指摘: 1件' && echo true)/$(sed -n 's/^pr=//p' "$GITHUB_OUTPUT")"
+echo '[{"filename":"a","previous_filename":".github/a"}]' > "$work/files.json"; selected "設定のファイルを動かす PR には対応しない" false 1
 files docs/github.md
-pr '.author.login = "owner"'; selected "人間が作った PR には対応しない" false 0
+pr '.author.login = "owner"'; selected "人間が作った PR には対応しない" false 1
+check "人間が作った PR では、その理由を PR に書く" true "$(notice | grep -q 'kakehashi-ai\[bot\] が作ったものではない' && echo true)"
+files .github/a; threads < /dev/null; pr; selected "設定を変える PR でも、指摘がなければ何も書かない" false 0
+check "指摘がなければ、理由を出さない" "" "$(notice)"
+talk false owner:User:直して | threads; files docs/github.md
+selected "対応する PR では、理由を出さない" true 1
+check "対応する PR では、理由を出さない（出力）" "" "$(notice)"
 pr '.isCrossRepository = true'; selected "fork の PR には対応しない" false 0 workflow_dispatch
 pr '.state = "MERGED"'; selected "閉じた PR には対応しない" false 0 workflow_dispatch
 

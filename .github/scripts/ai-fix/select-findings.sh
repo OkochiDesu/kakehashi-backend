@@ -8,14 +8,15 @@
 # 全体の流れ
 #
 #   きっかけ: ai-fix.yml の select ジョブ。レビューが送信された後か、PR の番号を指定した手動の実行
-#     1. 対象の PR を探す。次のどれかに当てはまれば、直さない
-#          - 開いていない、main 向けではない、fork から作られた、kakehashi-ai が作った PR ではない
+#     1. 対象の PR を探す。開いていない、main 向けではない、fork から作られた PR なら、直さない
+#     2. 次のどちらかに当てはまれば、直さないが、人間に理由を知らせる
+#          - kakehashi-ai が作った PR ではない
 #          - 設定（.github/ や CLAUDE.md など）を変える PR
-#     2. 返信していない指摘を集める
+#     3. 返信していない指摘を集める
 #          - 行へのコメント: 解決しておらず、最後に書いたのが kakehashi-ai ではないもの
 #          - レビューの本文: 持ち主が書いたものと、レビュー役の「差分にない行への指摘」
-#     3. 1件もなければ、直さない
-#   結果: ステップの出力に go（true か false）、pr、sha、branch を書く。
+#     4. 1件もなければ、直さない。2に当てはまり、1件以上あれば、PR に書く理由（notice）を出す
+#   結果: ステップの出力に go（true か false）、pr、sha、branch と、2のときは notice を書く。
 #         指摘は $RUNNER_TEMP/findings/ の findings.json（返信に使う）と issue.md（Claude が読む）に書く
 #
 # 使い方: bash .github/scripts/ai-fix/select-findings.sh
@@ -49,11 +50,15 @@ number=$(get .number)
 [ "$(get .state)" = OPEN ] || skip "PR が開いていません"
 [ "$(get .baseRefName)" = main ] || skip "main 向けの PR ではありません"
 [ "$(get .isCrossRepository)" = false ] || skip "fork から作られた PR です"
-[ "$(get .author.login)" = app/kakehashi-ai ] || skip "kakehashi-ai が作った PR ではありません"
-
-files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" | jq -r '.[] | .filename, .previous_filename // empty')
-if grep -qE '^(\.github|\.claude|\.githooks|\.devcontainer)/|(^|/)CLAUDE\.md$|^mise\.toml$' <<< "$files"; then
-  skip "設定を変える PR です。手元の Claude Code に頼んでください"
+# 次の2つは直さないが、指摘があれば人間に理由を知らせる。人間には、自動修正が動かなかったことが見えないため
+unsupported=""
+if [ "$(get .author.login)" != app/kakehashi-ai ]; then
+  unsupported="このPRは kakehashi-ai[bot] が作ったものではないため、指摘への自動の対応（AI fix）は行いません。自動で直すのは、AI が作った PR だけです。指摘への対応は、PR を作った人が行ってください。"
+else
+  files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" | jq -r '.[] | .filename, .previous_filename // empty')
+  if grep -qE '^(\.github|\.claude|\.githooks|\.devcontainer)/|(^|/)CLAUDE\.md$|^mise\.toml$' <<< "$files"; then
+    unsupported="このPRは設定（\`.github/\`、\`.claude/\`、\`.githooks/\`、\`.devcontainer/\`、\`CLAUDE.md\`、\`mise.toml\`）を変えるため、指摘への自動の対応（AI fix）は行いません。AI の動きを決めるファイルを、GitHub 上の AI に書き換えさせないためです。指摘への対応は、手元の Claude Code に頼んでください。"
+  fi
 fi
 
 # shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数
@@ -100,6 +105,21 @@ jq -n --arg owner "$GITHUB_REPOSITORY_OWNER" \
 
 count=$(jq length "$out/findings.json")
 [ "$count" -gt 0 ] || skip "返信していない指摘がありません"
+
+if [ -n "$unsupported" ]; then
+  echo "::notice::自動では直しません: $unsupported"
+  run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+  {
+    echo "go=false"
+    echo "pr=$number"
+    echo "notice<<NOTICE_END"
+    echo "$unsupported"
+    echo
+    echo "返信していない指摘: ${count}件（\`$(get .headRefOid | cut -c1-7)\` の時点。[実行ログ]($run_url)）。このコメントは、指摘が付くたびに書き直します。"
+    echo "NOTICE_END"
+  } >> "$GITHUB_OUTPUT"
+  exit 0
+fi
 
 {
   echo "# 依頼: PR の指摘に対応する"

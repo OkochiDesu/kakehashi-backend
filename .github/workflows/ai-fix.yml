@@ -12,7 +12,9 @@
 #     1. リポジトリを取得する
 #     2. 返信していない指摘を集める           … scripts/ai-fix/select-findings.sh
 #     3. 次のジョブに渡す
-#     │ 指摘のファイル、PR の番号と版
+#     │ 指摘のファイル、PR の番号と版。直さない PR では、PR に書く理由
+#   [notify-unsupported]  直さない PR に指摘が付いたときだけ、理由を PR のコメントに書く。権限は PR への書き込み。fix と同時に動くことはない
+#     1. 前に書いたコメントがあれば書き直し、なければ新しく書く
 #   [fix]      Claude が直す。権限は読み取りだけ
 #     1. PR の版と、指摘のファイルを受け取る
 #     2. Claude が直す
@@ -79,6 +81,7 @@ jobs:
       pr: ${{ steps.select.outputs.pr }}
       sha: ${{ steps.select.outputs.sha }}
       branch: ${{ steps.select.outputs.branch }}
+      notice: ${{ steps.select.outputs.notice }}
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -102,6 +105,26 @@ jobs:
           path: ${{ runner.temp }}/findings
           if-no-files-found: error
           retention-days: 7
+
+  # 自動では直さない PR に指摘が付いても、何も書かないと、人間には自動修正が動かなかったことが分からない。
+  # 指摘のたびに新しく書くと同じコメントが並ぶので、前のコメントを書き直す。
+  # GitHub Actions のトークンで書いたコメントは、ほかのワークフローを動かさないので、繰り返しにならない
+  notify-unsupported:
+    needs: select
+    if: needs.select.outputs.notice != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: 自動では直さない理由を、PR のコメントに書く
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
+        with:
+          # 前のコメントを見つけるための名前。画面には表示されない
+          header: ai-fix-unsupported
+          # workflow_run で動くので、PR の番号を渡す
+          number: ${{ needs.select.outputs.pr }}
+          message: ${{ needs.select.outputs.notice }}
 
   # Claude はこのジョブのトークンを読めるため、読み取り権限だけにする
   fix:
