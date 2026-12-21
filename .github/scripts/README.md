@@ -6,7 +6,7 @@
 
 - 呼び出すワークフローと同じ名前のフォルダに入れます（例: `ai-implement.yml` → `ai-implement/`）。ワークフローが増えても、名前が重なりません。
 - ファイル名は「何をするか」が分かる、動詞で始まる名前にします（例: `create-pr.sh`）。`run.sh` のような、目的の分からない名前は付けません。
-- 試験は `test-<ワークフローの名前>.sh` とし、同じフォルダに置きます。
+- 試験は `test-<ワークフローの名前>.sh` とし、同じフォルダの下の `tests/` に置きます（例: `ai-fix/tests/test-ai-fix.sh`）。試す対象のスクリプトと分け、どれが試験か一目で分かるようにするためです。
 
 ## ai-implement/
 
@@ -19,7 +19,7 @@
 | [read-issue.sh](ai-implement/read-issue.sh) | `implement`（Claude が動く前） | Issue を読み込む。回答欄が空なら止める |
 | [create-pr.sh](ai-implement/create-pr.sh) | `publish` | 変更を検査し、コミットして PR を作る |
 | [create-followup-issues.sh](ai-implement/create-followup-issues.sh) | `publish`（`create-pr.sh` から） | Claude の報告から確認用の Issue を作る |
-| [test-ai-implement.sh](ai-implement/test-ai-implement.sh) | なし（手元で実行する） | 上の5つと、成果物の検査を試す |
+| [test-ai-implement.sh](ai-implement/tests/test-ai-implement.sh) | なし（手元で実行する） | 上の5つと、成果物の検査を試す |
 
 ## ai-review/
 
@@ -30,7 +30,7 @@
 | [select-pr.sh](ai-review/select-pr.sh) | `select` | 対象の PR と、レビューする必要があるかを調べる |
 | [collect-pr.sh](ai-review/collect-pr.sh) | `review`（Claude が動く前） | 差分、依頼、前の指摘をファイルにまとめる |
 | [post-review.sh](ai-review/post-review.sh) | `publish` | 指摘を、差分の行へのコメントとして書く。承認はしない |
-| [test-ai-review.sh](ai-review/test-ai-review.sh) | なし（CI と手元で実行する） | 上の3つを試す |
+| [test-ai-review.sh](ai-review/tests/test-ai-review.sh) | なし（CI と手元で実行する） | 上の3つを試す |
 
 ## ai-fix/
 
@@ -40,7 +40,7 @@
 | --- | --- | --- |
 | [select-findings.sh](ai-fix/select-findings.sh) | `select` | 返信していない指摘を集め、直すかどうか決める |
 | [apply-fix.sh](ai-fix/apply-fix.sh) | `publish` | 変更を PR のブランチに push し、1件ずつ返信する |
-| [test-ai-fix.sh](ai-fix/test-ai-fix.sh) | なし（CI と手元で実行する） | 上の2つと、`ai-implement.yml` との食い違いを試す |
+| [test-ai-fix.sh](ai-fix/tests/test-ai-fix.sh) | なし（CI と手元で実行する） | 上の2つと、`ai-implement.yml` との食い違いを試す |
 
 ## ci/
 
@@ -49,7 +49,7 @@
 | ファイル | 内容 |
 | --- | --- |
 | [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` の目次への載せ忘れを調べる |
-| [test-ci.sh](ci/test-ci.sh) | 上のスクリプトを試す |
+| [test-ci.sh](ci/tests/test-ci.sh) | 上のスクリプトを試す |
 
 ## ここに出さない処理
 
@@ -60,9 +60,9 @@
 PR を作ると、CI がすべての試験を実行します。手元で試すときは、次のように実行します。`gh` を偽のコマンドに置き換えるので、GitHub には何も書き込みません。数秒で終わります。
 
 ```bash
-bash .github/scripts/ai-implement/test-ai-implement.sh
-bash .github/scripts/ai-review/test-ai-review.sh
-bash .github/scripts/ai-fix/test-ai-fix.sh
-bash .github/scripts/ci/test-ci.sh
+bash .github/scripts/ai-implement/tests/test-ai-implement.sh
+bash .github/scripts/ai-review/tests/test-ai-review.sh
+bash .github/scripts/ai-fix/tests/test-ai-fix.sh
+bash .github/scripts/ci/tests/test-ci.sh
 bash .github/scripts/ci/check-docs.sh
 ```
