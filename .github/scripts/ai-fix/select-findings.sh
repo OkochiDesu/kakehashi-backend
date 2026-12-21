@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PR に付いた、まだ返信していない指摘を集め、Claude に直させるかどうか決める。
+# PR に付いた、まだ返信していない指摘か、PR の CI の失敗を集め、Claude に直させるかどうか決める。
 #
 # 目的
 #   公開のリポジトリでは、知らない人も PR にコメントできる。すべてを Claude に渡すと、悪意のある指示で動くおそれがある。
@@ -7,7 +7,7 @@
 #
 # 全体の流れ
 #
-#   きっかけ: ai-fix.yml の select ジョブ。レビューが送信された後、PR にコメントが書かれた後、PR の番号を指定した手動の実行
+#   きっかけ: ai-fix.yml の select ジョブ。レビューが送信された後、PR にコメントが書かれた後、PR の CI が失敗した後、PR の番号を指定した手動の実行
 #     1. 対象の PR を探す。開いていない、main 向けではない、fork から作られた PR なら、直さない
 #     2. 次のどちらかに当てはまれば、直さないが、人間に理由を知らせる
 #          - kakehashi-ai が作った PR ではない
@@ -17,12 +17,18 @@
 #          - レビューの本文: 持ち主が書いたものと、レビュー役の「差分にない行への指摘」
 #          - PR の会話欄のコメント: 持ち主が書いたもの。人間のアカウントで投稿した Claude の返信（「Claude Code からの返信です。」で始まる）は除く
 #     4. 1件もなければ、直さない。2に当てはまり、1件以上あれば、PR に書く理由（notice）を出す
-#   結果: ステップの出力に go（true か false）、pr、sha、branch と、2のときは notice を書く。
+#   CI の失敗のとき（CI_RUN_ID があるとき）は、3と4の代わりに次を行う
+#     a. 2に当てはまるか、CI の後に新しい push があれば、何も書かずに終わる
+#     b. 失敗したのが、コードを直せば治るステップ（fixable_steps）だけでなければ、直さずに理由（ci_notice）を出す
+#     c. この PR で CI の失敗を直した回数が MAX_CI_FIXES に達していれば、直さずに理由（ci_notice）を出す
+#     d. 失敗したステップと、ログの最後の部分を、1件の指摘にする
+#   結果: ステップの出力に go（true か false）、pr、sha、branch と、2のときは notice、b と c のときは ci_notice を書く。
 #         指摘は $RUNNER_TEMP/findings/ の findings.json（返信に使う）と issue.md（Claude が読む）に書く
 #
 # 使い方: bash .github/scripts/ai-fix/select-findings.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、HEAD_BRANCH（レビューされたブランチ。手動では空）、PR_NUMBER（手動とコメントのとき）と、
-#               GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
+# 使う環境変数: GH_TOKEN、GH_REPO、HEAD_BRANCH（レビューか CI のブランチ。手動では空）、PR_NUMBER（手動とコメントのとき）、
+#               CI の失敗のときだけ CI_RUN_ID、CI_HEAD_SHA、CI_CONCLUSION（CI の実行の番号、版、結果）、MAX_CI_FIXES（直す回数の上限）、
+#               CI_LABEL（人間に知らせるラベルの名前）と、GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
 #
 # 前提
 #   - 設定のファイルの一覧は、apply-fix.sh と同じにする
@@ -62,56 +68,101 @@ else
   fi
 fi
 
-# shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数
-query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    reviewThreads(first: 50, after: $endCursor) {
-      pageInfo { hasNextPage endCursor }
-      nodes { id isResolved path line originalLine
-        comments(first: 100) { nodes { databaseId body author { login __typename } } } }
-    }
-  } }
-}'
-gh api graphql --paginate -f query="$query" -f owner="${GH_REPO%/*}" -f name="${GH_REPO#*/}" -F number="$number" \
-  | jq -s '[.[].data.repository.pullRequest.reviewThreads.nodes[]]' > "$RUNNER_TEMP/threads.json"
-gh api --paginate "repos/${GH_REPO}/pulls/${number}/reviews?per_page=100" | jq -s add > "$RUNNER_TEMP/reviews.json"
-gh api --paginate "repos/${GH_REPO}/issues/${number}/comments?per_page=100" | jq -s add > "$RUNNER_TEMP/comments.json"
+# CI のうち、コードを直せば治るステップ。ci.yml のステップ名を変えたら、ここも直す
+fixable_steps=("Gradle でビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる")
 
-jq -n --arg owner "$GITHUB_REPOSITORY_OWNER" \
-  --slurpfile threads "$RUNNER_TEMP/threads.json" --slurpfile reviews "$RUNNER_TEMP/reviews.json" --slurpfile comments "$RUNNER_TEMP/comments.json" '
-  # 信用する相手だけに役割を付ける。ほかの人のコメントは、Claude に渡さない
-  def role($login; $type):
-    if $type == "User" and $login == $owner then "人間"
-    elif $type == "Bot" and ($login | sub("\\[bot\\]$"; "")) == "kakehashi-reviewer" then "AI レビュー"
-    elif $type == "Bot" and ($login | sub("\\[bot\\]$"; "")) == "kakehashi-ai" then "返信"
-    else null end;
-  # 人間のアカウントで投稿した Claude の返信は、この書き出しで始まる（CLAUDE.md の「GitHub での名前」）
-  def by_claude: .body // "" | startswith("Claude Code からの返信です。");
-  # 返信したレビューの本文とコメントには、目印の HTML コメントが付いている。
-  # apply-fix.sh と、手元の Claude Code（CLAUDE.md の「PR の指摘への対応」）が付ける
-  [$comments[0][] | select(role(.user.login; .user.type) as $r | $r == "返信" or ($r == "人間" and by_claude)) | .body] as $replies
-  | [$replies[] | scan("<!-- ai-fix:review-([0-9]+) -->")[0]] as $answered
-  | [$replies[] | scan("<!-- ai-fix:comment-([0-9]+) -->")[0]] as $answered_comments
-  | [
-      ($threads[0][] | select(.isResolved | not)
-        | . as $thread
-        | [.comments.nodes[] | {id: .databaseId, role: role(.author.login; .author.__typename), body} | select(.role)] as $talk
-        | select(($talk | length) > 0 and $talk[0].role != "返信" and $talk[-1].role != "返信")
-        | {kind: "thread", node: $thread.id, comment: $thread.comments.nodes[0].databaseId, seen: ($thread.comments.nodes | length),
-           human: any($talk[]; .role == "人間"),
-           place: "\($thread.path):\($thread.line // $thread.originalLine // "行は不明")", talk: ($talk | map({role, body}))}),
-      ($reviews[0][] | role(.user.login; .user.type) as $role
-        | select(($role == "人間" and (.state == "COMMENTED" or .state == "CHANGES_REQUESTED") and (.body | test("\\S")))
-            or ($role == "AI レビュー" and (.body | contains("### 差分にない行への指摘"))))
-        | select((.id | tostring) as $id | $answered | index($id) | not)
-        | {kind: "review", review: .id, place: "レビューの本文", talk: [{role: $role, body}]}),
-      ($comments[0][] | role(.user.login; .user.type) as $role
-        | select($role == "人間" and (.body | test("\\S")) and (by_claude | not))
-        | select((.id | tostring) as $id | $answered_comments | index($id) | not)
-        | {kind: "comment", comment: .id, place: "PR のコメント", talk: [{role: $role, body}]})
-    ]
-  | to_entries | map({id: (.key + 1)} + .value)
-' > "$out/findings.json"
+# CI の失敗は直さず、理由を PR に書き、ラベルを付けて人間に知らせる
+ci_notice() { # ci_notice <理由>
+  echo "::notice::CI の失敗を自動では直しません: $1"
+  {
+    echo "go=false"
+    echo "pr=$number"
+    echo "ci_notice<<NOTICE_END"
+    echo "$1"
+    echo
+    echo "失敗した CI: [実行ログ]($ci_url)（版 \`$(cut -c1-7 <<< "$CI_HEAD_SHA")\`）。人間が直して CI が成功すると、ラベル「${CI_LABEL}」は自動で外れます。"
+    echo "NOTICE_END"
+  } >> "$GITHUB_OUTPUT"
+  exit 0
+}
+
+# CI の失敗を、1件の指摘として集める
+collect_ci_failure() {
+  # 設定を変える PR と、人間が作った PR は、手元で直す。CI の結果は PR の画面に出るので、ここでは何も書かない
+  [ -z "$unsupported" ] || skip "CI の失敗を自動で直す PR ではありません"
+  [ "$(get .headRefOid)" = "$CI_HEAD_SHA" ] || skip "CI の後に新しい push がありました"
+  ci_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${CI_RUN_ID}"
+  local failed unfixable tried
+  failed=$(gh run view "$CI_RUN_ID" --json jobs --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name] | unique | .[]')
+  unfixable=$(grep -vxF -f <(printf '%s\n' "${fixable_steps[@]}") <<< "$failed" || true)
+  if [ "$CI_CONCLUSION" != failure ] || [ -z "$failed" ] || [ -n "$unfixable" ]; then
+    ci_notice "CI が、コードを直しても治らない理由で失敗したため、AI では直しません（結果: \`${CI_CONCLUSION}\`、失敗したステップ: $(paste -sd, <<< "${failed:-なし}")）。GitHub Actions の障害やダウンロードの失敗なら、実行ログの「Re-run jobs」でやり直してください。"
+  fi
+  tried=$(gh api --paginate "repos/${GH_REPO}/issues/${number}/comments?per_page=100" \
+    | jq -s '[add[] | select(.user.login == "kakehashi-ai[bot]" and .user.type == "Bot" and (.body | contains("<!-- ai-fix:ci-")))] | length')
+  [ "$tried" -lt "$MAX_CI_FIXES" ] || ci_notice "CI の失敗を、AI がこの PR で${MAX_CI_FIXES}回直しましたが、まだ失敗しています。直せない失敗で利用枠を使い続けないように、自動で直すのをやめました。人間か手元の Claude Code が直してください。"
+  # ログは長いので、失敗に近い最後の部分だけを渡す。各行の先頭のジョブ名、ステップ名、時刻は除く
+  gh run view "$CI_RUN_ID" --log-failed | cut -f3- | sed -E 's/^[0-9]{4}-[0-9-]+T[0-9:.]+Z //' | tail -n 200 > "$RUNNER_TEMP/ci.log"
+  jq -n --argjson run "$CI_RUN_ID" --arg steps "$(paste -sd, <<< "$failed")" --rawfile log "$RUNNER_TEMP/ci.log" \
+    '[{id: 1, kind: "ci", run: $run, place: "CI の失敗",
+       talk: [{role: "CI", body: ("失敗したステップ: " + $steps + "\n\nログの最後の200行:\n\n````\n" + $log + "````")}]}]' > "$out/findings.json"
+}
+
+# PR の行、レビューの本文、会話欄から、返信していない指摘を集める
+collect_findings() {
+  # shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数
+  query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+      reviewThreads(first: 50, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id isResolved path line originalLine
+          comments(first: 100) { nodes { databaseId body author { login __typename } } } }
+      }
+    } }
+  }'
+  gh api graphql --paginate -f query="$query" -f owner="${GH_REPO%/*}" -f name="${GH_REPO#*/}" -F number="$number" \
+    | jq -s '[.[].data.repository.pullRequest.reviewThreads.nodes[]]' > "$RUNNER_TEMP/threads.json"
+  gh api --paginate "repos/${GH_REPO}/pulls/${number}/reviews?per_page=100" | jq -s add > "$RUNNER_TEMP/reviews.json"
+  gh api --paginate "repos/${GH_REPO}/issues/${number}/comments?per_page=100" | jq -s add > "$RUNNER_TEMP/comments.json"
+
+  jq -n --arg owner "$GITHUB_REPOSITORY_OWNER" \
+    --slurpfile threads "$RUNNER_TEMP/threads.json" --slurpfile reviews "$RUNNER_TEMP/reviews.json" --slurpfile comments "$RUNNER_TEMP/comments.json" '
+    # 信用する相手だけに役割を付ける。ほかの人のコメントは、Claude に渡さない
+    def role($login; $type):
+      if $type == "User" and $login == $owner then "人間"
+      elif $type == "Bot" and ($login | sub("\\[bot\\]$"; "")) == "kakehashi-reviewer" then "AI レビュー"
+      elif $type == "Bot" and ($login | sub("\\[bot\\]$"; "")) == "kakehashi-ai" then "返信"
+      else null end;
+    # 人間のアカウントで投稿した Claude の返信は、この書き出しで始まる（CLAUDE.md の「GitHub での名前」）
+    def by_claude: .body // "" | startswith("Claude Code からの返信です。");
+    # 返信したレビューの本文とコメントには、目印の HTML コメントが付いている。
+    # apply-fix.sh と、手元の Claude Code（CLAUDE.md の「PR の指摘への対応」）が付ける
+    [$comments[0][] | select(role(.user.login; .user.type) as $r | $r == "返信" or ($r == "人間" and by_claude)) | .body] as $replies
+    | [$replies[] | scan("<!-- ai-fix:review-([0-9]+) -->")[0]] as $answered
+    | [$replies[] | scan("<!-- ai-fix:comment-([0-9]+) -->")[0]] as $answered_comments
+    | [
+        ($threads[0][] | select(.isResolved | not)
+          | . as $thread
+          | [.comments.nodes[] | {id: .databaseId, role: role(.author.login; .author.__typename), body} | select(.role)] as $talk
+          | select(($talk | length) > 0 and $talk[0].role != "返信" and $talk[-1].role != "返信")
+          | {kind: "thread", node: $thread.id, comment: $thread.comments.nodes[0].databaseId, seen: ($thread.comments.nodes | length),
+             human: any($talk[]; .role == "人間"),
+             place: "\($thread.path):\($thread.line // $thread.originalLine // "行は不明")", talk: ($talk | map({role, body}))}),
+        ($reviews[0][] | role(.user.login; .user.type) as $role
+          | select(($role == "人間" and (.state == "COMMENTED" or .state == "CHANGES_REQUESTED") and (.body | test("\\S")))
+              or ($role == "AI レビュー" and (.body | contains("### 差分にない行への指摘"))))
+          | select((.id | tostring) as $id | $answered | index($id) | not)
+          | {kind: "review", review: .id, place: "レビューの本文", talk: [{role: $role, body}]}),
+        ($comments[0][] | role(.user.login; .user.type) as $role
+          | select($role == "人間" and (.body | test("\\S")) and (by_claude | not))
+          | select((.id | tostring) as $id | $answered_comments | index($id) | not)
+          | {kind: "comment", comment: .id, place: "PR のコメント", talk: [{role: $role, body}]})
+      ]
+    | to_entries | map({id: (.key + 1)} + .value)
+  ' > "$out/findings.json"
+}
+
+if [ -n "${CI_RUN_ID:-}" ]; then collect_ci_failure; else collect_findings; fi
 
 count=$(jq length "$out/findings.json")
 [ "$count" -gt 0 ] || skip "返信していない指摘がありません"

@@ -13,6 +13,7 @@
 | [infra-0005](infra-0005-ai-fix.md) | PR の指摘には、レビューの送信をきっかけに Claude が自動で対応する | 承認 |
 | [infra-0006](infra-0006-jdk-spring-boot-versions.md) | JDK は最新の LTS（Temurin 25）にし、Spring Boot は最新の安定版（4.2.1）から始める | 承認 |
 | [infra-0007](infra-0007-ai-fix-pr-comment.md) | PR の会話欄に持ち主が書いたコメントでも、自動修正を始める | 承認 |
+| [infra-0008](infra-0008-ai-fix-ci-failure.md) | PR の CI が失敗したら、Claude が自動で直す。直さないときはラベルで知らせる | 承認 |
 
 ## ファイル名
 

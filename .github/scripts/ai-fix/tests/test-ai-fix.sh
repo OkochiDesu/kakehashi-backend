@@ -45,6 +45,8 @@ case "$*" in
   *"/files?"*) cat "$WORK/files.json" ;;
   *"/reviews?"*) cat "$WORK/reviews.json" ;;
   *"/issues/7/comments?"*) cat "$WORK/comments.json" ;;
+  "run view 900 --json jobs --jq"*) jq -r "${@: -1}" "$WORK/jobs.json" ;;
+  "run view 900 --log-failed") cat "$WORK/ci-raw.log" ;;
   "api graphql --paginate"*) cat "$WORK/threads.json" ;;
   *totalCount*) echo "${NOW:-2}" ;;
   *resolveReviewThread*) echo ">>> resolve ${*: -1}" >> "$WORK/log" ;;
@@ -140,6 +142,46 @@ check "対応する PR では、理由を出さない（出力）" "" "$(notice)
 pr '.isCrossRepository = true'; selected "fork の PR には対応しない" false 0 workflow_dispatch
 pr '.state = "MERGED"'; selected "閉じた PR には対応しない" false 0 workflow_dispatch
 
+echo "--- CI の失敗を集める"
+# 偽の CI の実行。jobs.json の失敗したステップと、ci-raw.log のログを返す
+jobs() { printf '%s\n' "$@" | jq -R 'split(":") | {name: .[0], conclusion: .[1]}' | jq -s '{jobs: [{steps: .}]}' > "$work/jobs.json"; }
+printf 'check\tGradle でビルドとテストを行う\t2026-12-21T01:02:03.4567890Z > Task :test FAILED\ncheck\tGradle でビルドとテストを行う\t2026-12-21T01:02:04.0000000Z BUILD FAILED\n' > "$work/ci-raw.log"
+ci_selected() { # ci_selected <説明> <期待する go> <期待する件数> [CI の結果] [CI の版]
+  CI_RUN_ID=900 CI_CONCLUSION="${4:-failure}" CI_HEAD_SHA="${5:-new}" MAX_CI_FIXES=2 CI_LABEL=AIで直せない selected "$1" "$2" "$3"
+}
+ci_notice() { sed -n '/^ci_notice<<NOTICE_END$/,/^NOTICE_END$/p' "$GITHUB_OUTPUT" | sed '1d;$d'; }
+fixes() { # fixes <kakehashi-ai が CI の失敗に返信した回数> : 知らない人が書いた目印も1件まぜる
+  jq -n --argjson n "$1" '[range($n) | {id: ., body: "x <!-- ai-fix:ci-\(.) -->", user: {login: "kakehashi-ai[bot]", type: "Bot"}}]
+    + [{id: 99, body: "<!-- ai-fix:ci-1 -->", user: {login: "stranger", type: "User"}}]' > "$work/comments.json"
+}
+pr; files src/a.kt; fixes 0; jobs "リポジトリを取得する:success" "Gradle でビルドとテストを行う:failure"
+ci_selected "ビルドとテストの失敗を、1件の指摘として集める" true 1
+check "CI の実行の番号と、場所を付けて渡す" "ci/900/CI の失敗" "$(jq -r '.[0] | "\(.kind)/\(.run)/\(.place)"' "$work/tmp/findings/findings.json")"
+check "ログから、ジョブ名、ステップ名、時刻を除く" "> Task :test FAILED,BUILD FAILED" "$(grep -E '^(> Task|BUILD)' "$work/tmp/findings/issue.md" | paste -sd,)"
+check "失敗したステップを書く" 1 "$(grep -c '^\*\*CI\*\*: 失敗したステップ: Gradle でビルドとテストを行う$' "$work/tmp/findings/issue.md")"
+check "直すときは、理由を出さない" "" "$(ci_notice)"
+jobs "Gradle でビルドとテストを行う:failure" "文書のリンク切れと、目次への載せ忘れを調べる:failure"; ci_selected "直せるステップが2つ失敗しても、直す" true 1
+jobs "JDK を入れる:failure" "Gradle でビルドとテストを行う:skipped"; ci_selected "コードのせいではないステップの失敗は直さない" false 0
+check "コードのせいではない失敗は、理由とステップと実行ログを PR に書く" "true/true/true" "$(ci_notice | grep -q '治らない理由' && echo true)/$(ci_notice | grep -q 'JDK を入れる' && echo true)/$(ci_notice | grep -qF 'actions/runs/900' && echo true)"
+jobs "Gradle でビルドとテストを行う:failure" "JDK を入れる:failure"; ci_selected "直せないステップがまざっていれば直さない" false 0
+jobs "Gradle でビルドとテストを行う:failure"; ci_selected "時間切れは直さない" false 0 timed_out
+check "時間切れは、理由を PR に書く" true "$(ci_notice | grep -q 'timed_out' && echo true)"
+jobs; ci_selected "ジョブが始まらなかった失敗は直さない" false 0 startup_failure
+jobs "Gradle でビルドとテストを行う:failure"; fixes 1; ci_selected "1回直した後も、もう1回直す" true 1
+fixes 2; ci_selected "2回直したら、もう直さない" false 0
+check "上限に達したら、人間に頼むことを PR に書く" true "$(ci_notice | grep -q '2回直しましたが' && echo true)"
+fixes 0; ci_selected "CI の後に push があれば、何もしない" false 0 failure older
+check "CI の後に push があれば、理由を出さない" "" "$(ci_notice)"
+files .github/a; ci_selected "設定を変える PR では、CI の失敗を直さない" false 0
+check "設定を変える PR では、CI について何も書かない" "/" "$(ci_notice)/$(notice)"
+files src/a.kt; pr '.author.login = "owner"'; ci_selected "人間が作った PR では、CI の失敗を直さない" false 0
+check "人間が作った PR では、CI について何も書かない" "/" "$(ci_notice)/$(notice)"
+pr; echo '[]' > "$work/comments.json"
+missing=""
+for step in "Gradle でビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる"; do grep -qF -- "- name: $step" "$workflows/ci.yml" || missing="$missing $step"; done
+check "直せるステップの名前が、ci.yml にある" "" "$missing"
+check "試験の直せるステップの名前が、select-findings.sh と同じ" 1 "$(grep -cF 'fixable_steps=("Gradle でビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる")' "$scripts/select-findings.sh")"
+
 echo "--- push と返信"
 git init -q --bare "$work/origin.git"; git init -q -b main "$work/repo"; cd "$work/repo" || exit 1
 git remote add origin "$work/origin.git"; git -C "$work/origin.git" config uploadpack.allowAnySHA1InWant true
@@ -151,10 +193,10 @@ echo y > .github/x; save; cp "$work/tmp/handoff/changes.patch" "$work/config.pat
 git switch -q main
 mkdir -p "$work/tmp/findings"
 jq -n '[{id: 1, kind: "thread", node: "T1", comment: 101, seen: 1, human: true}, {id: 2, kind: "thread", node: "T2", comment: 102, seen: 1, human: false},
-  {id: 3, kind: "thread", node: "T3", comment: 103, seen: 1, human: false}, {id: 4, kind: "review", review: 55}, {id: 5, kind: "comment", comment: 66}]' > "$work/tmp/findings/findings.json"
+  {id: 3, kind: "thread", node: "T3", comment: 103, seen: 1, human: false}, {id: 4, kind: "review", review: 55}, {id: 5, kind: "comment", comment: 66}, {id: 6, kind: "ci", run: 900}]' > "$work/tmp/findings/findings.json"
 result() { # result [変える項目（jq の式）]
   jq -n '{commit_type: "docs", commit_message: "説明を直す", replies: [{id: 1, action: "fixed", body: "@someone 直した"}, {id: 2, action: "fixed", body: "b"},
-    {id: 3, action: "declined", body: "理由"}, {id: 4, action: "question", body: "どちら"}, {id: 5, action: "replied", body: "答え"}, {id: 99, action: "fixed", body: "宛先なし"}]}' | jq "${1:-.}" > "$work/tmp/handoff/result.json"
+    {id: 3, action: "declined", body: "理由"}, {id: 4, action: "question", body: "どちら"}, {id: 5, action: "replied", body: "答え"}, {id: 6, action: "fixed", body: "テストを直した"}, {id: 99, action: "fixed", body: "宛先なし"}]}' | jq "${1:-.}" > "$work/tmp/handoff/result.json"
 }
 apply() { # apply <説明> <期待する終了コード> <patch>
   : > "$work/log"; git push -qf origin "$HEAD_SHA:refs/heads/feat/a"
@@ -177,6 +219,7 @@ check "直さない指摘に、理由を書く" あり "$(has "comments/103/repl
 check "本文の指摘には、目印を付けて返信する" あり "$(has "<!-- ai-fix:review-55 -->")"
 check "会話欄のコメントには、目印を付け、ファイルの変更がないと書いて返信する" "あり/あり" "$(has "<!-- ai-fix:comment-66 -->")/$(has "[コメント](#issuecomment-66)への返信です。")"
 check "答えただけの返信には、ファイルの変更がないと書く" 1 "$(grep -c '^\*\*ファイルの変更はありません。\*\*' "$work/log")"
+check "CI の失敗には、実行ログへのリンクと、直した回数を数える目印を付けて返信する" "あり/あり/あり" "$(has "<!-- ai-fix:ci-900 -->")/$(has "[CI の失敗](https://github.com/owner/r/actions/runs/900)への対応です。")/$(has "テストを直した")"
 check "集めていない番号への返信は使わない" なし "$(has 宛先なし)"
 check "人への通知を止める" なし "$(has @someone)"
 NOW=3 apply "直している間にコメントが増えても続ける" 0 "$work/good.patch"
@@ -187,7 +230,7 @@ check "変更がないのに「対応しました」と書かない" "なし/な
 result '.commit_type = "x" | .commit_message = "a\nCloses #1 @b"'; apply "メッセージの形が違っても続ける" 0 "$work/good.patch"
 check "種類を fix にし、1行にして、記号を除く" "fix: a Closes 1 b" "$(pushed log -1 --format=%B feat/a | sed '/^$/d')"
 result '.replies = []'; apply "返信の中身がなくても続ける" 0 "$work/good.patch"
-check "確かめられなかったことを、全件に書く" 5 "$(grep -c "確かめられませんでした" "$work/log")"
+check "確かめられなかったことを、全件に書く" 6 "$(grep -c "確かめられませんでした" "$work/log")"
 result; FAIL_REPLY=repos/owner/r/pulls/7/comments/101/replies apply "返信に失敗したら、最後に失敗にする" 1 "$work/good.patch"
 check "失敗しても、残りに返信する" "あり/あり" "$(has comments/103/)/$(has ai-fix:review-55)"
 apply "設定の変更が含まれていれば止める" 1 "$work/config.patch"
