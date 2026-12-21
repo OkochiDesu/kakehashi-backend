@@ -47,6 +47,8 @@ AI に任せる範囲を広げてよいかを、感覚ではなく記録と数�
   - 設定を含む PR（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）は、AI だけではマージできないようにする。判定は PR から書き換えられないよう、`main` にあるワークフローで行う
 - [ ] CI の失敗を AI が直す仕組み（`ai-fix.yml`、[infra-0008](adr/infra-0008-ai-fix-ci-failure.md)）を、実際に CI が失敗した PR で動かし、直して push すること、上限とラベルが働くことを確認する
 - [ ] 「PR_確認待ち」ラベル（`pr-ready.yml`、[infra-0009](adr/infra-0009-pr-ready-label.md)）が、実際の PR で、CI と AI レビューと指摘への返信が終わった後に付き、push で外れることを確認する
+  - 下書きを解除したとき、CI、AI レビュー、ラベルの順に動くこと
+  - Dependabot の PR にも、AI レビューを待たずに付くこと（`pull_request_target` の書き込みの権限を含む）
 - [ ] 設定とビジネスロジックが混ざった PR を CI で見つける
   - 分けるには PR を作り直す必要があるため、自動で直す対象に含めるのは、ビルド・テストの修正が安定してからにする
 - [ ] `mise` 本体のバージョンや Claude Code インストーラ（`curl | sh`）のバージョン固定

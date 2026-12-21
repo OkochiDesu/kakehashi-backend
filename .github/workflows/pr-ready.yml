@@ -36,9 +36,10 @@ on:
 # 権限はジョブごとに、必要な分だけ付ける
 permissions: {}
 
-# 毎回すべての PR を調べ直すので、新しい実行が始まったら古い方は止めてよい
+# 毎回すべての PR を調べ直すので、新しい実行が始まったら古い方は止めてよい。
+# ただし、PR ではない Issue へのコメントは調べずに終わるので、別のグループにして、動いている実行を止めない
 concurrency:
-  group: pr-ready
+  group: ${{ github.event_name == 'issue_comment' && !github.event.issue.pull_request && format('pr-ready-skip-{0}', github.run_id) || 'pr-ready' }}
   cancel-in-progress: true
 
 jobs:

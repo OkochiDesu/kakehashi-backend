@@ -65,7 +65,7 @@ done
 check "ラベルを付けるときは、理由に CLAUDE.md を挙げる" true "$(run check-before-post.sh 'gh issue edit 5 --add-label "Issue_Workflows実行依頼"' > /dev/null; reason | grep -q 'ラベルは人間が付けます' && echo true)"
 for command in \
   'gh issue list -l "Issue_Workflows実行依頼"' \
-  'gh issue edit 5 --add-label "Issue_確認待ち" --remove-label 01_作業中' \
+  'gh issue edit 5 --add-label "Issue_確認待ち" --remove-label Issue_作成中' \
   'gh run list --workflow ai-implement.yml' \
   'gh workflow run ai-review.yml -f pr_number=35' \
   'gh workflow run "ai-review.yml"' \
