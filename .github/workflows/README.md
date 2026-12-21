@@ -1,6 +1,6 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。10あります。
+GitHub Actions のワークフロー本体。11あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ GitHub Actions のワークフロー本体。10あります。
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
 | [pr-ready.yml](pr-ready.yml) | PR への push / CI、AI レビュー、自動修正、レビューの送信の終了 / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
+| [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 
 ## ai-implement.yml
 
@@ -214,6 +215,20 @@ push すると、新しい版の CI がまだないので外れます。CI、AI 
 - **AI レビューが動かない版には付かない。** AI レビューは、持ち主か `kakehashi-ai` が動かした CI の後にだけ動きます（`ai-review.yml`）。ほかの人が push した版には、持ち主が CI をやり直すか push するまで付きません。今は持ち主だけが push する運用なので、この制約を残します。
 - **PR ではない Issue へのコメントでは、動いている実行を止めない。** 調べる PR がないので、すぐに終わる実行が、ほかのきっかけで動いていた判定を止めないようにします。
 - **Claude は動かさない。** Claude の利用枠は使いません。
+
+## sync-labels.yml
+
+GitHub のラベルを、[.github/labels.yml](../labels.yml) の一覧に合わせます（[ADR infra-0010](../../docs/adr/infra-0010-labels-as-code.md)）。ラベルの名前はワークフローとスクリプトが使うので、ラベルもコードと同じ PR で変え、マージした時点でそろうようにします。
+
+| きっかけ | 動くジョブ | すること |
+| --- | --- | --- |
+| `.github/labels.yml` かこのワークフローを変える PR | `dry-run` | 作る、直す、名前を変える、消すラベルを、実行ログに出す。ラベルは変えない |
+| その `main` への push、手動の実行 | `sync` | 一覧のとおりに、ラベルを作る、直す、名前を変える。一覧にないラベルは消す |
+
+- **一覧にないラベルは消す。** 一覧が GitHub のラベルのすべてを表すようにするためです。GitHub の画面で作ったラベルも消えるので、ラベルは一覧に足します。Dependabot が付けるラベル（dependencies、github_actions）も、一覧に書いています。
+- **名前を変えるときは、前の名前を `from_name` に書く。** 作り直さずに名前を変えるので、付いている Issue と PR からラベルが外れません。名前を変えた後、次の PR で `from_name` を消します。
+- **コードの中の名前は、CI で一覧と比べる。** [test-sync-labels.sh](../scripts/sync-labels/tests/test-sync-labels.sh) が、ワークフロー、スクリプト、文書の中のラベルの名前がすべて一覧にあるかと、Issue の状態の並びが `set-status.sh` と同じかを調べます。
+- **Action は [crazy-max/ghaction-github-labeler](https://github.com/crazy-max/ghaction-github-labeler) を使う。** 一覧は、Action が GitHub の API で読むので、リポジトリは取得しません。
 
 ## toolchain-check.yml
 

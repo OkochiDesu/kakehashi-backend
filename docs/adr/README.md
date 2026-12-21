@@ -15,6 +15,7 @@
 | [infra-0007](infra-0007-ai-fix-pr-comment.md) | PR の会話欄に持ち主が書いたコメントでも、自動修正を始める | 承認 |
 | [infra-0008](infra-0008-ai-fix-ci-failure.md) | PR の CI が失敗したら、Claude が自動で直す。直さないときはラベルで知らせる | 承認 |
 | [infra-0009](infra-0009-pr-ready-label.md) | 人間がレビューしてよい PR にラベルを付け、ラベルの名前は Issue_ と PR_ で始める | 承認 |
+| [infra-0010](infra-0010-labels-as-code.md) | GitHub のラベルを .github/labels.yml で管理し、一覧にないラベルは消す | 承認 |
 
 ## ファイル名
 

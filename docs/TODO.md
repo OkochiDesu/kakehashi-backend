@@ -49,6 +49,7 @@ AI に任せる範囲を広げてよいかを、感覚ではなく記録と数�
 - [ ] 「PR_確認待ち」ラベル（`pr-ready.yml`、[infra-0009](adr/infra-0009-pr-ready-label.md)）が、実際の PR で、CI と AI レビューと指摘への返信が終わった後に付き、push で外れることを確認する
   - 下書きを解除したとき、CI、AI レビュー、ラベルの順に動くこと
   - Dependabot の PR にも、AI レビューを待たずに付くこと（`pull_request_target` の書き込みの権限を含む）
+- [ ] ラベルの一覧（`sync-labels.yml`、[infra-0010](adr/infra-0010-labels-as-code.md)）を main に入れた後、GitHub が最初に作った10個のラベルが消え、一覧の9個が残ることを確認する
 - [ ] 設定とビジネスロジックが混ざった PR を CI で見つける
   - 分けるには PR を作り直す必要があるため、自動で直す対象に含めるのは、ビルド・テストの修正が安定してからにする
 - [ ] `mise` 本体のバージョンや Claude Code インストーラ（`curl | sh`）のバージョン固定

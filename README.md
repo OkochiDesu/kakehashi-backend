@@ -112,7 +112,7 @@ flowchart TD
 
 ### Issue の状態
 
-状態は、次の5つのラベルで表します。「Workflows」は GitHub Actions の自動実装のことです。どの Issue も、登録しただけでは実装は始まりません。**「Issue_Workflows実行依頼」を付けると始まります。** 進む順番は、次の図のとおりです。
+状態は、次の5つのラベルで表します。「Workflows」は GitHub Actions の自動実装のことです。どの Issue も、登録しただけでは実装は始まりません。**「Issue_Workflows実行依頼」を付けると始まります。** 進む順番は、次の図のとおりです。ラベルは [.github/labels.yml](.github/labels.yml) で管理し、GitHub の画面では作りません。
 
 ```mermaid
 stateDiagram-v2

@@ -11,8 +11,10 @@ CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付ける�
 │   ├── ai-fix.yml               PR の指摘を Claude が直し、返信する
 │   ├── ci.yml                   すべての PR で、スクリプト、ワークフロー、文書を検査する
 │   ├── label-new-issue.yml      人間が登録した Issue を「Issue_作成中」にする
+│   ├── sync-labels.yml          GitHub のラベルを labels.yml の一覧に合わせる
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
 ├── actionlint.yaml            ワークフローの検査で、対象から外すもの
+├── labels.yml                 リポジトリのラベルの一覧（sync-labels.yml が GitHub に合わせる）
 ├── dependabot.yml             外部の Action の更新を月1回調べる設定
 ├── actions/setup-toolchain/   ワークフローが共有する「JDKを入れる」処理
 ├── scripts/                   ワークフローが呼び出すシェルスクリプト（ワークフローごとにフォルダを分ける）

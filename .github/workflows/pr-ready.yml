@@ -15,7 +15,7 @@
 #     2. PR ごとに、レビューしてよいかを調べ、ラベルを付け外しする … scripts/pr-ready/update-pr-ready.sh
 #
 # 前提
-#   - ラベル「PR_確認待ち」は、リポジトリに作っておく
+#   - ラベル「PR_確認待ち」は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - REVIEWER、MAX_REVIEWS、MANUAL_MARKER は ai-review.yml と同じ値にする（食い違いは test-pr-ready.sh が見つける）
 #   - きっかけのワークフローの名前（CI、AI review、AI fix、Review submitted）を変えるときは、ここも直す
 
