@@ -13,7 +13,7 @@
 #     2. actionlint を用意する
 #     3. ワークフローの書き方を調べる     … 対象から外したものは .github/actionlint.yaml
 #     4. シェルスクリプトの書き方を調べる … shellcheck
-#     5. スクリプトの試験を行う           … scripts/ の test-*.sh
+#     5. スクリプトの試験を行う           … scripts/ と .claude/hooks/ の test-*.sh
 #     6. 文書のリンク切れと、目次への載せ忘れを調べる … scripts/ci/check-docs.sh
 #
 # 前提
@@ -78,7 +78,7 @@ jobs:
             echo "::group::$test"
             bash "$test" || { status=1; echo "::error::試験に失敗しました: $test"; }
             echo "::endgroup::"
-          done < <(git ls-files -- '.github/scripts/**/test-*.sh')
+          done < <(git ls-files -- '.github/scripts/**/test-*.sh' '.claude/hooks/test-*.sh')
           exit "$status"
 
       - name: 文書のリンク切れと、目次への載せ忘れを調べる
