@@ -1,4 +1,4 @@
-# 人間が Issue を登録すると、最初の状態「01_作成中」にする。
+# 人間が Issue を登録すると、最初の状態「Issue_作成中」にする。
 #
 # 目的
 #   状態のない Issue があると、書きかけなのか、確認を待っているのかが一覧で分からない。
@@ -10,12 +10,12 @@
 #     │
 #   [label]  ラベルを付ける。権限は、コードの読み取りと Issue の書き込み
 #     1. リポジトリを取得する
-#     2. 状態のラベルがなければ「01_作成中」を付ける … scripts/ai-implement/set-status.sh
+#     2. 状態のラベルがなければ「Issue_作成中」を付ける … scripts/ai-implement/set-status.sh
 #
 # 前提
-#   - 「01_作成中」は、人間が Issue の内容を書いている途中という意味
-#   - AI が登録する Issue は対象外。内容を書き終えているので、登録するときに「02_確認待ち」を付ける
-#   - 実装は始まらない。始めるのは「03_Workflows実行依頼」ラベル（ai-implement.yml）
+#   - 「Issue_作成中」は、人間が Issue の内容を書いている途中という意味
+#   - AI が登録する Issue は対象外。内容を書き終えているので、登録するときに「Issue_確認待ち」を付ける
+#   - 実装は始まらない。始めるのは「Issue_Workflows実行依頼」ラベル（ai-implement.yml）
 
 name: Label new issue
 
@@ -47,9 +47,9 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: 状態のラベルがなければ「01_作成中」を付ける
+      - name: 状態のラベルがなければ「Issue_作成中」を付ける
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: bash .github/scripts/ai-implement/set-status.sh --if-none "01_作成中"
+        run: bash .github/scripts/ai-implement/set-status.sh --if-none "Issue_作成中"

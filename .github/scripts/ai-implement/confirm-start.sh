@@ -7,7 +7,7 @@
 #
 # 全体の流れ
 #
-#   きっかけ: ai-implement.yml の start ジョブ。ラベルを「04_Workflows実行中」に変える前
+#   きっかけ: ai-implement.yml の start ジョブ。ラベルを「Issue_Workflows実行中」に変える前
 #     1. この Issue から作った PR が開いていれば、始めずに Issue で知らせる
 #     2. ラベルで始まったときは少し待ち、その間に人間がラベルを外していれば、始めない
 #   結果: ステップの出力 go に true か false を書く
@@ -25,7 +25,7 @@ if [ -n "$pr_url" ]; then
   gh issue comment "$ISSUE_NUMBER" --body "この Issue から作った PR が開いているため、実装を始めませんでした: ${pr_url}
 
 作り直すときは、先にその PR を閉じてから、「${START_LABEL}」ラベルをもう一度付けてください。"
-  bash "$(dirname "$0")/set-status.sh" "05_PR作成済み"
+  bash "$(dirname "$0")/set-status.sh" "Issue_PR作成済み"
   exit 0
 fi
 

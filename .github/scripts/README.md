@@ -60,6 +60,15 @@
 | [check-human-tasks.sh](human-tasks/check-human-tasks.sh) | PR の本文の「マージ前に人間がすること」に、チェックの付いていない作業がないか調べる |
 | [test-human-tasks.sh](human-tasks/tests/test-human-tasks.sh) | 上のスクリプトを試す |
 
+## pr-ready/
+
+[pr-ready.yml](../workflows/pr-ready.yml) が使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [update-pr-ready.sh](pr-ready/update-pr-ready.sh) | 開いている PR を調べ、人間がレビューしてよい PR に、ラベル「PR_確認待ち」を付ける（複数の PR に付く）。条件を満たさなくなった PR からは外す |
+| [test-pr-ready.sh](pr-ready/tests/test-pr-ready.sh) | 上のスクリプトと、`ai-review.yml` との食い違いを試す |
+
 ## report-failures/
 
 [report-failures.yml](../workflows/report-failures.yml) が使います。

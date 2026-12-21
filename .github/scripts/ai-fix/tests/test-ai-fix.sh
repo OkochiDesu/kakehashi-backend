@@ -24,7 +24,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 export GH_REPO=owner/r GITHUB_REPOSITORY_OWNER=owner PR_NUMBER=7 HEAD_BRANCH=feat/a WORK="$work" RUNNER_TEMP="$work/tmp" GITHUB_OUTPUT="$work/output"
-export GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=owner/r GITHUB_RUN_ID=1 CI_LABEL=AIで直せない
+export GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=owner/r GITHUB_RUN_ID=1 CI_LABEL=PR_AI対応不可
 mkdir -p "$work/bin" "$work/tmp/handoff"
 failures=0
 # このファイル自体が検査に掛からないように、分けて書く
@@ -148,7 +148,7 @@ echo "--- CI の失敗を集める"
 jobs() { printf '%s\n' "$@" | jq -R 'split(":") | {name: .[0], conclusion: .[1]}' | jq -s '{jobs: [{steps: .}]}' > "$work/jobs.json"; }
 printf 'check\tGradle でビルドとテストを行う\t2026-12-21T01:02:03.4567890Z > Task :test FAILED\ncheck\tGradle でビルドとテストを行う\t2026-12-21T01:02:04.0000000Z BUILD FAILED\n' > "$work/ci-raw.log"
 ci_selected() { # ci_selected <説明> <期待する go> <期待する件数> [CI の結果] [CI の版]
-  CI_RUN_ID=900 CI_CONCLUSION="${4:-failure}" CI_HEAD_SHA="${5:-new}" MAX_CI_FIXES=2 CI_LABEL=AIで直せない selected "$1" "$2" "$3"
+  CI_RUN_ID=900 CI_CONCLUSION="${4:-failure}" CI_HEAD_SHA="${5:-new}" MAX_CI_FIXES=2 CI_LABEL=PR_AI対応不可 selected "$1" "$2" "$3"
 }
 ci_notice() { sed -n '/^ci_notice<<NOTICE_END$/,/^NOTICE_END$/p' "$GITHUB_OUTPUT" | sed '1d;$d'; }
 fixes() { # fixes <kakehashi-ai が CI の失敗に返信した回数> : 知らない人が書いた目印も1件まぜる
@@ -228,7 +228,7 @@ NOW=3 apply "直している間にコメントが増えても続ける" 0 "$work
 check "コメントが増えた指摘は、解決済みにしない" "なし/あり" "$(has ">>> resolve")/$(has "comments/102/")"
 : > "$work/empty"; apply "変更がなければ、返信だけする" 0 "$work/empty"
 check "変更がないときは push しない" "$HEAD_SHA" "$(pushed rev-parse feat/a)"
-check "CI の失敗を直さなかったら、ラベルを付ける" あり "$(has ">>> pr edit 7 --add-label AIで直せない")"
+check "CI の失敗を直さなかったら、ラベルを付ける" あり "$(has ">>> pr edit 7 --add-label PR_AI対応不可")"
 check "変更がないのに「対応しました」と書かない" "なし/なし" "$(has "**対応しました**")/$(has ">>> resolve")"
 result '.commit_type = "x" | .commit_message = "a\nCloses #1 @b"'; apply "メッセージの形が違っても続ける" 0 "$work/good.patch"
 check "種類を fix にし、1行にして、記号を除く" "fix: a Closes 1 b" "$(pushed log -1 --format=%B feat/a | sed '/^$/d')"
