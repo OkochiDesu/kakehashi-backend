@@ -1,6 +1,6 @@
 # GitHub Actions の仕組みと、トークンの守り方
 
-- 最後に確認した日: 2026-12-20
+- 最後に確認した日: 2026-12-21
 
 ## ワークフローと Action
 
@@ -34,7 +34,7 @@ uses: anthropics/claude-code-action@v1
 | 作者 | 指定 | 今使っているもの |
 | --- | --- | --- |
 | GitHub（`actions/`）と Anthropic（`anthropics/`） | ラベル | `actions/checkout`、`actions/upload-artifact`、`actions/download-artifact`、`actions/create-github-app-token`、`anthropics/claude-code-action` |
-| そのほか（個人、OSS、ベンチャーなど） | コミット ID。後ろに版をコメントで書く | `jdx/mise-action`、`devcontainers/ci` |
+| そのほか（個人、OSS、ベンチャーなど） | コミット ID。後ろに版をコメントで書く | `jdx/mise-action`、`devcontainers/ci`、`marocchino/sticky-pull-request-comment` |
 
 ```yaml
 uses: <作者>/<リポジトリの名前>@<40桁のコミット ID> # v4.0.0
