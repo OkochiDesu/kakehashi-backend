@@ -10,7 +10,7 @@
 #
 #   きっかけ: PR の作成、PR への push、PR の本文の編集
 #     │
-#   [human-tasks]  作業が残っていないか調べる。Claude は動かさない。権限はない
+#   [human-tasks]  作業が残っていないか調べる。Claude は動かさない。権限は読み取りだけ
 #     1. リポジトリを取得する
 #     2. 本文の「マージ前に人間がすること」に、チェックのない項目があれば失敗する … scripts/human-tasks/check-human-tasks.sh
 #
