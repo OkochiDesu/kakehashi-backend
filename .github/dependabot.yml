@@ -1,4 +1,4 @@
-# 外部の Action の新しい版を月1回調べ、更新を1つの PR にまとめる
+# 外部の Action と、Gradle の依存関係（ライブラリとプラグイン）の新しい版を月1回調べ、種類ごとに更新を1つの PR にまとめる
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -13,3 +13,17 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    # Action と同じ理由で、7日待つ
+    cooldown:
+      default-days: 7
+    groups:
+      gradle:
+        patterns: ["*"]
+    # 既定のラベルの名前は未確認。.github/labels.yml にないラベルは sync-labels.yml が消すので、一覧にあるものだけを指定する
+    labels:
+      - dependencies

@@ -16,7 +16,7 @@ CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付ける�
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
 ├── actionlint.yaml            ワークフローの検査で、対象から外すもの
 ├── labels.yml                 リポジトリのラベルの一覧（sync-labels.yml が GitHub に合わせる）
-├── dependabot.yml             外部の Action の更新を月1回調べる設定
+├── dependabot.yml             外部の Action と Gradle の依存関係の更新を月1回調べる設定
 ├── actions/setup-toolchain/   ワークフローが共有する「JDKを入れる」処理
 ├── scripts/                   ワークフローが呼び出すシェルスクリプト（ワークフローごとにフォルダを分ける）
 └── ISSUE_TEMPLATE/ai-task.yml  AI に作業を頼むときのIssueフォーム
