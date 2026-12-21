@@ -63,7 +63,7 @@ flowchart TD
 | 自分の指摘が直った | 確かめて「Resolve conversation」を押す |
 | 確認用の Issue（「要確認:」）ができた | 対応するなら、回答欄にチェックを付けて「03_Workflows実行依頼」ラベルを付ける。対応しないなら閉じる |
 
-設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）を変える PR の指摘は、自動では直しません。手元の Claude Code に頼みます。PR の会話欄に直接書いたコメントにも、自動では対応しません（条件の詳細: [.github/workflows/README.md](.github/workflows/README.md)）。
+設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）を変える PR の指摘は、自動では直しません。そのときは理由を PR のコメントで知らせるので、手元の Claude Code に頼みます。PR の会話欄に直接書いたコメントにも、自動では対応しません（条件の詳細: [.github/workflows/README.md](.github/workflows/README.md)）。
 
 影響の小さい PR を AI がマージする仕組みは、まだありません（[docs/TODO.md](docs/TODO.md)）。
 

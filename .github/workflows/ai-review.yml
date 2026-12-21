@@ -16,8 +16,9 @@
 #   [review]   Claude がレビューする。権限は読み取りだけ
 #     1. main と、PR の版を別々に取得する
 #     2. レビューの材料を集める                         … scripts/ai-review/collect-pr.sh
-#     3. Claude がレビューする。使えるのはファイルを読む道具だけ
-#     4. 結果にトークンが含まれていないか調べ、ファイルにする
+#     3. 文章の書き方の規約を、tech-writing スキルから読み込む
+#     4. Claude がレビューする。使えるのはファイルを読む道具だけ
+#     5. 結果にトークンが含まれていないか調べ、ファイルにする
 #     │ レビューの結果と差分のファイルだけを渡す
 #   [publish]  PR に指摘を書く。Claude は動かさない。権限は PR への書き込み
 #     1. GitHub App「kakehashi-reviewer」のトークンを作る
@@ -134,6 +135,17 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bash .github/scripts/ai-review/collect-pr.sh
 
+      # 指摘は人間も読むので、手元と同じ規約で書かせる。スキルの全文は読ませず、往復を増やさない。main の版を読む
+      - name: 文章の書き方の規約を読み込む
+        id: writing
+        run: |
+          rules=$(awk '/^## 必ず守ること/ { on = 1; next } /^## / { on = 0 } on && /^- /' .claude/skills/tech-writing/SKILL.md)
+          if [ -z "$rules" ]; then
+            echo "::error::.claude/skills/tech-writing/SKILL.md に「必ず守ること」の章が見つかりません。章の名前を変えたら、このステップも直してください"
+            exit 1
+          fi
+          printf 'rules<<RULES_END\n%s\nRULES_END\n' "$rules" >> "$GITHUB_OUTPUT"
+
       - name: Claude がレビューする
         id: claude
         uses: anthropics/claude-code-action@v1
@@ -172,6 +184,10 @@ jobs:
             - since-last-review.diff があるとき: 前の指摘が直っているかと、前回の後の差分に新しい問題がないかだけを見ます。
             - since-last-review.diff がなく、previous.md だけがあるとき: 前の指摘が直っているかを見たうえで、PR の変更全体を初めから見直します。前のレビューが見落とした問題も報告します。
             - 前の指摘のうち、返信で対応しない理由が書かれ、筋が通っている指摘は、繰り返しません。
+
+            ## 文章の書き方
+            summary、title、problem、scenario、fix は人間が読みます。次の規約に従って書きます（.claude/skills/tech-writing/SKILL.md の「必ず守ること」）。
+            ${{ steps.writing.outputs.rules }}
 
             ## 返す形
             - summary: 何を確かめ、どう判断したかを、2〜4個の箇条書き（「- 」で始める）で。確かめられなかったことがあれば、それも書く。前のレビューがあるときは、前の指摘が直っているかも書く

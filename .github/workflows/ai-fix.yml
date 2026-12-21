@@ -12,15 +12,18 @@
 #     1. リポジトリを取得する
 #     2. 返信していない指摘を集める           … scripts/ai-fix/select-findings.sh
 #     3. 次のジョブに渡す
-#     │ 指摘のファイル、PR の番号と版
+#     │ 指摘のファイル、PR の番号と版。直さない PR では、PR に書く理由
+#   [notify-unsupported]  直さない PR に指摘が付いたときだけ、理由を PR のコメントに書く。権限は PR への書き込み。fix と同時に動くことはない
+#     1. 前に書いたコメントがあれば書き直し、なければ新しく書く
 #   [fix]      Claude が直す。権限は読み取りだけ
 #     1. PR の版と、指摘のファイルを受け取る
-#     2. Claude が直す
+#     2. 文章の書き方の規約を、tech-writing スキルから読み込む
+#     3. Claude が直す
 #        別の Claude が変更を確かめる（1回）  … .claude/agents/goldfish-review.md
-#     3. 使用量を記録する
-#     4. 変更内容と返信をファイルにまとめる
-#     5. 成果物にトークンが含まれていないか調べる
-#     6. publish ジョブに渡す
+#     4. 使用量を記録する
+#     5. 変更内容と返信をファイルにまとめる
+#     6. 成果物にトークンが含まれていないか調べる
+#     7. publish ジョブに渡す
 #     │ 変更内容と返信のファイルだけを渡す
 #   [publish]  GitHub に書き込む。Claude は動かさない
 #     1. GitHub App「kakehashi-ai」のトークンを作る
@@ -79,6 +82,7 @@ jobs:
       pr: ${{ steps.select.outputs.pr }}
       sha: ${{ steps.select.outputs.sha }}
       branch: ${{ steps.select.outputs.branch }}
+      notice: ${{ steps.select.outputs.notice }}
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -102,6 +106,26 @@ jobs:
           path: ${{ runner.temp }}/findings
           if-no-files-found: error
           retention-days: 7
+
+  # 自動では直さない PR に指摘が付いても、何も書かないと、人間には自動修正が動かなかったことが分からない。
+  # 指摘のたびに新しく書くと同じコメントが並ぶので、前のコメントを書き直す。
+  # GitHub Actions のトークンで書いたコメントは、ほかのワークフローを動かさないので、繰り返しにならない
+  notify-unsupported:
+    needs: select
+    if: needs.select.outputs.notice != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: 自動では直さない理由を、PR のコメントに書く
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
+        with:
+          # 前のコメントを見つけるための名前。画面には表示されない
+          header: ai-fix-unsupported
+          # workflow_run で動くので、PR の番号を渡す
+          number: ${{ needs.select.outputs.pr }}
+          message: ${{ needs.select.outputs.notice }}
 
   # Claude はこのジョブのトークンを読めるため、読み取り権限だけにする
   fix:
@@ -131,6 +155,17 @@ jobs:
         with:
           name: findings
           path: .ai/review
+
+      # 返信は人間が読むので、手元と同じ規約で書かせる。スキルの全文は読ませず、往復を増やさない。設定を変える PR は対象外なので、PR の版でも main と同じ規約
+      - name: 文章の書き方の規約を読み込む
+        id: writing
+        run: |
+          rules=$(awk '/^## 必ず守ること/ { on = 1; next } /^## / { on = 0 } on && /^- /' .claude/skills/tech-writing/SKILL.md)
+          if [ -z "$rules" ]; then
+            echo "::error::.claude/skills/tech-writing/SKILL.md に「必ず守ること」の章が見つかりません。章の名前を変えたら、このステップも直してください"
+            exit 1
+          fi
+          printf 'rules<<RULES_END\n%s\nRULES_END\n' "$rules" >> "$GITHUB_OUTPUT"
 
       - name: Claude が指摘に対応する
         id: claude
@@ -168,6 +203,10 @@ jobs:
             1. `git add -N . && git diff HEAD > .ai/review/changes.diff` で、差分をファイルに書く。
             2. goldfish-review エージェントを1回だけ呼び出す。渡す指示は「`.ai/review/issue.md` と `.ai/review/changes.diff` をレビューしてください」だけにする。結果が返るまで待つ。
             3. 報告された問題を自分でも確かめ、正しく、指摘への対応に関わるものだけを直す。2回目は行わない。
+
+            ## 文章の書き方
+            commit_message と返信の body は人間が読みます。次の規約に従って書きます（.claude/skills/tech-writing/SKILL.md の「必ず守ること」）。
+            ${{ steps.writing.outputs.rules }}
 
             ## 返す形
             - commit_type: コミットメッセージの種類（docs/rules/commit-message.md の表の語）

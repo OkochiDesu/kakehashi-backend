@@ -8,7 +8,8 @@
 #
 #   きっかけ: PR のレビューの送信（行へのコメントを1件だけ書いたときも含む）。承認は除く
 #     │
-#   [notify]  指摘した人と PR の作成者を確かめて終わる。権限はない
+#   [notify]  指摘した人を確かめて終わる。権限はない
+#     PR の作成者では絞らない。自動修正が対応しない PR でも、ai-fix.yml がその理由を PR に書くため
 #     │ 成功したときだけ、ai-fix.yml が始まる
 #
 # 前提
@@ -30,7 +31,6 @@ jobs:
       github.event.review.state != 'approved' &&
       (github.event.review.user.login == github.repository_owner ||
       github.event.review.user.login == 'kakehashi-reviewer[bot]') &&
-      github.event.pull_request.user.login == 'kakehashi-ai[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
