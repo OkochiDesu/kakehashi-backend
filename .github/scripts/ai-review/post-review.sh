@@ -14,7 +14,8 @@
 #     4. 1つのレビューとしてまとめて書き込む
 #
 # 使い方: bash .github/scripts/ai-review/post-review.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、PR_NUMBER、HEAD_SHA、ROUND（何回目か）、MAX_REVIEWS と、GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
+# 使う環境変数: GH_TOKEN、GH_REPO、PR_NUMBER、HEAD_SHA、ROUND（何回目か）、MAX_REVIEWS、MANUAL（手動の実行なら true）、
+#               MANUAL_MARKER（手動の実行のレビューの本文の最後に入れる HTML コメント）と、GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
 set -euo pipefail
 
 handoff="$RUNNER_TEMP/handoff"
@@ -45,7 +46,7 @@ awk '
 
 run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA" --arg run "$run_url" \
-  --argjson round "$ROUND" --argjson max "$MAX_REVIEWS" '
+  --argjson round "$ROUND" --argjson max "$MAX_REVIEWS" --argjson manual "$MANUAL" --arg marker "$MANUAL_MARKER" '
   # 「@名前」で無関係の人に通知しないように、間に見えない文字を入れる
   def safe: gsub("(?<a>^|[^A-Za-z0-9_/`.-])@(?<b>[A-Za-z0-9])"; "\(.a)@\u200b\(.b)");
   # Claude が選んだ「影響の種類」から、重大度を決める。種類の説明は ai-review.yml の指示にあり、一覧は README.md にもある
@@ -72,7 +73,7 @@ jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA
       event: "COMMENT",
       comments: [$findings[] | select(.inline) | {path, line, side: "RIGHT", body: text}],
       body: (
-        "## AI レビュー（\($round)回目）: "
+        "## AI レビュー（" + (if $manual then "手動の実行" else "\($round)回目" end) + "）: "
         + (if ($findings | length) == 0 then "指摘なし" else "指摘 \($findings | length)件" end)
         + "\n\n"
         + (if ($findings | length) > 0 then
@@ -86,7 +87,10 @@ jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA
           else "" end)
         + (if ($r.findings | length) > 10 then "\n指摘が10件を超えたため、重要な順に10件だけを書きました。\n" else "" end)
         + "\n---\n`\($sha[:7])` を見た結果です（[実行ログ](\($run))）。承認ではありません。"
-        + (if $round >= $max then
+        # select-pr.sh は、本文の最後にこの HTML コメントがあるレビューを、自動のレビューの回数から除く
+        + (if $manual then
+            "手動の実行のため、自動のレビューの回数には数えません。\n\($marker)"
+          elif $round >= $max then
             "自動のレビューは、この PR ではこれで終わりです。もう一度見てほしいときは、Actions の「AI review」の「Run workflow」で PR の番号を指定してください。"
           else "" end)
       )

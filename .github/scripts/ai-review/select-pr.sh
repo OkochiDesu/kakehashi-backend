@@ -15,11 +15,13 @@
 #          - 下書きである、同じ版をレビュー済み、自動レビューの上限に達した
 #          - 自動実装が作ったばかりの PR（PR を作る前に goldfish-review が確かめている）
 #        手動の実行では、最後の2行は確かめない。人間が必要と判断しているため
+#        手動の実行のレビューは、自動のレビューの回数に数えない。人間が頼んだ分で、自動の分が減らないようにするため
 #     3. 変更されたファイルから、モデルを選ぶ。文書だけなら sonnet、ほかを含めば、見落としの少ない opus にする
 #   結果: ステップの出力に go（true か false）、pr（番号）、sha（レビューする版）、round（何回目か）、model（モデル）を書く
 #
 # 使い方: bash .github/scripts/ai-review/select-pr.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、REVIEWER（レビュー役の bot の名前）、MAX_REVIEWS（自動レビューの上限）、
+#               MANUAL_MARKER（手動の実行のレビューの本文の最後にある HTML コメント）、
 #               HEAD_BRANCH と HEAD_SHA（CI を動かした版。手動では空）、PR_NUMBER（手動のとき）と、GitHub Actions が用意する GITHUB_*
 set -euo pipefail
 
@@ -50,9 +52,13 @@ case "$(get .author.login)" in
   *dependabot*) skip "Dependabot の PR です" ;;
 esac
 
-reviewed=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/reviews?per_page=100" \
-  | jq -s --arg reviewer "$REVIEWER" '[add[] | select(.user.login == $reviewer) | .commit_id]')
-count=$(jq length <<< "$reviewed")
+history=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/reviews?per_page=100" \
+  | jq -s --arg reviewer "$REVIEWER" '[add[] | select(.user.login == $reviewer)]')
+# 同じ版かどうかは、手動の実行のレビューも含めて調べる。回数は、自動のレビューだけを数える
+# 手動の実行かどうかは、本文の最後に MANUAL_MARKER の HTML コメントがあるかで決める。
+# 本文の途中には Claude が書いた文章が入り、Claude がこの HTML コメントを書き写すこともあるため、途中にあるものは見ない
+reviewed=$(jq '[.[].commit_id]' <<< "$history")
+count=$(jq --arg marker "$MANUAL_MARKER" '[.[] | select(.body // "" | endswith($marker) | not)] | length' <<< "$history")
 
 if [ "$manual" = 0 ]; then
   [ "$sha" = "$HEAD_SHA" ] || skip "CI の後に新しい push がありました"
