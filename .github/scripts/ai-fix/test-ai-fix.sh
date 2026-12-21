@@ -110,7 +110,7 @@ echo '[]' > "$work/reviews.json"; talk false owner:User:直して | threads
 # 対応しない PR でも、指摘は数える。PR に書く理由（notice）を出す
 notice() { sed -n '/^notice<<NOTICE_END$/,/^NOTICE_END$/p' "$GITHUB_OUTPUT" | sed '1d;$d'; }
 for file in .github/a .claude/settings.json .githooks/x .devcontainer/x CLAUDE.md src/CLAUDE.md mise.toml; do files src/a.kt "$file"; selected "設定を変える PR には対応しない: $file" false 1; done
-check "設定を変える PR では、理由と指摘の数を PR に書く" "true/true/7" "$(notice | grep -q '設定' && echo true)/$(notice | grep -q '返信していない指摘: 1件' && echo true)/$(sed -n 's/^pr=//p' "$GITHUB_OUTPUT")"
+check "設定を変える PR では、理由と見た版を PR に書く" "true/true/7" "$(notice | grep -q '設定' && echo true)/$(notice | grep -q '最後に確かめた版: `new`' && echo true)/$(sed -n 's/^pr=//p' "$GITHUB_OUTPUT")"
 echo '[{"filename":"a","previous_filename":".github/a"}]' > "$work/files.json"; selected "設定のファイルを動かす PR には対応しない" false 1
 files docs/github.md
 pr '.author.login = "owner"'; selected "人間が作った PR には対応しない" false 1

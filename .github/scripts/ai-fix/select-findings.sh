@@ -115,7 +115,8 @@ if [ -n "$unsupported" ]; then
     echo "notice<<NOTICE_END"
     echo "$unsupported"
     echo
-    echo "返信していない指摘: ${count}件（\`$(get .headRefOid | cut -c1-7)\` の時点。[実行ログ]($run_url)）。このコメントは、指摘が付くたびに書き直します。"
+    # 件数は書かない。人間の返信は返信として数えないので、人間が作った PR では実際と合わないため
+    echo "最後に確かめた版: \`$(get .headRefOid | cut -c1-7)\`（[実行ログ]($run_url)）。このコメントは、指摘が付くたびに書き直します。"
     echo "NOTICE_END"
   } >> "$GITHUB_OUTPUT"
   exit 0
