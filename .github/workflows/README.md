@@ -13,7 +13,7 @@ GitHub Actions のワークフロー本体。11あります。
 | [toolchain-check.yml](toolchain-check.yml) | `mise.toml`/`.devcontainer/**` を変更するPR | 開発環境の定義が壊れていないか確認する |
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
-| [pr-ready.yml](pr-ready.yml) | PR への push / CI、AI レビュー、自動修正、レビューの送信の終了 / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
+| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、レビューの送信の開始と終了（PR の作成と push では CI が始まる） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 
 ## ai-implement.yml
@@ -210,7 +210,7 @@ push すると、新しい版の CI がまだないので外れます。CI、AI 
 
 - **毎回、開いている PR をすべて調べ直す。** AI レビューや自動修正は `workflow_run` で動くので、その終了をきっかけにしても、どの PR のことかが分かりません。PR は数件なので、すべてを調べても短く終わり、取りこぼしもありません。
 - **下書きを解除したら、CI からやり直す。** 下書きの間は AI レビューが飛ばされるためです。`ci.yml` は下書きの解除でも動き、その成功をきっかけに AI レビューが動きます。
-- **`pull_request_target` で動かし、PR のファイルは取り出さない。** PR の版のワークフローで書き込みをさせないためです。取り出すのは `main` だけです。
+- **CI などの開始と終了（`workflow_run`）で動かし、PR のファイルは取り出さない。** `workflow_run` は `main` の版で動くので、PR の版のワークフローに書き込みをさせずに済みます。PR の作成、push、下書きの解除では CI が始まるので、その開始で、新しい版のラベルをすぐに外せます。`pull_request_target` は使いません。公開リポジトリでは、GitHub が既定でブロックするためです。下書きに戻しただけでは CI が動かないので、次のきっかけ（コメントなど）までラベルが残ります。
 - **人間の指摘は数えない。** 人間が書いた指摘は、人間がレビューの中で確かめるためです。
 - **AI レビューが動かない版には付かない。** AI レビューは、持ち主か `kakehashi-ai` が動かした CI の後にだけ動きます（`ai-review.yml`）。ほかの人が push した版には、持ち主が CI をやり直すか push するまで付きません。今は持ち主だけが push する運用なので、この制約を残します。
 - **PR ではない Issue へのコメントでは、動いている実行を止めない。** 調べる PR がないので、すぐに終わる実行が、ほかのきっかけで動いていた判定を止めないようにします。
