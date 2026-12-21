@@ -135,7 +135,8 @@ finding() { # finding <行> [問題] [影響の種類]
 post() { # post <説明> <期待する終了コード> : 標準入力の指摘を書き込む
   jq -s '{summary: "まとめ", findings: .}' > "$work/tmp/handoff/review.json"
   rm -f "$work/posted.json"
-  HEAD_SHA=new ROUND="${ROUND:-1}" TOTAL="${TOTAL:-${ROUND:-1}}" MANUAL="${MANUAL:-false}" bash "$scripts/post-review.sh" > "$work/out" 2>&1
+  local round="${ROUND:-1}"
+  HEAD_SHA=new ROUND="$round" TOTAL="${TOTAL:-$round}" MANUAL="${MANUAL:-false}" bash "$scripts/post-review.sh" > "$work/out" 2>&1
   check "$1" "$2" "$?"
 }
 posted() { jq -r "$1" "$work/posted.json" 2> /dev/null || echo なし; }
