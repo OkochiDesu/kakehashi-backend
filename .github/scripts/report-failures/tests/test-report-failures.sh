@@ -54,10 +54,11 @@ GH
 chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH"
 
-runs() { # runs <ワークフロー:結果:何時間前...>
+runs() { # runs <ワークフロー:結果:作られたのは何時間前[:終わったのは何時間前]...>。終わった時刻を省くと、作られた時刻と同じ
   printf '%s\n' "$@" | jq -R --arg now "$(date -u +%s)" 'select(. != "") | split(":")
     | {databaseId: 1, workflowName: .[0], conclusion: .[1], event: "workflow_run", url: "https://example.com/run",
-       createdAt: (($now | tonumber) - (.[2] | tonumber) * 3600 | todate)}' | jq -s . > "$work/runs.json"
+       createdAt: (($now | tonumber) - (.[2] | tonumber) * 3600 | todate),
+       updatedAt: (($now | tonumber) - ((.[3] // .[2]) | tonumber) * 3600 | todate)}' | jq -s . > "$work/runs.json"
 }
 report() { # report <説明> [開いている Issue の題...] : 作った Issue の題を「,」でつないで出す
   rm -f "$work/created" "$work/body.md"
@@ -91,8 +92,12 @@ check "成功の後にまた失敗したら、最後の失敗で判断して作�
 runs "AI fix:failure:2" "AI review:success:1"
 check "別のワークフローの成功では、直ったとみなさない" "Actions の失敗: AI fix" "$(report 別)"
 runs "AI fix:failure:30"
-check "24時間より前の失敗は数えない" "" "$(report 古い)"
+check "26時間より前に終わった失敗は数えない" "" "$(report 古い)"
 check "HOURS で、調べる時間を変えられる" "Actions の失敗: AI fix" "$(HOURS=48 report 長い)"
+runs "AI fix:failure:25"
+check "毎日の実行が遅れても漏れないよう、25時間前に終わった失敗も数える" "Actions の失敗: AI fix" "$(report 遅れ)"
+runs "AI fix:failure:27:1"
+check "作られたのは範囲の前でも、範囲の中で終わった失敗は数える" "Actions の失敗: AI fix" "$(report 長く動いた)"
 runs "AI fix:failure:1" "AI review:failure:1"
 check "同じ題の Issue が開いていれば、作らない" "Actions の失敗: AI review" "$(report 開いている "Actions の失敗: AI fix" "別の Issue")"
 check "題が一部だけ同じ Issue では、作るのをやめない" "Actions の失敗: AI fix,Actions の失敗: AI review" "$(report 一部 "Actions の失敗: AI fix の件")"

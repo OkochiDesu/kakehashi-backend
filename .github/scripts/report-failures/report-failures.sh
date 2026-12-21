@@ -9,7 +9,8 @@
 # 全体の流れ
 #
 #   きっかけ: report-failures.yml。毎日1回と、手動の実行
-#     1. main で、直近の HOURS 時間に終わった実行のうち、失敗したものを集める
+#     1. main で、直近の HOURS 時間に終わった実行のうち、失敗したものを集める。終わった時刻（updatedAt）で選ぶ。
+#        作られた時刻で選ぶと、毎日の実行のときにまだ動いていた実行が、どの日にも数えられないため
 #        失敗とみなすのは、failure、startup_failure、timed_out
 #     2. ワークフローごとに、次のどちらかなら Issue を作らない
 #          - 最後の失敗の後に、同じワークフローが main で成功している（人間がすでに直した）
@@ -18,18 +19,19 @@
 #   結果: 作った Issue の URL を出力する。失敗がなければ何もしない
 #
 # 使い方: bash .github/scripts/report-failures/report-failures.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、HOURS（調べる時間。なければ 24）と、GitHub Actions が用意する GITHUB_REPOSITORY_OWNER
+# 使う環境変数: GH_TOKEN、GH_REPO、HOURS（調べる時間。なければ 26）と、GitHub Actions が用意する GITHUB_REPOSITORY_OWNER
 #
 # 前提
 #   - 同じワークフローの失敗は、Issue を閉じるまで1つにまとめる。閉じた後に失敗すれば、新しく作る
+#   - 調べる時間は、毎日の実行が遅れても前の日と重なるよう、24時間より長くする。重なった分は、開いている Issue で1つにまとまる
 #   - Issue は GitHub Actions のトークンで作るので、Issue の作成で動くワークフロー（label-new-issue.yml）は動かない
 set -euo pipefail
 
-hours="${HOURS:-24}"
+hours="${HOURS:-26}"
 since=$(date -u -d "${hours} hours ago" +%Y-%m-%dT%H:%M:%SZ)
 
-all=$(gh run list --branch main --limit 200 --json databaseId,workflowName,conclusion,createdAt,event,url)
-failed=$(jq --arg since "$since" '[.[] | select(.createdAt >= $since)
+all=$(gh run list --branch main --limit 200 --json databaseId,workflowName,conclusion,createdAt,updatedAt,event,url)
+failed=$(jq --arg since "$since" '[.[] | select(.updatedAt >= $since)
   | select(.conclusion == "failure" or .conclusion == "startup_failure" or .conclusion == "timed_out")]' <<< "$all")
 
 if [ "$(jq length <<< "$failed")" = 0 ]; then

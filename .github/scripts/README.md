@@ -49,8 +49,16 @@
 | ファイル | 内容 |
 | --- | --- |
 | [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` の目次への載せ忘れを調べる |
-| [check-human-tasks.sh](ci/check-human-tasks.sh) | PR の本文の「マージ前に人間がすること」に、チェックの付いていない作業がないか調べる |
-| [test-ci.sh](ci/tests/test-ci.sh) | 上の2つを試す |
+| [test-ci.sh](ci/tests/test-ci.sh) | 上のスクリプトを試す |
+
+## human-tasks/
+
+[human-tasks.yml](../workflows/human-tasks.yml) が使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [check-human-tasks.sh](human-tasks/check-human-tasks.sh) | PR の本文の「マージ前に人間がすること」に、チェックの付いていない作業がないか調べる |
+| [test-human-tasks.sh](human-tasks/tests/test-human-tasks.sh) | 上のスクリプトを試す |
 
 ## report-failures/
 
@@ -74,6 +82,7 @@ bash .github/scripts/ai-implement/tests/test-ai-implement.sh
 bash .github/scripts/ai-review/tests/test-ai-review.sh
 bash .github/scripts/ai-fix/tests/test-ai-fix.sh
 bash .github/scripts/ci/tests/test-ci.sh
+bash .github/scripts/human-tasks/tests/test-human-tasks.sh
 bash .github/scripts/report-failures/tests/test-report-failures.sh
 bash .github/scripts/ci/check-docs.sh
 ```

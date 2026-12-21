@@ -11,7 +11,7 @@
 #     │
 #   [report]  失敗を調べ、Issue を作る。Claude は動かさない。権限は、実行の読み取りと Issue の書き込み
 #     1. リポジトリを取得する
-#     2. 直近24時間に main で失敗した実行を集め、ワークフローごとに Issue を作る … scripts/report-failures/report-failures.sh
+#     2. 直近26時間に main で終わった実行のうち、失敗したものを集め、ワークフローごとに Issue を作る … scripts/report-failures/report-failures.sh
 #
 # 前提
 #   - 最後の失敗の後に、同じワークフローが main で成功していれば、直ったとみなして Issue を作らない
