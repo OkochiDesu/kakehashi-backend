@@ -12,7 +12,7 @@
 #   [dry-run]  PR のとき。変える内容をログに出すだけで、ラベルは変えない。権限は読み取りだけ
 #     1. 一覧と今のラベルを比べ、作る、直す、名前を変える、消すラベルを表示する
 #
-#   [sync]     main への push と手動の実行のとき（dry-run とは、どちらか一方だけが動く）。権限はラベルの書き込み
+#   [sync]     main への push と、main での手動の実行のとき（dry-run とは、どちらか一方だけが動く）。権限はラベルの書き込み
 #     1. 一覧にないラベルを消し、ほかを一覧のとおりに作る、直す、名前を変える
 #
 # 前提
@@ -58,7 +58,9 @@ jobs:
           dry-run: true
 
   sync:
-    if: github.event_name != 'pull_request'
+    # 手動の実行で、ほかのブランチの古い一覧を使うと、main の一覧にあるラベルを消してしまう。
+    # 消したラベルは、付いていた Issue と PR からも外れ、作り直しても戻らないので、main のときだけ動かす
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
