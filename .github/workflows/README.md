@@ -159,7 +159,7 @@ flowchart TD
 
 ## ci.yml
 
-すべての PR で、次の4つを調べます。途中で失敗しても残りを続けるので、1回で問題がすべて分かります。
+すべての PR で、次の5つを調べます。途中で失敗しても残りを続けるので、1回で問題がすべて分かります。
 
 | 検査 | 使うもの |
 | --- | --- |
@@ -167,8 +167,9 @@ flowchart TD
 | シェルスクリプトの書き方 | [shellcheck](https://www.shellcheck.net/) |
 | スクリプトの試験 | [scripts/](../scripts/README.md) の各フォルダと `.claude/hooks/` の `tests/test-*.sh` |
 | 文書のリンク切れと、`docs/` の目次への載せ忘れ | [check-docs.sh](../scripts/ci/check-docs.sh) |
+| アプリのビルドとテスト | `./gradlew build`。JDK は `mise.toml` の版（[setup-toolchain](../actions/setup-toolchain/README.md)）。`gradlew` がないうちは飛ばす |
 
-PR の中のファイルを実行するので、シークレットと書き込みの権限は渡しません。Kotlin のビルドとテストは、雛形ができたら別のジョブとして加えます。
+PR の中のファイルを実行するので、シークレットと書き込みの権限は渡しません。自動実装と自動修正の Claude も、同じ JDK で `./gradlew build` を実行し、成功を確かめてから終えます。
 
 ## human-tasks.yml
 

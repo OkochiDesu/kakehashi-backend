@@ -3,4 +3,4 @@
 # バージョンを変えたら、devcontainer の中で `mise install` を実行して動作を確かめてからコミットする。
 
 [tools]
-java = "temurin-21"   # Kotlin のビルドに使う JDK。Gradle と Kotlin 本体は Gradle Wrapper（gradlew）で固定する
+java = "temurin-25"   # Kotlin のビルドに使う JDK。最新の LTS（理由は docs/adr/infra-0006-jdk-spring-boot-versions.md）。Gradle と Kotlin 本体は Gradle Wrapper（gradlew）で固定する

@@ -18,12 +18,13 @@
 #   [fix]      Claude が直す。権限は読み取りだけ
 #     1. PR の版と、指摘のファイルを受け取る
 #     2. 文章の書き方の規約を、tech-writing スキルから読み込む
-#     3. Claude が直す
+#     3. JDK を入れる                         … actions/setup-toolchain/action.yml
+#     4. Claude が直す。Gradle のファイルがあれば、ビルドとテストの成功を確かめさせる
 #        別の Claude が変更を確かめる（1回）  … .claude/agents/goldfish-review.md
-#     4. 使用量を記録する
-#     5. 変更内容と返信をファイルにまとめる
-#     6. 成果物にトークンが含まれていないか調べる
-#     7. publish ジョブに渡す
+#     5. 使用量を記録する
+#     6. 変更内容と返信をファイルにまとめる
+#     7. 成果物にトークンが含まれていないか調べる
+#     8. publish ジョブに渡す
 #     │ 変更内容と返信のファイルだけを渡す
 #   [publish]  GitHub に書き込む。Claude は動かさない
 #     1. GitHub App「kakehashi-ai」のトークンを作る
@@ -167,6 +168,13 @@ jobs:
           fi
           printf 'rules<<RULES_END\n%s\nRULES_END\n' "$rules" >> "$GITHUB_OUTPUT"
 
+      # Claude が Gradle でビルドとテストを確かめられるように、JDK を入れる。
+      # Claude が JDK のファイルを書き換えられるので、キャッシュには保存しない
+      - name: JDK を入れる
+        uses: ./.github/actions/setup-toolchain
+        with:
+          cache: "false"
+
       - name: Claude が指摘に対応する
         id: claude
         uses: anthropics/claude-code-action@v1
@@ -197,6 +205,7 @@ jobs:
             - 作業はファイルの作成と編集だけにする。git commit、git push、gh は、後続のジョブが行うので実行しない。
             - 設定（.github/、.claude/、.githooks/、.devcontainer/、CLAUDE.md、mise.toml）は変更しない。必要なら question にして、理由を書く。
             - .ai/followups/ と .ai/summary.md は作らない。範囲外のバグを見つけたら、関係する指摘の返信に書く。
+            - ファイルを変更し、リポジトリの一番上に gradlew があれば、レビューの前に `./gradlew build` を実行し、ビルドとテストが成功することを確かめる。失敗を直せないときは、関係する指摘の返信に理由を書く。
             - ファイルを変更したら、終える前に、次の「レビュー」を行う。変更していなければ行わない。
 
             ## レビュー
