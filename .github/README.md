@@ -1,6 +1,6 @@
 # .github/
 
-CI/CD と、「Issue に『Issue_03_Workflows実行依頼』ラベルを付けると Claude Code が実装して PR を作る」自動化の定義一式。
+CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付けると Claude Code が実装して PR を作る」自動化の定義一式。
 
 ```
 .github/
@@ -10,7 +10,7 @@ CI/CD と、「Issue に『Issue_03_Workflows実行依頼』ラベルを付け�
 │   ├── review-submitted.yml     レビューの送信を ai-fix.yml に知らせる
 │   ├── ai-fix.yml               PR の指摘を Claude が直し、返信する
 │   ├── ci.yml                   すべての PR で、スクリプト、ワークフロー、文書を検査する
-│   ├── label-new-issue.yml      人間が登録した Issue を「Issue_01_作成中」にする
+│   ├── label-new-issue.yml      人間が登録した Issue を「Issue_作成中」にする
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
 ├── actionlint.yaml            ワークフローの検査で、対象から外すもの
 ├── dependabot.yml             外部の Action の更新を月1回調べる設定
@@ -42,7 +42,7 @@ flowchart LR
 
 ### ai-implement.yml
 
-起動できるのは、リポジトリの持ち主だけです。ワークフローの `if` で、「Issue_03_Workflows実行依頼」ラベルを付けた人（手動のときは実行した人）を確かめています。
+起動できるのは、リポジトリの持ち主だけです。ワークフローの `if` で、「Issue_Workflows実行依頼」ラベルを付けた人（手動のときは実行した人）を確かめています。
 
 - ほかの人がラベルを付けても動きません。ほかの人や AI が作った Issue も、持ち主がラベルを付けると動きます。付ける前に、Issue の本文に Claude への不審な指示がないか確かめてください。
 - Issue を作れる人も、リポジトリの設定で招待した人だけに制限しています（[設定の場所](../docs/notes/repository-access.md)）。

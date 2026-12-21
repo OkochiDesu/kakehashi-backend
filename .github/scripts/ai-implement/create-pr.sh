@@ -72,7 +72,7 @@ if [ ! -s "$patch" ]; then
     if [ -s "$followup_comment" ]; then
       cat "$followup_comment"
     else
-      echo "Issue の内容を見直し、「Issue_03_Workflows実行依頼」ラベルをもう一度付けてください。"
+      echo "Issue の内容を見直し、「Issue_Workflows実行依頼」ラベルをもう一度付けてください。"
     fi
   } > "$comment"
   gh issue comment "$ISSUE_NUMBER" --body-file "$comment"

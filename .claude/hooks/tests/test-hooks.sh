@@ -46,10 +46,11 @@ check "鍵がなければ止めない" 通す "$(KAKEHASHI_AI_KEY_FILE="$work/no
 
 echo "--- 自動実装を始める操作を止める（check-before-post.sh）"
 for command in \
-  'gh issue edit 5 --add-label "Issue_03_Workflows実行依頼"' \
-  "bash .claude/scripts/gh-ai.sh issue edit 5 --add-label 'Issue_03_Workflows実行依頼'" \
-  'gh issue create --title t --body b --label Issue_03_Workflows実行依頼' \
-  'gh api --method POST repos/o/r/issues/5/labels -f "labels[]=Issue_03_Workflows実行依頼"' \
+  'gh issue edit 5 --add-label "Issue_Workflows実行依頼"' \
+  "bash .claude/scripts/gh-ai.sh issue edit 5 --add-label 'Issue_Workflows実行依頼'" \
+  'gh issue create --title t --body b --label Issue_Workflows実行依頼' \
+  'gh issue edit 5 --add-label 03_Workflows実行依頼' \
+  'gh api --method POST repos/o/r/issues/5/labels -f "labels[]=Issue_Workflows実行依頼"' \
   'gh workflow run ai-implement.yml -f issue_number=5' \
   'gh workflow run -R o/r ai-implement' \
   'gh workflow run --ref main ai-implement.yml -f issue_number=5' \
@@ -62,10 +63,10 @@ for command in \
   check "止める: $command" 止める "$(run check-before-post.sh "$command")"
   check "もう一度実行しても止める: $command" 止める "$(run check-before-post.sh "$command")"
 done
-check "ラベルを付けるときは、理由に CLAUDE.md を挙げる" true "$(run check-before-post.sh 'gh issue edit 5 --add-label "Issue_03_Workflows実行依頼"' > /dev/null; reason | grep -q 'ラベルは人間が付けます' && echo true)"
+check "ラベルを付けるときは、理由に CLAUDE.md を挙げる" true "$(run check-before-post.sh 'gh issue edit 5 --add-label "Issue_Workflows実行依頼"' > /dev/null; reason | grep -q 'ラベルは人間が付けます' && echo true)"
 for command in \
-  'gh issue list -l "Issue_03_Workflows実行依頼"' \
-  'gh issue edit 5 --add-label "Issue_02_確認待ち" --remove-label 01_作業中' \
+  'gh issue list -l "Issue_Workflows実行依頼"' \
+  'gh issue edit 5 --add-label "Issue_確認待ち" --remove-label 01_作業中' \
   'gh run list --workflow ai-implement.yml' \
   'gh workflow run ai-review.yml -f pr_number=35' \
   'gh workflow run "ai-review.yml"' \
@@ -73,7 +74,7 @@ for command in \
   'echo "gh workflow run ai-implement.yml"'; do
   check "通す: $command" 通す "$(run check-before-post.sh "$command")"
 done
-run check-before-post.sh "bash .claude/scripts/gh-ai.sh issue create --label Issue_02_確認待ち --title t --body 'Issue_03_Workflows実行依頼 を付けてください'" > /dev/null
+run check-before-post.sh "bash .claude/scripts/gh-ai.sh issue create --label Issue_確認待ち --title t --body 'Issue_Workflows実行依頼 を付けてください'" > /dev/null
 check "本文にラベルの名前があるだけなら、ラベルの理由では止めない" false "$(reason | grep -q 'ラベルは人間が付けます' && echo true || echo false)"
 
 echo "--- 投稿の前に書き方を確かめさせる（check-before-post.sh）"

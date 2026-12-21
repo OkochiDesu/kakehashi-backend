@@ -70,6 +70,6 @@ ${runs}
 ---
 \`report-failures.yml\` が、毎日1回調べて作った Issue です。この Issue が開いている間は、同じワークフローの失敗で新しい Issue は作りません。
 
-AI に実装させる Issue ではありません。「Issue_03_Workflows実行依頼」ラベルは付けないでください。"
+AI に実装させる Issue ではありません。「Issue_Workflows実行依頼」ラベルは付けないでください。"
   gh issue create --title "$title" --body "$body" --assignee "$GITHUB_REPOSITORY_OWNER"
 done < <(jq -r '[.[].workflowName] | unique | .[]' <<< "$failed")

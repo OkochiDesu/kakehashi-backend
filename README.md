@@ -30,9 +30,9 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 
 ```mermaid
 flowchart TD
-    A["人間: Issue を登録\n（Issue_01_作成中）"] --> S
-    A2["手元の Claude Code: 相談した内容を\nIssue に登録（Issue_02_確認待ち）"] --> S
-    S["人間: 内容を確かめ、\n「Issue_03_Workflows実行依頼」ラベルを付ける"] -->|実装が始まる| D
+    A["人間: Issue を登録\n（Issue_作成中）"] --> S
+    A2["手元の Claude Code: 相談した内容を\nIssue に登録（Issue_確認待ち）"] --> S
+    S["人間: 内容を確かめ、\n「Issue_Workflows実行依頼」ラベルを付ける"] -->|実装が始まる| D
     RULE["main の CLAUDE.md と\n.claude/ の設定・スキル"] -.読む.-> D
     D["Claude Code が実装\n（Issue のタイトルと本文を読む。\nファイルの作成・編集のみ）"]
     D --> E{"ファイルの変更は\nあった?"}
@@ -47,7 +47,7 @@ flowchart TD
     I -- 問題なし --> N["人間: 承認してマージ\n（元の Issue は自動で閉じる）"]
     D --> J{"確認が必要な点が\nある?"}
     J -- いいえ --> L["何もしない"]
-    J -- はい --> K["スクリプトが確認用の Issue を作成\n（Issue_02_確認待ち）"]
+    J -- はい --> K["スクリプトが確認用の Issue を作成\n（Issue_確認待ち）"]
     K --> P{"人間: 対応する?"}
     P -- しない --> Q["人間: Issue を閉じる"]
     P -- する --> R["人間: 回答欄にチェックを付ける"]
@@ -60,13 +60,13 @@ flowchart TD
 
 | 場面 | 行うこと |
 | --- | --- |
-| 作業を頼む | Issue を登録し、内容が決まったら「Issue_03_Workflows実行依頼」ラベルを付ける |
+| 作業を頼む | Issue を登録し、内容が決まったら「Issue_Workflows実行依頼」ラベルを付ける |
 | PR に「PR_確認待ち」ラベルが付いた | CI、AI レビュー、指摘への対応が終わった。内容を確認し、承認してマージする。[このラベルの PR の一覧](../../pulls?q=is%3Apr+is%3Aopen+label%3APR_%E7%A2%BA%E8%AA%8D%E5%BE%85%E3%81%A1)から探せる。ラベルが付く前の PR は、まだ AI が作業しているので待つ |
 | PR を確認する | 直してほしいときは、PR の「Files changed」で行にコメントする。自動で直り、返信が付く |
 | 「確認させてください」と返信が来た | 同じ場所に答えを返信する |
 | PR に「PR_AIで直せない」ラベルが付いた | CI の失敗を、AI が直さなかった（コードのせいではない失敗、2回直しても失敗した、Claude がファイルを変えずに終えた、自動の修正そのものが失敗した）。PR のコメントで理由を確かめ、やり直すか、手元の Claude Code に直すよう頼む。CI が成功すると、ラベルは自動で外れる |
 | 自分の指摘が直った | 確かめて「Resolve conversation」を押す |
-| 確認用の Issue（「要確認:」）ができた | 対応するなら、回答欄にチェックを付けて「Issue_03_Workflows実行依頼」ラベルを付ける。対応しないなら閉じる |
+| 確認用の Issue（「要確認:」）ができた | 対応するなら、回答欄にチェックを付けて「Issue_Workflows実行依頼」ラベルを付ける。対応しないなら閉じる |
 
 設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）を変える PR の指摘は、自動では直しません。そのときは理由を PR のコメントで知らせるので、手元の Claude Code に頼みます。PR の会話欄に持ち主が書いたコメントにも、自動で答えます。質問や連絡（お礼など）にも返信が付き、そのたびに Claude の利用枠を使います（条件の詳細: [.github/workflows/README.md](.github/workflows/README.md)）。
 
@@ -106,21 +106,21 @@ flowchart TD
 
 | 種類 | 作る人 | 最初の状態 |
 | --- | --- | --- |
-| 作業の依頼 | 人間 | Issue_01_作成中 |
-| 作業の依頼 | 手元の Claude Code。チャットで相談した内容を Issue にする | Issue_02_確認待ち |
-| 確認用（「要確認:」） | スクリプト。Claude が判断できなかったこと、今回は対応しなかったこと、見つけたバグを、1件ずつ Issue にする | Issue_02_確認待ち |
+| 作業の依頼 | 人間 | Issue_作成中 |
+| 作業の依頼 | 手元の Claude Code。チャットで相談した内容を Issue にする | Issue_確認待ち |
+| 確認用（「要確認:」） | スクリプト。Claude が判断できなかったこと、今回は対応しなかったこと、見つけたバグを、1件ずつ Issue にする | Issue_確認待ち |
 
 ### Issue の状態
 
-状態は、次の5つのラベルで表します。「Workflows」は GitHub Actions の自動実装のことです。どの Issue も、登録しただけでは実装は始まりません。**「Issue_03_Workflows実行依頼」を付けると始まります。** 先頭の番号は、進む順番です。
+状態は、次の5つのラベルで表します。「Workflows」は GitHub Actions の自動実装のことです。どの Issue も、登録しただけでは実装は始まりません。**「Issue_Workflows実行依頼」を付けると始まります。** 進む順番は、次の図のとおりです。
 
 ```mermaid
 stateDiagram-v2
-    s1: Issue_01_作成中
-    s2: Issue_02_確認待ち
-    s3: Issue_03_Workflows実行依頼
-    s4: Issue_04_Workflows実行中
-    s5: Issue_05_PR作成済み
+    s1: Issue_作成中
+    s2: Issue_確認待ち
+    s3: Issue_Workflows実行依頼
+    s4: Issue_Workflows実行中
+    s5: Issue_PR作成済み
 
     [*] --> s1: 人間が登録
     [*] --> s2: AI が登録
@@ -135,18 +135,43 @@ stateDiagram-v2
 
 | ラベル | 意味 | 次に行うこと |
 | --- | --- | --- |
-| `Issue_01_作成中` | Issue の内容を書いている途中。人間が登録した Issue は、ここから始まる | 書き終えたら「Issue_03_Workflows実行依頼」を付ける |
-| `Issue_02_確認待ち` | 人間の確認を待っている。AI が登録した Issue は、ここから始まる。実装に失敗したとき、変更がなかったとき、回答欄が空のときも、ここに戻る | 内容を確かめ、「Issue_03_Workflows実行依頼」を付けるか、Issue を閉じる |
-| `Issue_03_Workflows実行依頼` | 実装の開始を頼んだ | 待つ（自動で始まる） |
-| `Issue_04_Workflows実行中` | 実装している | 待つ |
-| `Issue_05_PR作成済み` | PR ができた | PR を確認する |
+| `Issue_作成中` | Issue の内容を書いている途中。人間が登録した Issue は、ここから始まる | 書き終えたら「Issue_Workflows実行依頼」を付ける |
+| `Issue_確認待ち` | 人間の確認を待っている。AI が登録した Issue は、ここから始まる。実装に失敗したとき、変更がなかったとき、回答欄が空のときも、ここに戻る | 内容を確かめ、「Issue_Workflows実行依頼」を付けるか、Issue を閉じる |
+| `Issue_Workflows実行依頼` | 実装の開始を頼んだ | 待つ（自動で始まる） |
+| `Issue_Workflows実行中` | 実装している | 待つ |
+| `Issue_PR作成済み` | PR ができた | PR を確認する |
 
-- 人間が付けるのは「Issue_03_Workflows実行依頼」だけです。ほかは自動で付き、前のラベルも自動で外れます。
-- 「Issue_03_Workflows実行依頼」で実装を始められるのは、リポジトリの持ち主だけです。ほかの人が付けても始まりません。
+- 人間が付けるのは「Issue_Workflows実行依頼」だけです。ほかは自動で付き、前のラベルも自動で外れます。
+- 「Issue_Workflows実行依頼」で実装を始められるのは、リポジトリの持ち主だけです。ほかの人が付けても始まりません。
 - **間違えて付けたときは、1分以内にラベルを外すと始まりません。** 1分を過ぎたら、Actions の実行画面の「Cancel workflow」で止められます。
 - その Issue から作った PR が開いている間は、ラベルを付けても始まりません。作り直すときは、先に PR を閉じます。
-- 登録するときに「Issue_03_Workflows実行依頼」を選ぶと、「Issue_01_作成中」を経ずに始まります。
-- [確認待ちの一覧](../../issues?q=is%3Aissue+is%3Aopen+label%3AIssue_02_%E7%A2%BA%E8%AA%8D%E5%BE%85%E3%81%A1)に、人間の判断を待っている Issue が出ます。
+- 登録するときに「Issue_Workflows実行依頼」を選ぶと、「Issue_作成中」を経ずに始まります。
+- [確認待ちの一覧](../../issues?q=is%3Aissue+is%3Aopen+label%3AIssue_%E7%A2%BA%E8%AA%8D%E5%BE%85%E3%81%A1)に、人間の判断を待っている Issue が出ます。
+
+### PR の状態
+
+PR の状態は、次の2つのラベルで表します。どちらも自動で付け外しされます。ラベルがない間は、CI か AI（レビューや修正）が作業しているので、人間は待ちます。
+
+```mermaid
+stateDiagram-v2
+    work: ラベルなし（CI と AI が作業中）
+    ready: PR_確認待ち
+    stuck: PR_AIで直せない
+
+    [*] --> work: PR ができた
+    work --> work: CI の失敗か AI の指摘を、AI が直して push
+    work --> ready: CI が成功し、AI の指摘すべてに返信が付いた
+    work --> stuck: CI の失敗を AI が直せなかった
+    stuck --> work: 人間か手元の Claude Code が直して push
+    ready --> work: push（人間の指摘を AI が直したときも）
+    ready --> [*]: 人間が承認してマージ
+```
+
+| ラベル | 意味 | 次に行うこと |
+| --- | --- | --- |
+| （なし） | CI か AI が作業している | 待つ |
+| `PR_確認待ち` | CI、AI レビュー、AI の指摘への対応が終わった | 内容を確認し、承認してマージするか、指摘する |
+| `PR_AIで直せない` | CI の失敗を、AI が直さなかった | PR のコメントで理由を確かめ、やり直すか、手元の Claude Code に直すよう頼む |
 
 ### 本文とコメントの使い分け
 
@@ -159,7 +184,7 @@ Claude に渡るのは、Issue のタイトルと本文だけです。
 
 1. Issue を開き、「判断してほしいこと」を読む
 2. 「回答欄」の選択肢にチェックを付ける（押すだけで保存される）。条件を足すときは、本文を編集して「補足:」の後に書く
-3. 「Issue_03_Workflows実行依頼」ラベルを付ける
+3. 「Issue_Workflows実行依頼」ラベルを付ける
 4. できた PR を確認する
 
 - 対応しない場合は、ラベルを付けずに Issue を閉じます。
@@ -168,7 +193,7 @@ Claude に渡るのは、Issue のタイトルと本文だけです。
 
 ### 実装をやり直す
 
-前の PR が開いていれば閉じ、Issue の本文を直してから、「Issue_03_Workflows実行依頼」ラベルをもう一度付けます。使われるのは、ラベルを付けた時点の内容です。その後に本文を直しても反映されないので、もう一度ラベルを付けます。
+前の PR が開いていれば閉じ、Issue の本文を直してから、「Issue_Workflows実行依頼」ラベルをもう一度付けます。使われるのは、ラベルを付けた時点の内容です。その後に本文を直しても反映されないので、もう一度ラベルを付けます。
 
 ラベルを付けても始まらないときは、[Actions の「AI implement from issue」](../../actions/workflows/ai-implement.yml)の「Run workflow」に Issue 番号を入力しても始められます。
 
