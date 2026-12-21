@@ -85,9 +85,13 @@ jq -n --arg owner "$GITHUB_REPOSITORY_OWNER" \
     elif $type == "Bot" and ($login | sub("\\[bot\\]$"; "")) == "kakehashi-reviewer" then "AI レビュー"
     elif $type == "Bot" and ($login | sub("\\[bot\\]$"; "")) == "kakehashi-ai" then "返信"
     else null end;
-  # 返信したレビューの本文とコメントには、apply-fix.sh が目印を付けている
-  ([$comments[0][] | select(role(.user.login; .user.type) == "返信") | .body | scan("<!-- ai-fix:review-([0-9]+) -->")[0]]) as $answered
-  | ([$comments[0][] | select(role(.user.login; .user.type) == "返信") | .body | scan("<!-- ai-fix:comment-([0-9]+) -->")[0]]) as $answered_comments
+  # 人間のアカウントで投稿した Claude の返信は、この書き出しで始まる（CLAUDE.md の「GitHub での名前」）
+  def by_claude: .body // "" | startswith("Claude Code からの返信です。");
+  # 返信したレビューの本文とコメントには、目印の HTML コメントが付いている。
+  # apply-fix.sh と、手元の Claude Code（CLAUDE.md の「PR の指摘への対応」）が付ける
+  [$comments[0][] | select(role(.user.login; .user.type) as $r | $r == "返信" or ($r == "人間" and by_claude)) | .body] as $replies
+  | [$replies[] | scan("<!-- ai-fix:review-([0-9]+) -->")[0]] as $answered
+  | [$replies[] | scan("<!-- ai-fix:comment-([0-9]+) -->")[0]] as $answered_comments
   | [
       ($threads[0][] | select(.isResolved | not)
         | . as $thread
@@ -102,7 +106,7 @@ jq -n --arg owner "$GITHUB_REPOSITORY_OWNER" \
         | select((.id | tostring) as $id | $answered | index($id) | not)
         | {kind: "review", review: .id, place: "レビューの本文", talk: [{role: $role, body}]}),
       ($comments[0][] | role(.user.login; .user.type) as $role
-        | select($role == "人間" and (.body | test("\\S")) and (.body | startswith("Claude Code からの返信です。") | not))
+        | select($role == "人間" and (.body | test("\\S")) and (by_claude | not))
         | select((.id | tostring) as $id | $answered_comments | index($id) | not)
         | {kind: "comment", comment: .id, place: "PR のコメント", talk: [{role: $role, body}]})
     ]

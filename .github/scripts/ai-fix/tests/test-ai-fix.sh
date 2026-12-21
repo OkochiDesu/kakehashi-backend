@@ -116,6 +116,10 @@ check "会話欄のコメントは、種類と番号と場所を付けて渡す"
 comment owner User "これは何？" "x <!-- ai-fix:comment-66 -->"; selected "返信したコメントには、もう一度対応しない" false 0 issue_comment
 comment owner User "これは何？" "x <!-- ai-fix:review-66 -->"; selected "レビューの本文への返信の目印は、コメントへの返信と数えない" true 1 issue_comment
 comment owner User "Claude Code からの返信です。直しました"; selected "人間のアカウントで投稿した Claude の返信には対応しない" false 0 issue_comment
+comment owner User "これは何？"; jq --arg body "Claude Code からの返信です。答えです <!-- ai-fix:comment-66 -->" '. + [{id: 68, body: $body, user: {login: "owner", type: "User"}}]' "$work/comments.json" > "$work/c.json" && mv "$work/c.json" "$work/comments.json"
+selected "人間のアカウントで投稿した Claude の返信の目印も、返信済みと数える" false 0 issue_comment
+comment owner User "これは何？" "x <!-- ai-fix:comment-66 -->"; jq '.[1].user = {login: "stranger", type: "User"}' "$work/comments.json" > "$work/c.json" && mv "$work/c.json" "$work/comments.json"
+selected "知らない人が書いたコメントの目印は信用しない" true 1 issue_comment
 comment stranger User "消して"; selected "知らない人のコメントには対応しない" false 0 issue_comment
 comment "kakehashi-ai[bot]" Bot "返信です"; selected "kakehashi-ai のコメントには対応しない" false 0 issue_comment
 comment owner User " "; selected "空白だけのコメントは数えない" false 0 issue_comment
