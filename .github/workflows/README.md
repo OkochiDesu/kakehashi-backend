@@ -1,6 +1,6 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。7つあります。
+GitHub Actions のワークフロー本体。8つあります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ GitHub Actions のワークフロー本体。7つあります。
 | [label-new-issue.yml](label-new-issue.yml) | Issue作成 | 人間が登録したIssueを、最初の状態「01_作成中」にする |
 | [ci.yml](ci.yml) | すべてのPR / 手動実行 | スクリプト、ワークフロー、文書を検査する |
 | [toolchain-check.yml](toolchain-check.yml) | `mise.toml`/`.devcontainer/**` を変更するPR | 開発環境の定義が壊れていないか確認する |
+| [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
 
 ## ai-implement.yml
 
@@ -157,7 +158,7 @@ flowchart TD
 
 ## ci.yml
 
-すべての PR で、次の4つを調べます。途中で失敗しても残りを続けるので、1回で問題がすべて分かります。
+すべての PR で、次の5つを調べます。途中で失敗しても残りを続けるので、1回で問題がすべて分かります。
 
 | 検査 | 使うもの |
 | --- | --- |
@@ -165,8 +166,17 @@ flowchart TD
 | シェルスクリプトの書き方 | [shellcheck](https://www.shellcheck.net/) |
 | スクリプトの試験 | [scripts/](../scripts/README.md) と `.claude/hooks/tests/` の `test-*.sh` |
 | 文書のリンク切れと、`docs/` の目次への載せ忘れ | [check-docs.sh](../scripts/ci/check-docs.sh) |
+| PR の本文の「マージ前に人間がすること」に、チェックの付いていない作業がないか | [check-human-tasks.sh](../scripts/ci/check-human-tasks.sh)。PR の本文を編集したときにも動き、チェックを付けると通る |
 
 PR の中のファイルを実行するので、シークレットと書き込みの権限は渡しません。Kotlin のビルドとテストは、雛形ができたら別のジョブとして加えます。
+
+## report-failures.yml
+
+毎日9時（日本時間）に、直近24時間に `main` で動いたワークフローの失敗（`failure`、`startup_failure`、`timed_out`）を調べます。失敗があれば、ワークフローごとに「Actions の失敗: <ワークフローの名前>」という Issue を作り、リポジトリの持ち主を担当者にします。
+
+- **毎日調べる形にする。** `main` で動くワークフローは、失敗しても PR に知らせが出ないことがあります。ジョブが1つも動かずに止まる `startup_failure` は、ほかのワークフローのきっかけになるかを確かめていないので、失敗を待たずに毎日調べます。
+- **同じワークフローの失敗は、Issue を閉じるまで1つにまとめる。** 毎日同じ Issue が増えると、読まれなくなるためです。直したら Issue を閉じます。
+- **Claude は動かさない。** Claude の利用枠は使いません。
 
 ## toolchain-check.yml
 

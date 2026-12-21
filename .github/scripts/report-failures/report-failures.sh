@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# main で動いたワークフローが失敗していたら、ワークフローごとに Issue を作って、人間に知らせる。
+#
+# 目的
+#   main で動くワークフロー（AI レビュー、自動修正など）が失敗しても、PR に知らせが出ないことがある。
+#   #38 の後の自動修正は、使ってよい Action の一覧への登録漏れで、ジョブが1つも動かずに止まった（startup_failure）。
+#   Actions の画面を見なければ気づけなかったので、失敗を毎日調べて Issue にする。
+#
+# 全体の流れ
+#
+#   きっかけ: report-failures.yml。毎日1回と、手動の実行
+#     1. main で、直近の HOURS 時間に終わった実行のうち、失敗したものを集める
+#        失敗とみなすのは、failure、startup_failure、timed_out
+#     2. ワークフローごとに、同じ題の Issue が開いていれば、何もしない。なければ Issue を作る
+#   結果: 作った Issue の URL を出力する。失敗がなければ何もしない
+#
+# 使い方: bash .github/scripts/report-failures/report-failures.sh
+# 使う環境変数: GH_TOKEN、GH_REPO、HOURS（調べる時間。なければ 24）と、GitHub Actions が用意する GITHUB_REPOSITORY_OWNER
+#
+# 前提
+#   - 同じワークフローの失敗は、Issue を閉じるまで1つにまとめる。閉じた後に失敗すれば、新しく作る
+#   - Issue は GitHub Actions のトークンで作るので、Issue の作成で動くワークフロー（label-new-issue.yml）は動かない
+set -euo pipefail
+
+hours="${HOURS:-24}"
+since=$(date -u -d "${hours} hours ago" +%Y-%m-%dT%H:%M:%SZ)
+
+failed=$(gh run list --branch main --limit 200 --json databaseId,workflowName,conclusion,createdAt,event,url \
+  | jq --arg since "$since" '[.[] | select(.createdAt >= $since)
+      | select(.conclusion == "failure" or .conclusion == "startup_failure" or .conclusion == "timed_out")]')
+
+if [ "$(jq length <<< "$failed")" = 0 ]; then
+  echo "直近 ${hours} 時間に、main で失敗したワークフローはありません"
+  exit 0
+fi
+
+open=$(gh issue list --state open --limit 200 --json title --jq '.[].title')
+
+while IFS= read -r workflow; do
+  title="Actions の失敗: ${workflow}"
+  if grep -qxF -- "$title" <<< "$open"; then
+    echo "「${title}」の Issue が開いているので、新しくは作りません"
+    continue
+  fi
+  runs=$(jq -r --arg workflow "$workflow" '.[] | select(.workflowName == $workflow)
+    | "- \(.createdAt)（\(.event)）: \(.conclusion) … [実行ログ](\(.url))"' <<< "$failed")
+  body="直近 ${hours} 時間に、\`main\` で動いた「${workflow}」が失敗しました。
+
+${runs}
+
+## すること
+
+1. 実行ログを開き、どこで失敗したかを確かめる
+2. 原因を直す。直せたら、この Issue を閉じる
+
+\`startup_failure\` は、ジョブが1つも動く前に止まった失敗です。使ってよい Action の一覧（Settings > Actions > General）への登録漏れか、ワークフローの書き方の誤りが多いです。
+
+---
+\`report-failures.yml\` が、毎日1回調べて作った Issue です。この Issue が開いている間は、同じワークフローの失敗で新しい Issue は作りません。"
+  gh issue create --title "$title" --body "$body" --assignee "$GITHUB_REPOSITORY_OWNER"
+done < <(jq -r '[.[].workflowName] | unique | .[]' <<< "$failed")

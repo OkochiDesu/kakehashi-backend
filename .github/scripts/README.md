@@ -49,7 +49,17 @@
 | ファイル | 内容 |
 | --- | --- |
 | [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` の目次への載せ忘れを調べる |
-| [test-ci.sh](ci/test-ci.sh) | 上のスクリプトを試す |
+| [check-human-tasks.sh](ci/check-human-tasks.sh) | PR の本文の「マージ前に人間がすること」に、チェックの付いていない作業がないか調べる |
+| [test-ci.sh](ci/test-ci.sh) | 上の2つを試す |
+
+## report-failures/
+
+[report-failures.yml](../workflows/report-failures.yml) が使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [report-failures.sh](report-failures/report-failures.sh) | `main` で失敗したワークフローを調べ、ワークフローごとに Issue を作る |
+| [test-report-failures.sh](report-failures/tests/test-report-failures.sh) | 上のスクリプトを試す |
 
 ## ここに出さない処理
 
@@ -64,5 +74,6 @@ bash .github/scripts/ai-implement/test-ai-implement.sh
 bash .github/scripts/ai-review/test-ai-review.sh
 bash .github/scripts/ai-fix/test-ai-fix.sh
 bash .github/scripts/ci/test-ci.sh
+bash .github/scripts/report-failures/tests/test-report-failures.sh
 bash .github/scripts/ci/check-docs.sh
 ```
