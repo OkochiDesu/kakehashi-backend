@@ -21,6 +21,7 @@
 #   - 人間への確認は出さない。読み取りのコマンドと git には影響しない
 #   - 一度止めたコマンドは、会話ごとに一時フォルダへ記録する（${TMPDIR:-/tmp}/claude-check-before-post/）
 #   - ラベルの値は、コマンドの中に直接書いたものだけを調べる。ファイルから読ませた値は調べられない
+#   - 自動実装のワークフローは、ファイル名（ai-implement.yml）と表示名（AI implement from issue）で調べる。数字の ID で指定したものは調べられない
 
 input=$(cat)
 command=$(jq -r '.tool_input.command // empty' <<< "$input" 2> /dev/null) || exit 0
@@ -48,17 +49,28 @@ labels=$(grep -oE "(--add-label|--label|-l)(=|${space})(\"[^\"]*\"|'[^']*'|[^[:s
 if grep -qE "${caller}((issue|pr)${repo}${space}(create|edit)|api)([[:space:]]|\$)" <<< "$code" && grep -qF 03_Workflows実行依頼 <<< "$labels"; then
   deny "「03_Workflows実行依頼」ラベルは人間が付けます（CLAUDE.md）。付けると自動実装が始まり、持ち主の Claude の利用枠を使います。ラベルを付けずに、依頼した人に付けてもらうよう伝えてください。"
 fi
-# gh workflow run と、gh api での dispatches への書き込みを止める。実行の一覧などを読む操作は止めない
-if grep -qE "${caller}workflow${repo}${space}run${repo}${space}ai-implement(\.yml)?([[:space:];&|)]|\$)" <<< "$code" \
-  || grep -qE "${caller}api([[:space:]].*)?[[:space:]/]ai-implement\.yml/dispatches" <<< "$code"; then
+# gh workflow run と、gh api での dispatches への書き込みを止める。実行の一覧などを読む操作は止めない。
+# gh を呼んでいるかは $code で、ワークフローの名前とパスは引用符で囲まれることがあるので、元のコマンドで調べる
+quote="[\"']?"
+if { grep -qE "${caller}workflow${repo}${space}run" <<< "$code" \
+  && grep -qE "workflow${repo}${space}run${repo}${space}${quote}(ai-implement(\.yml)?|AI implement from issue)([\"'[:space:];&|)]|\$)" <<< "$command"; } \
+  || { grep -qE "${caller}api([[:space:]]|\$)" <<< "$code" && grep -qF ai-implement.yml/dispatches <<< "$command"; }; then
   deny "自動実装（ai-implement.yml）は、人間が「03_Workflows実行依頼」ラベルを付けて始めます（CLAUDE.md）。手動で始めずに、依頼した人に頼んでください。"
 fi
 
-# 投稿の操作。編集と gh api では、本文かタイトルを送るものだけを対象にする（ラベルや担当者だけの変更は止めない）
+# 投稿の操作。編集と gh api では、本文かタイトルを送るものだけを対象にする（ラベルや担当者だけの変更は止めない）。
+# gh api の body= は引用符で囲まれることがあるので、元のコマンドで調べる。GraphQL は、本文を送る書き込み（mutation）だけを対象にする
 text="([^;&|]*${space}(-t|-b|-F|--title|--body|--body-file)(${space}|=))"
 post="(((pr|issue)${repo}${space}(create|comment)|pr${repo}${space}review)([[:space:];&|)]|\$)|(pr|issue)${repo}${space}edit${text})"
-api="api([[:space:]].*)?${space}(-f|-F|--field|--raw-field)(${space}|=)(body|title)="
-grep -qE "${caller}(${post}|${api})" <<< "$code" || exit 0
+if grep -qE "${caller}${post}" <<< "$code"; then
+  :
+elif grep -qE "${caller}api([[:space:]]|\$)" <<< "$code" \
+  && { grep -qE "(-f|-F|--field|--raw-field)(${space}|=)${quote}(body|title)=" <<< "$command" \
+    || { grep -qw mutation <<< "$command" && grep -qw body <<< "$command"; }; }; then
+  :
+else
+  exit 0
+fi
 
 state="${TMPDIR:-/tmp}/claude-check-before-post/${session}"
 mkdir -p "$state"

@@ -52,6 +52,9 @@ for command in \
   'gh api --method POST repos/o/r/issues/5/labels -f "labels[]=03_Workflows実行依頼"' \
   'gh workflow run ai-implement.yml -f issue_number=5' \
   'gh workflow run -R o/r ai-implement' \
+  'gh workflow run "ai-implement.yml" -f issue_number=5' \
+  "gh workflow run 'AI implement from issue' -f issue_number=5" \
+  'gh api --method POST "repos/o/r/actions/workflows/ai-implement.yml/dispatches" -f ref=main' \
   'gh api --method POST repos/o/r/actions/workflows/ai-implement.yml/dispatches -f ref=main'; do
   check "止める: $command" 止める "$(run check-before-post.sh "$command")"
   check "もう一度実行しても止める: $command" 止める "$(run check-before-post.sh "$command")"
@@ -62,6 +65,7 @@ for command in \
   'gh issue edit 5 --add-label "02_確認待ち" --remove-label 01_作業中' \
   'gh run list --workflow ai-implement.yml' \
   'gh workflow run ai-review.yml -f pr_number=35' \
+  'gh workflow run "ai-review.yml"' \
   'gh api repos/o/r/actions/workflows/ai-implement.yml/runs' \
   'echo "gh workflow run ai-implement.yml"'; do
   check "通す: $command" 通す "$(run check-before-post.sh "$command")"
@@ -83,7 +87,10 @@ for command in \
   'gh issue edit 5 --title "新しい題"' \
   'bash .claude/scripts/gh-ai.sh issue comment 5 --body x' \
   'bash .claude/scripts/gh-ai.sh api --method POST repos/o/r/pulls/36/comments/1/replies -f body="x"' \
-  'gh pr review 5 --comment --body x'; do
+  'gh pr review 5 --comment --body x' \
+  'bash .claude/scripts/gh-ai.sh api --method POST repos/o/r/pulls/36/comments/1/replies -f "body=$(cat reply.md)"' \
+  "bash .claude/scripts/gh-ai.sh api --method POST repos/o/r/pulls/36/comments/1/replies -f 'body=x'" \
+  'bash .claude/scripts/gh-ai.sh api graphql -f query="mutation { addPullRequestReviewThreadReply(input: {body: \"x\"}) { comment { id } } }"'; do
   check "初めては止める: $command" 止める "$(run check-before-post.sh "$command" s3)"
 done
 for command in \
