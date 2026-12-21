@@ -85,7 +85,9 @@ pr '.isCrossRepository = true'; selected "fork の PR は見ない" go=false
 selected "手動でも、fork の PR は見ない" go=false workflow_dispatch
 pr '.author.login = "app/dependabot"'; selected "Dependabot の PR は見ない" go=false
 pr '.state = "MERGED"'; selected "手動でも、閉じた PR は見ない" go=false workflow_dispatch
-pr '.headRefName = "ai/issue-5-1"'; COMMITS=1 selected "自動実装が作ったばかりの PR は見ない" go=false
+pr '.headRefName = "ai/issue-5-1"'; : > "$GITHUB_OUTPUT"; COMMITS=1 HEAD_BRANCH=feat/a HEAD_SHA=new GITHUB_EVENT_NAME=workflow_run bash "$scripts/select-pr.sh" > /dev/null 2>&1
+check "自動実装が作ったばかりの PR は見ない" "0 go=false pr=7 notice<<NOTICE_END" "$? $(head -n 3 "$GITHUB_OUTPUT" | paste -sd' ')"
+check "自動実装が作ったばかりの PR では、PR に書く理由と、確かめた版と実行ログを出す" "1/1/NOTICE_END" "$(grep -c '別の Claude によるレビュー' "$GITHUB_OUTPUT")/$(grep -cF '確かめた版: `new`（[実行ログ](https://github.com/o/r/actions/runs/1)）' "$GITHUB_OUTPUT")/$(tail -n 1 "$GITHUB_OUTPUT")"
 COMMITS=2 selected "自動実装の PR も、直した後は見る" "$(go 1)"
 
 pr; reviews
