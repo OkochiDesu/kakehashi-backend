@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# このフォルダのスクリプトを試す。
+# ai-review/ のスクリプトを試す。
 #
 # 目的
 #   実際の PR で試すと、Claude の利用枠を使い、PR にコメントが残る。
@@ -12,13 +12,13 @@
 #     2. 場面ごとにスクリプトを動かし、期待する結果と比べる
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
-# 使い方: bash .github/scripts/ai-review/test-ai-review.sh
+# 使い方: bash .github/scripts/ai-review/tests/test-ai-review.sh
 #
 # 前提
 #   - 一時フォルダの中だけで動き、GitHub には何も書き込まない
 set -u
 
-scripts=$(cd "$(dirname "$0")" && pwd)
+scripts=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
