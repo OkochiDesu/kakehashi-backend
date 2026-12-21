@@ -13,10 +13,13 @@
 #     3. 変更があれば、設定のファイルを含まないことを確かめ、PR の版に重ねてコミットし、push する
 #     4. 指摘に1件ずつ返信する。直した AI の指摘は解決済みにする。人間が書き込んだ指摘は、人間が解決する
 #        レビューの本文と PR のコメントへの返信には、どれへの返信かを示す HTML コメントを付ける。select-findings.sh が返信済みかを調べるのに使う
+#        CI の失敗への返信には、CI の実行の番号の HTML コメントを付ける。select-findings.sh が直した回数を数えるのに使う
+#        CI の失敗を直さなかったとき（push する変更がない）は、ラベル CI_LABEL を付ける。CI は動き直さず、人間が直すため
 #   結果: 返信できなかった指摘があれば、残りに返信した後で終了コード 1 にする
 #
 # 使い方: bash .github/scripts/ai-fix/apply-fix.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、PR_NUMBER、HEAD_SHA、HEAD_BRANCH と、GitHub Actions が用意する RUNNER_TEMP
+# 使う環境変数: GH_TOKEN、GH_REPO、PR_NUMBER、HEAD_SHA、HEAD_BRANCH、CI_LABEL（CI の失敗を直さなかったときのラベル）と、
+#               GitHub Actions が用意する RUNNER_TEMP
 #
 # 前提
 #   - 書き込みの権限を持つので、main から取り出したこのファイルだけを実行し、PR の版は作業フォルダに展開しない
@@ -105,6 +108,12 @@ while IFS= read -r finding; do
       resolve "$(jq -r .node <<< "$finding")" "$(jq .seen <<< "$finding")" \
         || echo "::warning::指摘 ${id} を解決済みにできませんでした。PR の画面で解決してください"
     fi
+  elif [ "$(jq -r .kind <<< "$finding")" = ci ]; then
+    run=$(jq .run <<< "$finding")
+    printf '[CI の失敗](%s/%s/actions/runs/%s)への対応です。\n\n%s\n\n<!-- ai-fix:ci-%s -->\n' "${GITHUB_SERVER_URL:-https://github.com}" "$GH_REPO" "$run" "$body" "$run" > "$RUNNER_TEMP/reply.md"
+    gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/reply.md" || failed=1
+    # push しないと CI は動き直さず、失敗のまま残る。人間が PR の一覧から探せるように、ラベルを付ける
+    if [ -z "$commit" ]; then gh pr edit "$PR_NUMBER" --add-label "$CI_LABEL" || failed=1; fi
   elif [ "$(jq -r .kind <<< "$finding")" = comment ]; then
     comment=$(jq .comment <<< "$finding")
     printf '[コメント](#issuecomment-%s)への返信です。\n\n%s\n\n<!-- ai-fix:comment-%s -->\n' "$comment" "$body" "$comment" > "$RUNNER_TEMP/reply.md"

@@ -1,20 +1,25 @@
-# PR に付いた指摘を Claude が直し、1件ずつ返信する。
+# PR に付いた指摘と、PR の CI の失敗を Claude が直し、1件ずつ返信する。
 #
 # 目的
 #   指摘のたびに人間が手元の Claude Code に頼むと、人間が作業の途中に入り続けることになる。
 #   指摘を書くだけで、直して返信するところまで進め、人間は結果の確認だけを行えるようにする。
+#   CI が失敗した PR も、人間がレビューする前に AI が直し、人間は CI が成功した版だけを見ればよいようにする。
 #
 # 全体の流れ（図と設計の理由は .github/workflows/README.md）
 #
-#   きっかけ: レビューの送信（review-submitted.yml の成功）、持ち主が PR の会話欄に書いたコメント、または PR の番号を指定した手動の実行
+#   きっかけ: レビューの送信（review-submitted.yml の成功）、持ち主が PR の会話欄に書いたコメント、PR の CI（ci.yml）の終了、
+#             または PR の番号を指定した手動の実行
 #     │
 #   [select]   直すか決める。権限は読み取りだけ
 #     1. リポジトリを取得する
-#     2. 返信していない指摘を集める           … scripts/ai-fix/select-findings.sh
+#     2. 返信していない指摘を集める。CI が失敗したときは、失敗したステップとログを集める … scripts/ai-fix/select-findings.sh
 #     3. 次のジョブに渡す
 #     │ 指摘のファイル、PR の番号と版。直さない PR では、PR に書く理由
 #   [notify-unsupported]  直さない PR に指摘が付いたときだけ、理由を PR のコメントに書く。権限は PR への書き込み。fix と同時に動くことはない
 #     1. 前に書いたコメントがあれば書き直し、なければ新しく書く
+#   [notify-ci]  CI の失敗を直さないとき（コードのせいではない失敗、上限に達した）だけ動く。権限は PR と Issue への書き込み。fix と同時に動くことはない
+#     1. 理由を PR のコメントに書く。前に書いたコメントがあれば書き直す
+#     2. ラベル「AIで直せない」を付ける
 #   [fix]      Claude が直す。権限は読み取りだけ
 #     1. PR の版と、指摘のファイルを受け取る
 #     2. 文章の書き方の規約を、tech-writing スキルから読み込む
@@ -31,18 +36,25 @@
 #     2. main を取得し、ファイルを受け取る
 #     3. PR のブランチに push し、返信する      … scripts/ai-fix/apply-fix.sh
 #     │
-#   [notify-failure]  上のどれかが失敗したときだけ、PR に知らせる。権限は PR への書き込み
+#   [notify-failure]  上のどれかが失敗したときだけ、PR に知らせる。権限は PR と Issue への書き込み
+#     CI の失敗を直していたときは、やり直し方を変えて案内し、ラベル「AIで直せない」も付ける
+#
+#   [clear-ci-label]  select とは別に、CI が成功したときだけ動く。権限は PR と Issue への書き込み
+#     1. CI が成功した PR から、ラベル「AIで直せない」を外す
 #
 # 前提
 #   - 直すのは、kakehashi-ai[bot] が作った PR だけ。設定（.github/ など）を変える PR は対象にしない
 #   - AI の指摘に自動で対応し続けることはない。自動のレビューが、1つの PR で2回までのため（ai-review.yml の MAX_REVIEWS）
+#   - CI の失敗を直すのは、1つの PR で2回まで（MAX_CI_FIXES）。コードを直せば治るステップの一覧は select-findings.sh の fixable_steps
+#   - ラベル「AIで直せない」は、リポジトリに作っておく（CI_LABEL）
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
 
 name: AI fix
 
 on:
   workflow_run:
-    workflows: [Review submitted]
+    # CI は、失敗したら直し、成功したらラベルを外すために使う
+    workflows: [Review submitted, CI]
     types: [completed]
   # PR の会話欄のコメント。このイベントは main の版で動くので、review-submitted.yml のように中継しない
   issue_comment:
@@ -57,6 +69,10 @@ on:
 
 # 権限はジョブごとに、必要な分だけ付ける
 permissions: {}
+
+env:
+  # CI の失敗を AI が直さないときに、PR に付けるラベル
+  CI_LABEL: AIで直せない
 
 # 同じ指摘に二重に対応しないように、集めるところから返信までを、1つずつ順番に動かす。
 # きっかけの情報からは PR の番号が分からないことがあり、PR ごとに分けると自動と手動の実行が重なるので、全体で1つの列にする
@@ -75,6 +91,13 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       (github.event.workflow_run.triggering_actor.login == github.repository_owner ||
       github.event.workflow_run.triggering_actor.login == 'kakehashi-reviewer[bot]')) ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.name == 'CI' &&
+      contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion) &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.triggering_actor.login == github.repository_owner ||
+      github.event.workflow_run.triggering_actor.login == 'kakehashi-ai[bot]')) ||
       (github.event_name == 'issue_comment' &&
       github.event.issue.pull_request &&
       github.event.comment.user.login == github.repository_owner &&
@@ -82,6 +105,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      # CI の失敗したステップとログを読む
+      actions: read
       contents: read
       issues: read
       pull-requests: read
@@ -91,6 +116,7 @@ jobs:
       sha: ${{ steps.select.outputs.sha }}
       branch: ${{ steps.select.outputs.branch }}
       notice: ${{ steps.select.outputs.notice }}
+      ci_notice: ${{ steps.select.outputs.ci_notice }}
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -104,6 +130,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           PR_NUMBER: ${{ inputs.pr_number || github.event.issue.number }}
+          # CI の失敗のときだけ値が入る
+          CI_RUN_ID: ${{ github.event.workflow_run.name == 'CI' && github.event.workflow_run.id || '' }}
+          CI_HEAD_SHA: ${{ github.event.workflow_run.name == 'CI' && github.event.workflow_run.head_sha || '' }}
+          CI_CONCLUSION: ${{ github.event.workflow_run.name == 'CI' && github.event.workflow_run.conclusion || '' }}
+          MAX_CI_FIXES: 2
         run: bash .github/scripts/ai-fix/select-findings.sh
 
       - name: 指摘を次のジョブに渡す
@@ -134,6 +165,57 @@ jobs:
           # workflow_run で動くので、PR の番号を渡す
           number: ${{ needs.select.outputs.pr }}
           message: ${{ needs.select.outputs.notice }}
+
+  # CI の失敗を直さないときは、何も書かないと、人間には AI が直すのを待てばよいのかが分からない。
+  # ラベルも付け、PR の一覧から、人間が対応する PR を探せるようにする
+  notify-ci:
+    needs: select
+    if: needs.select.outputs.ci_notice != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: CI の失敗を直さない理由を、PR のコメントに書く
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
+        with:
+          # 前のコメントを見つけるための名前。画面には表示されない
+          header: ai-fix-ci
+          number: ${{ needs.select.outputs.pr }}
+          message: ${{ needs.select.outputs.ci_notice }}
+
+      - name: ラベルを付ける
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.select.outputs.pr }}
+        run: gh pr edit "$PR_NUMBER" --add-label "$CI_LABEL"
+
+  # 人間が直して CI が成功したら、notify-ci が付けたラベルは要らない
+  clear-ci-label:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.name == 'CI' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: CI が成功した PR から、ラベルを外す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          # fork にも同じ名前のブランチを作れるので、このリポジトリのものだけを選ぶ
+          number=$(gh pr list --head "$HEAD_BRANCH" --state open --json number,isCrossRepository,labels \
+            | jq -r --arg label "$CI_LABEL" 'map(select((.isCrossRepository | not) and any(.labels[]; .name == $label)))[0].number // empty')
+          if [ -n "$number" ]; then gh pr edit "$number" --remove-label "$CI_LABEL"; fi
 
   # Claude はこのジョブのトークンを読めるため、読み取り権限だけにする
   fix:
@@ -197,7 +279,7 @@ jobs:
             あなたはこのリポジトリの開発者です。PR に付いた指摘を確かめ、正しいものを直してください。今のフォルダには、その PR の版があります。
 
             ## 読むもの
-            - .ai/review/issue.md: 対応する指摘と、PR の説明。「人間」はリポジトリの持ち主、「AI レビュー」はレビュー役の AI、「返信」は前のあなたの返信。場所が「PR のコメント」のものは、PR の会話欄に人間が書いたもので、頼みごと、質問、連絡のどれもある
+            - .ai/review/issue.md: 対応する指摘と、PR の説明。場所が「CI の失敗」のものは、CI で失敗したステップと、そのログの最後の部分。「人間」はリポジトリの持ち主、「AI レビュー」はレビュー役の AI、「返信」は前のあなたの返信。場所が「PR のコメント」のものは、PR の会話欄に人間が書いたもので、頼みごと、質問、連絡のどれもある
             - CLAUDE.md と、その中で案内されている docs/rules/ のうち、変更するファイルに当てはまるルール
 
             ## 指摘ごとに行うこと
@@ -207,7 +289,8 @@ jobs:
                - declined: 指摘が間違っている、または、この PR の目的から外れるので直さない。「人間」の指摘は、事実と違うときだけこれにしてよい
                - question: 直し方が複数あり、人間の決定が必要。推測で直さない
                - replied: ファイルを変えずに、「人間」の質問に答えた、または連絡（お礼や、マージしたことなど）に返事をした。連絡への返事は1文にする
-            3. 直すときは、指摘された問題だけを直す。指摘に「変える場所」と「完了の条件」があれば、それを作業の範囲と終わりの基準にし、条件をすべて満たしたか確かめる。違うやり方や、ほかの場所の変更が必要なときは、理由を返信に書く。同じ問題がほかの場所にもあれば、そこも直す。頼まれていない改善はしない。指摘が間違っているときは declined にし、近くで別の問題を見つけても、直さずに返信に書く。
+            3. CI の失敗は、失敗の原因になったコードか文書を直す。テストを消したり、テストで確かめる内容を弱めたりして通さない。テストの方が誤っていると判断したときは、理由を返信に書く。
+            4. 直すときは、指摘された問題だけを直す。指摘に「変える場所」と「完了の条件」があれば、それを作業の範囲と終わりの基準にし、条件をすべて満たしたか確かめる。違うやり方や、ほかの場所の変更が必要なときは、理由を返信に書く。同じ問題がほかの場所にもあれば、そこも直す。頼まれていない改善はしない。指摘が間違っているときは declined にし、近くで別の問題を見つけても、直さずに返信に書く。
 
             ## 守ること
             - 作業はファイルの作成と編集だけにする。git commit、git push、gh は、後続のジョブが行うので実行しない。
@@ -349,6 +432,7 @@ jobs:
           private-key: ${{ secrets.KAKEHASHI_AI_PRIVATE_KEY }}
           permission-contents: write        # PR のブランチへの push
           permission-pull-requests: write   # 返信
+          permission-issues: write          # CI の失敗を直せなかったときに、ラベルを付ける
 
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -386,6 +470,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      issues: write
       pull-requests: write
     steps:
       - name: 失敗を PR に知らせる
@@ -393,5 +478,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ needs.select.outputs.pr }}
+          # 手動の実行（Run workflow）では、CI の失敗ではなく指摘を集めるので、CI の失敗はやり直せない
+          FROM_CI: ${{ github.event.workflow_run.name == 'CI' }}
         run: |
-          gh pr comment "$PR_NUMBER" --body "指摘への自動の対応に失敗しました。やり直すときは、Actions の「AI fix」の「Run workflow」で PR の番号を指定するか、手元の Claude Code に頼んでください。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ "$FROM_CI" = true ]; then
+            gh pr comment "$PR_NUMBER" --body "CI の失敗の自動の修正に失敗しました。やり直すときは、実行ログの「Re-run all jobs」を押すか、手元の Claude Code に頼んでください。「Run workflow」では、CI の失敗は直りません。実行ログ: $run_url"
+            gh pr edit "$PR_NUMBER" --add-label "$CI_LABEL"
+          else
+            gh pr comment "$PR_NUMBER" --body "指摘への自動の対応に失敗しました。やり直すときは、Actions の「AI fix」の「Run workflow」で PR の番号を指定するか、手元の Claude Code に頼んでください。実行ログ: $run_url"
+          fi
