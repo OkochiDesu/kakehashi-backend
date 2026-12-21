@@ -42,7 +42,8 @@
   color: "#b60205"
   description: "main と競合していて、AI が解消しない。人間か手元の Claude Code が解消する"
 
-# Dependabot が自分の PR に付ける（dependabot.yml でラベルを指定しないときの既定）。消しても Dependabot が作り直す
+# Dependabot が自分の PR に付ける。Action の PR には既定の2つ、Gradle の PR には dependabot.yml で指定した dependencies を付ける。
+# 消しても Dependabot が作り直す
 - name: "dependencies"
   color: "#0366d6"
   description: "Pull requests that update a dependency file"
