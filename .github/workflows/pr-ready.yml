@@ -60,7 +60,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - name: レビューしてよい PR にラベルを付け、ほかの PR から外す
+      - name: レビューしてよい PR にラベルを付け、条件を満たさない PR から外す
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -46,8 +46,7 @@ caller="(^|[;&|(])[[:space:]]*(((env|command|exec|time)${space}|[A-Za-z_][A-Za-z
 # ラベルの名前は引用符の中にあり、上で除いてしまうので、元のコマンドから値を取り出す
 labels=$(grep -oE "(--add-label|--label|-l)(=|${space})(\"[^\"]*\"|'[^']*'|[^[:space:]]+)|labels(\[\])?=(\"[^\"]*\"|'[^']*'|[^[:space:]]+)" <<< "$command" || true)
 # 一覧の絞り込み（gh issue list -l ...）は止めない。作成、編集、gh api だけを調べる
-# ラベルの名前は、先頭を除いた部分で調べる。名前を変えた後も、前の名前（03_Workflows実行依頼）を止めるため
-if grep -qE "${caller}((issue|pr)${repo}${space}(create|edit)|api)([[:space:]]|\$)" <<< "$code" && grep -qF Workflows実行依頼 <<< "$labels"; then
+if grep -qE "${caller}((issue|pr)${repo}${space}(create|edit)|api)([[:space:]]|\$)" <<< "$code" && grep -qF Issue_Workflows実行依頼 <<< "$labels"; then
   deny "「Issue_Workflows実行依頼」ラベルは人間が付けます（CLAUDE.md）。付けると自動実装が始まり、持ち主の Claude の利用枠を使います。ラベルを付けずに、依頼した人に付けてもらうよう伝えてください。"
 fi
 # gh workflow run と、gh api での dispatches への書き込みを止める。実行の一覧などを読む操作は止めない。

@@ -6,7 +6,7 @@
 #
 # 全体の流れ（図と設計の理由は .github/workflows/README.md）
 #
-#   きっかけ: PR の作成と、PR への push。または手動の実行
+#   きっかけ: PR の作成、PR への push、下書きの解除。または手動の実行
 #     │
 #   [check]  検査する。途中で失敗しても残りを続け、1回で問題をすべて見つける。権限は読み取りだけ
 #     1. リポジトリを取得する
@@ -28,6 +28,8 @@ name: CI
 
 on:
   pull_request:
+    # 下書きを解除したときも動かす。下書きの間は AI レビューが飛ばされ、CI の成功をきっかけにレビューをやり直すため
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 # 権限はジョブごとに、必要な分だけ付ける

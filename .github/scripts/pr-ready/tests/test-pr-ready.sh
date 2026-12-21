@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# update-pr-ready.sh が、人間がレビューしてよい PR にだけラベルを付け、ほかの PR から外すことを試す。
+# update-pr-ready.sh が、人間がレビューしてよい PR にだけラベルを付け、条件を満たさない PR から外すことを試す。
 #
 # 目的
 #   判定に誤りがあると、壊れた版や AI が直している途中の版を、人間がレビューしてよいと思ってしまう。
@@ -33,7 +33,7 @@ cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
   "pr list"*) cat "$WORK/prs.json" ;;
-  *"/check-runs"*) jq -r "${@: -1}" "$WORK/checks.json" ;;
+  *"/check-runs"*) [ -n "${FAIL_READ:-}" ] && exit 1; jq -r "${@: -1}" "$WORK/checks.json" ;;
   "api --paginate repos/o/r/pulls/7/reviews"*) cat "$WORK/reviews.json" ;;
   "api repos/o/r/pulls/7 --jq .commits") echo "$COMMITS" ;;
   "api graphql"*) jq '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}' "$WORK/threads.json" ;;
@@ -48,7 +48,7 @@ chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH"
 
 pr() { # pr [変える項目（jq の式）]
-  jq -n '[{number: 7, headRefName: "feat/a", headRefOid: "new", isDraft: false, isCrossRepository: false, labels: []}]' | jq "${1:-.}" > "$work/prs.json"
+  jq -n '[{number: 7, author: {login: "o"}, headRefName: "feat/a", headRefOid: "new", isDraft: false, isCrossRepository: false, labels: []}]' | jq "${1:-.}" > "$work/prs.json"
 }
 checks() { # checks <結果...> : 後ろほど新しい実行
   printf '%s\n' "$@" | jq -R '{conclusion: .}' | jq -s '{check_runs: (to_entries | map(.value + {started_at: "2026-12-21T00:0\(.key):00Z"}) | reverse)}' > "$work/checks.json"
@@ -58,9 +58,9 @@ reviews() { # reviews <レビュー役が見た版...>。「版:manual」は手�
     body: (if .[1] == "manual" then "本文\n" + env.MANUAL_MARKER elif .[1] == "body" then "### 差分にない行への指摘" else "本文" end)}' \
     | jq -s '. + [{id: 2, user: {login: "o"}, commit_id: "new", body: "### 差分にない行への指摘"}]' > "$work/reviews.json"
 }
-thread() { # thread <解決済みか> <書いた人:種類...> : 行への指摘を1つ足す
+thread() { # thread <解決済みか> <書いた人:種類[:本文]...> : 行への指摘を1つ足す
   local resolved="$1"; shift
-  printf '%s\n' "$@" | jq -R 'split(":") | {author: {login: .[0], __typename: .[1]}}' \
+  printf '%s\n' "$@" | jq -R 'split(":") | {author: {login: .[0], __typename: .[1]}, body: (.[2] // "")}' \
     | jq -s --argjson resolved "$resolved" '{isResolved: $resolved, comments: {nodes: .}}' > "$work/thread.json"
   jq --slurpfile t "$work/thread.json" '. + $t' "$work/threads.json" > "$work/t.json" && mv "$work/t.json" "$work/threads.json"
 }
@@ -92,11 +92,16 @@ reviews a b; labeled "自動のレビューが上限に達していれば、今�
 reviews a b:manual; labeled "手動の実行のレビューは、上限の回数に数えない" なし
 reset; reviews; pr '.[0].headRefName = "ai/issue-5-1"'; COMMITS=1; labeled "自動実装が作ったばかりの PR は、AI レビューなしで付ける" 付ける
 COMMITS=2; labeled "自動実装の PR も、直した後は AI レビューを待つ" なし
+reset; reviews; pr '.[0].author.login = "app/dependabot"'; labeled "Dependabot の PR は、AI レビューを待たずに付ける" 付ける
+pr '.[0].author.login = "app/dependabot" | .[0].isDraft = true'; labeled "Dependabot の PR も、下書きには付けない" なし
 
 echo "--- 指摘への返信"
 reset; thread false kakehashi-reviewer:Bot; labeled "返信していない AI の行への指摘があれば付けない" なし
 reset; thread false kakehashi-reviewer:Bot kakehashi-ai:Bot; labeled "最後に kakehashi-ai が返信していれば付ける" 付ける
 reset; thread false kakehashi-reviewer:Bot kakehashi-ai:Bot o:User; labeled "AI の返信の後に人間が書いていれば付けない" なし
+reset; thread false kakehashi-reviewer:Bot "o:User:Claude Code からの返信です。対応しました"; labeled "人間のアカウントで投稿した Claude の行への返信も数える" 付ける
+reset; thread false kakehashi-reviewer:Bot "o:User:対応しました"; labeled "持ち主の、Claude の返信ではない行へのコメントは数えない" なし
+reset; thread false kakehashi-reviewer:Bot "stranger:User:Claude Code からの返信です。"; labeled "知らない人が書いた Claude の返信は信用しない" なし
 reset; thread true kakehashi-reviewer:Bot; labeled "解決済みの指摘は数えない" 付ける
 reset; thread false o:User; labeled "人間の指摘は、人間が見るので数えない" 付ける
 reset; thread false kakehashi-reviewer:User; labeled "bot と同じ名前の人の指摘は数えない" 付ける
@@ -110,6 +115,8 @@ echo "--- 付け外し"
 reset; pr '.[0].labels = [{name: "PR_確認待ち"}]'; labeled "付いていれば、もう一度は付けない" なし
 reset; pr '.[0].isCrossRepository = true'; labeled "fork の PR は調べない" なし
 reset; FAIL_EDIT=1 bash "$scripts/update-pr-ready.sh" > "$work/out" 2>&1; check "付けられなければ、終了コード 1 にする" 1 "$?"
+reset; pr '.[0].labels = [{name: "PR_確認待ち"}]'; FAIL_READ=1 labeled "GitHub から読み取れなければ、ラベルを外さずに終了コード 1 にする" なし 1
+reset; FAIL_READ=1 labeled "GitHub から読み取れなければ、ラベルを付けない" なし 1
 echo '[]' > "$work/prs.json"; labeled "開いている PR がなければ何もしない" なし
 
 echo "--- ai-review.yml との食い違い"

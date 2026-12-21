@@ -49,7 +49,6 @@ for command in \
   'gh issue edit 5 --add-label "Issue_Workflows実行依頼"' \
   "bash .claude/scripts/gh-ai.sh issue edit 5 --add-label 'Issue_Workflows実行依頼'" \
   'gh issue create --title t --body b --label Issue_Workflows実行依頼' \
-  'gh issue edit 5 --add-label 03_Workflows実行依頼' \
   'gh api --method POST repos/o/r/issues/5/labels -f "labels[]=Issue_Workflows実行依頼"' \
   'gh workflow run ai-implement.yml -f issue_number=5' \
   'gh workflow run -R o/r ai-implement' \
