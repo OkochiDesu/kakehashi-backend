@@ -79,7 +79,7 @@ check "本文にラベルの名前があるだけなら、ラベルの理由で�
 echo "--- 投稿の前に書き方を確かめさせる（check-before-post.sh）"
 comment="bash .claude/scripts/gh-ai.sh pr comment 5 --body '直しました'"
 check "初めての投稿は止める" 止める "$(run check-before-post.sh "$comment")"
-check "止めた理由に、tech-writing の「必ず守ること」を書く" 4 "$(reason | grep -c '^- ')"
+check "止めた理由に、tech-writing の「必ず守ること」を書く" 5 "$(reason | grep -c '^- ')"
 check "同じ投稿をもう一度実行したら通す" 通す "$(run check-before-post.sh "$comment")"
 check "通した後に同じ投稿をしたら、また止める" 止める "$(run check-before-post.sh "$comment")"
 check "別の会話では、同じ投稿も初めてとして止める" 止める "$(run check-before-post.sh "$comment" s2)"
