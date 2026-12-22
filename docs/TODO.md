@@ -11,10 +11,8 @@
 - [ ] `kakehashi-reviewer` の承認が、`main` の保護で必要な「1人の承認」に数えられないことを確認する（理由は [infra-0004](adr/infra-0004-ai-review.md)）
 - [ ] 指摘への自動の対応（`ai-fix.yml`）を実際の PR で動かし、人間と AI の指摘で始まること、push と返信、対応の後に CI と AI レビューが動くことを確認する
 
-## Kotlin プロジェクト本体（まだ雛形がない）
+## Kotlin プロジェクト本体
 
-- [ ] `build.gradle.kts` / `settings.gradle.kts` / `gradlew` / `src/` を作成する
-- [ ] 雛形の PR で、CI の「Gradle でビルドとテストを行う」と、自動実装の Claude の `./gradlew build` が動くことを確かめる（`gradlew` ができるまでは飛ばす作り）
 - [ ] DB を使うテストを、手元と CI の両方で動かせるようにする
   - [ADR infra-0003](adr/infra-0003-testcontainers.md) で、Testcontainers を使うと決めた。使う DB の種類は未定
   - devcontainer と GitHub Actions の `ubuntu-latest` で、DB のコンテナが起動することを確認する（未確認）
