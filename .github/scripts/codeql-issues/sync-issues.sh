@@ -10,10 +10,13 @@
 #
 #   きっかけ: codeql-issues.yml。毎日1回と、手動の実行
 #     1. CodeQL のアラートを、開いているものも閉じたものもすべて読む
-#     2. このスクリプトが作った Issue を、本文の目印（<!-- codeql-alert:番号 -->）で探す
-#     3. 開いているアラートのうち、Issue がまだないものごとに、Issue を作り「Issue_確認待ち」を付ける
+#     2. このスクリプトが作った Issue を、作成者（GitHub Actions）と本文の目印（<!-- codeql-alert:番号 -->）で探す
+#     3. 開いているアラートごとに、Issue の有無で分ける
+#          - Issue がない: Issue を作り「Issue_確認待ち」を付ける
+#          - 最後の Issue が「完了」で閉じてから1日以上たつ: 直っていないとコメントして開き直し、「Issue_確認待ち」にする
+#          - 開いた Issue がある、または最後の Issue が「対応しない」で閉じた: 何もしない
 #     4. 開いている Issue のうち、アラートが閉じたもの（直った、人間が閉じた）は、理由をコメントして閉じる
-#   結果: 作った Issue と閉じた Issue を出力する。どちらもなければ何もしない
+#   結果: 作った Issue、開き直した Issue、閉じた Issue を出力する。どれもなければ何もしない
 #
 # 使い方: bash .github/scripts/codeql-issues/sync-issues.sh
 # 使う環境変数: GH_TOKEN、GH_REPO と、GitHub Actions が用意する GITHUB_REPOSITORY_OWNER
@@ -21,7 +24,11 @@
 # 前提
 #   - トークンに、アラートを読む権限（security-events: read）と Issue を書く権限（issues: write）が要る
 #   - 対象は、重大度にかかわらず、CodeQL のすべてのアラート
-#   - 同じアラートの Issue は、閉じた後も作り直さない。人間が Issue を閉じたときは、その判断を残すため
+#   - 同じアラートの Issue は1つだけ作る。「対応しない」で閉じた Issue は開き直さない。人間が閉じた判断を残すため
+#   - 作成者も確かめるのは、公開のリポジトリでは誰でも目印入りの Issue を作れ、それで知らせを止められるため
+#   - 「完了」で閉じてから1日待つのは、自動実装の PR のマージで Issue が閉じた直後は、main の CodeQL がまだ動き終えておらず、
+#     アラートが開いたままのことがあるため
+#   - 状態のラベルは scripts/ai-implement/set-status.sh で付け替える
 #   - Issue は公開される。アラートの場所と種類を書くことは、持ち主が決めた（docs/adr/infra-0018-codeql-alert-issues.md）
 #   - Issue は GitHub Actions のトークンで作るので、Issue の作成で動くワークフロー（label-new-issue.yml）は動かない
 set -euo pipefail
@@ -30,15 +37,30 @@ marker_re='<!-- codeql-alert:([0-9]+) -->'
 
 # --paginate は、ページごとの配列を続けて出すので、1つの配列にまとめる
 alerts=$(gh api --paginate "repos/${GH_REPO}/code-scanning/alerts?tool_name=CodeQL&per_page=100" | jq -s 'add // []')
-# 目印から、Issue の番号、状態、アラートの番号の組を作る。目印のない Issue は、match が何も返さないので入らない
-issues=$(gh issue list --state all --limit 1000 --json number,state,body \
-  | jq --arg re "$marker_re" '[.[] | ((.body // "") | match($re) | .captures[0].string | tonumber) as $alert
-      | {number, state, alert: $alert}]')
+# GitHub Actions のトークンで作った Issue から、目印で、Issue の番号、状態、閉じた理由と時刻、アラートの番号の組を作る。
+# 目印のない Issue は、match が何も返さないので入らない
+issues=$(gh issue list --state all --limit 1000 --json number,state,stateReason,closedAt,author,body \
+  | jq --arg re "$marker_re" '[.[] | select(.author.login == "app/github-actions")
+      | ((.body // "") | match($re) | .captures[0].string | tonumber) as $alert
+      | {number, state, stateReason, closedAt, alert: $alert}]')
+reopen_before=$(date -u -d "24 hours ago" +%Y-%m-%dT%H:%M:%SZ)
 
 created=0
+reopened=0
 while IFS= read -r alert; do
   number=$(jq -r '.number' <<< "$alert")
-  if jq -e --argjson n "$number" 'any(.[]; .alert == $n)' <<< "$issues" > /dev/null; then
+  mine=$(jq -c --argjson n "$number" '[.[] | select(.alert == $n)] | sort_by(.number)' <<< "$issues")
+  if jq -e 'any(.[]; .state == "OPEN")' <<< "$mine" > /dev/null; then
+    continue
+  fi
+  if [ "$(jq length <<< "$mine")" -gt 0 ]; then
+    last=$(jq -c 'last' <<< "$mine")
+    issue=$(jq -r '.number' <<< "$last")
+    if jq -e --arg before "$reopen_before" '.stateReason == "COMPLETED" and .closedAt < $before' <<< "$last" > /dev/null; then
+      gh issue reopen "$issue" --comment "CodeQL のアラート #${number} は、この Issue が完了で閉じてから1日以上たっても開いたままです。直っていないので、この Issue を開き直します。中身を確かめてから、もう一度「Issue_Workflows実行依頼」ラベルを付けてください。"
+      ISSUE_NUMBER="$issue" bash "$(dirname "$0")/../ai-implement/set-status.sh" Issue_確認待ち
+      reopened=$((reopened + 1))
+    fi
     continue
   fi
   rule=$(jq -r '.rule.description // .rule.id' <<< "$alert")
@@ -116,4 +138,4 @@ while IFS= read -r issue; do
   closed=$((closed + 1))
 done < <(jq -c '.[] | select(.state == "OPEN")' <<< "$issues")
 
-echo "作った Issue: ${created} 件、閉じた Issue: ${closed} 件"
+echo "作った Issue: ${created} 件、開き直した Issue: ${reopened} 件、閉じた Issue: ${closed} 件"

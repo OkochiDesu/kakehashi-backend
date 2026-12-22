@@ -1,4 +1,4 @@
-# CodeQL のアラートを毎日調べ、アラートごとに Issue を作り、アラートが閉じたら Issue も閉じる。
+# CodeQL のアラートを毎日調べ、アラートごとに Issue を作り、アラートが閉じたら Issue も閉じる。直っていなければ開き直す。
 #
 # 目的
 #   CodeQL がコードの脆弱性を見つけても、アラートは Security タブに出るだけで、人間が見に行かないと気づかない。
@@ -10,7 +10,8 @@
 #     │
 #   [sync]  アラートと Issue を合わせる。Claude は動かさない。権限は、アラートの読み取りと Issue の書き込み
 #     1. リポジトリを取得する
-#     2. Issue のないアラートの Issue を作り、アラートが閉じた Issue を閉じる … scripts/codeql-issues/sync-issues.sh
+#     2. Issue のないアラートの Issue を作り、直っていないアラートの Issue を開き直し、アラートが閉じた Issue を閉じる
+#                                                          … scripts/codeql-issues/sync-issues.sh
 #
 # 前提
 #   - CodeQL のアラートができたときに動くきっかけ（code_scanning_alert）は、GitHub Actions では使えないので、毎日調べる
@@ -44,7 +45,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: CodeQL のアラートから Issue を作り、閉じたアラートの Issue を閉じる
+      - name: CodeQL のアラートから Issue を作り、直っていなければ開き直し、閉じたアラートの Issue を閉じる
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

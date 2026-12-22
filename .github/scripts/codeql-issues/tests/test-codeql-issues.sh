@@ -31,7 +31,8 @@ check() { # check <説明> <期待> <実際>
 }
 
 # 偽の gh。アラートと Issue の一覧を返す。作った Issue は $WORK/created に「題<タブ>ラベル<タブ>担当者」で、
-# 閉じた Issue は $WORK/closed に「番号<タブ>理由」で1行ずつ残す。最後に作った Issue の本文と、閉じたときのコメントも残す
+# 閉じた Issue は $WORK/closed に「番号<タブ>理由」で、開き直した Issue は $WORK/reopened に「番号<タブ>足したラベル」で1行ずつ残す。
+# 最後に作った Issue の本文と、閉じたときのコメントも残す
 cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
@@ -62,6 +63,10 @@ case "$*" in
     done
     printf '%s\t%s\n' "$number" "$reason" >> "$WORK/closed"
     ;;
+  "issue reopen"*) printf '%s\t' "$3" >> "$WORK/reopened" ;;
+  # set-status.sh が、今の状態のラベルを読んでから付け替える
+  "issue view"*) echo '{"labels":[{"name":"Issue_PR作成済み"}]}' ;;
+  "issue edit"*) printf '%s\n' "$*" | sed -E 's/.*--add-label ([^ ]+).*/\1/' >> "$WORK/reopened" ;;
   *) echo "想定していない gh: $*" >&2; exit 1 ;;
 esac
 GH
@@ -76,20 +81,23 @@ alerts() { # alerts <番号:状態:ファイル[:重大度]>...
        most_recent_instance: {location: {path: .[2], start_line: 12}, message: {text: "This query depends on user input."}}}' \
     | jq -s . > "$work/alerts.json"
 }
-issues() { # issues <Issue の番号:状態:アラートの番号>...。アラートの番号が空なら、目印のない Issue
-  printf '%s\n' "$@" | jq -R 'select(. != "") | split(":")
-    | {number: (.[0] | tonumber), state: .[1],
+issues() { # issues <Issue の番号:状態:アラートの番号[:閉じた理由[:閉じたのは何時間前[:作成者]]]>...。アラートの番号が空なら、目印のない Issue
+  printf '%s\n' "$@" | jq -R --arg now "$(date -u +%s)" 'select(. != "") | split(":")
+    | {number: (.[0] | tonumber), state: .[1], stateReason: (if (.[3] // "") == "" then null else .[3] end),
+       closedAt: (if (.[4] // "") != "" then (($now | tonumber) - (.[4] | tonumber) * 3600 | todate) else null end),
+       author: {login: (if (.[5] // "") == "" then "app/github-actions" else .[5] end)},
        body: (if .[2] == "" then "ほかの Issue" else "本文\n\n<!-- codeql-alert:\(.[2]) -->" end)}' \
     | jq -s . > "$work/issues.json"
 }
 sync() { # sync <説明> : 作った Issue の題と閉じた Issue の番号を出す
-  rm -f "$work/created" "$work/closed" "$work/body.md" "$work/comment.md"
+  rm -f "$work/created" "$work/closed" "$work/reopened" "$work/body.md" "$work/comment.md"
   bash "$scripts/sync-issues.sh" > "$work/out" 2>&1
   local status=$?
   [ "$status" = 0 ] || { echo "NG  $1（終了コード: ${status}）"; cat "$work/out"; failures=$((failures + 1)); }
 }
 created() { cut -f1 "$work/created" 2> /dev/null | paste -sd,; }
 closed() { cut -f1,2 "$work/closed" 2> /dev/null | tr '\t' ' ' | paste -sd,; }
+reopened() { cat "$work/reopened" 2> /dev/null | tr -d '\n' | tr '\t' ' '; }
 
 alerts
 issues
@@ -110,9 +118,23 @@ alerts "3:open:src/main/kotlin/A.kt:high"
 issues "1:OPEN:" "5:OPEN:3"
 sync 二重
 check "開いた Issue があるアラートでは、Issue を作らない" "" "$(created)"
-issues "5:CLOSED:3"
-sync 閉じた後
-check "閉じた Issue があるアラートでも、作り直さない" "" "$(created)"
+issues "5:CLOSED:3:NOT_PLANNED:48"
+sync 対応しない
+check "「対応しない」で閉じた Issue があるアラートでは、作り直さない" "" "$(created)"
+check "「対応しない」で閉じた Issue は、開き直さない" "" "$(reopened)"
+issues "5:CLOSED:3:COMPLETED:48"
+sync 完了の後
+check "「完了」で閉じて1日たってもアラートが開いていれば、開き直して「Issue_確認待ち」にする" "5 Issue_確認待ち" "$(reopened)"
+check "開き直すときは、作り直さない" "" "$(created)"
+issues "5:CLOSED:3:COMPLETED:2"
+sync 完了の直後
+check "「完了」で閉じてから1日たたないうちは、開き直さない" "" "$(reopened)"
+issues "4:CLOSED:3:COMPLETED:72" "5:CLOSED:3:NOT_PLANNED:48"
+sync 最後の Issue
+check "Issue が複数あれば、最後の Issue の閉じた理由で決める" "" "$(reopened)"
+issues "5:CLOSED:3:::OkochiDesu" "6:OPEN:3:::someone"
+sync ほかの人
+check "GitHub Actions 以外が書いた目印は数えず、Issue を作る" "CodeQL のアラート #3 を直す: SQL injection" "$(created)"
 
 alerts "6:open:.github/workflows/x.yml:medium"
 issues
