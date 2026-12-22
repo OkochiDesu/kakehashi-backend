@@ -97,6 +97,15 @@ talk false owner:User:直して kakehashi-ai:Bot:直した | threads; selected "
 talk false owner:User:直して kakehashi-ai:Bot:直した owner:User:まだ | threads; selected "返信の後に人間が書けば、対応する" true 1
 check "前のやり取りも渡す" 3 "$(grep -cE '^\*\*(人間|返信)\*\*' "$work/tmp/findings/issue.md")"
 talk true owner:User:直して | threads; selected "解決済みの指摘には対応しない" false 0
+# 持ち主の頼みに対応した後、AI レビューがその変更を取り消す指摘をした場面
+echo '[{"id":50,"user":{"login":"owner","type":"User"},"body":"1行を足して"},{"id":51,"user":{"login":"kakehashi-ai[bot]","type":"Bot"},"body":"足しました <!-- ai-fix:comment-50 -->"},{"id":52,"user":{"login":"stranger","type":"User"},"body":"知らない人の頼み"}]' > "$work/comments.json"
+echo '[{"id":60,"state":"APPROVED","user":{"login":"owner","type":"User"},"body":"本文で頼む"},{"id":61,"state":"APPROVED","user":{"login":"stranger","type":"User"},"body":"知らない人の本文"}]' > "$work/reviews.json"
+{ talk false kakehashi-reviewer:Bot:その1行を消して; talk true owner:User:行で頼む stranger:User:知らない人の行; } | threads
+selected "対応済みの頼みには、もう一度対応しない" true 1
+check "対応済みの持ち主の頼みも、参考として渡す" "1/1" "$(grep -c '^# 参考: 持ち主がこの PR で頼んだこと' "$work/tmp/findings/issue.md")/$(grep -c '^1行を足して$' "$work/tmp/findings/issue.md")"
+check "持ち主のレビューの本文と行へのコメントも、参考として渡す" "1/1" "$(grep -c '^本文で頼む$' "$work/tmp/findings/issue.md")/$(grep -c '^行で頼む$' "$work/tmp/findings/issue.md")"
+check "知らない人の頼みは、参考にも入れない" 0 "$(grep -cE '知らない人の(頼み|本文|行)' "$work/tmp/findings/issue.md")"
+echo '[]' > "$work/comments.json"; echo '[]' > "$work/reviews.json"
 { talk false owner:User:1; talk true owner:User:2; } | threads; { cat "$work/threads.json"; talk false owner:User:3 | jq -s '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}'; } > "$work/two.json"; mv "$work/two.json" "$work/threads.json"
 selected "複数ページの指摘を集める" true 2
 : | threads

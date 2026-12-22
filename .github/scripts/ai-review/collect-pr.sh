@@ -8,7 +8,7 @@
 # 全体の流れ
 #
 #   きっかけ: ai-review.yml の review ジョブ。Claude が動く前
-#     1. PR と、PR が閉じる Issue の、タイトルと本文を書く … request.md
+#     1. PR と、PR が閉じる Issue の、タイトルと本文と、持ち主が PR の会話欄、レビュー、行へのコメントで頼んだことを書く … request.md
 #     2. main からの差分を書く                              … changes.diff
 #     3. 前にレビューしていれば、その後の差分と、前の指摘と返信を書く … since-last-review.diff、previous.md
 #        手動の実行では、その後の差分は書かない。前に見落とした問題も見つけられるように、PR 全体を見直させるため
@@ -30,6 +30,25 @@ while IFS= read -r issue; do
   gh issue view "$issue" --json number,title,body \
     | jq -r '"\n---\n# この PR が閉じる Issue #\(.number): " + .title + "\n\n" + .body' >> "$out/request.md"
 done < <(jq -r '.closingIssuesReferences[].number' "$RUNNER_TEMP/pr.json")
+
+# 持ち主が PR の会話欄やレビューで頼んだ変更も、依頼に含める。
+# 渡さないと、その変更を「頼まれていない変更」と指摘し、自動修正が頼みを取り消してしまう（#71）
+owner="${GH_REPO%/*}"
+{
+  gh api --paginate "repos/${GH_REPO}/issues/${PR_NUMBER}/comments?per_page=100" \
+    | jq -s --arg owner "$owner" '[add[] | select(.user.login == $owner)
+        | select(.body // "" | startswith("Claude Code からの返信です。") | not) | {place: "会話欄", body}]'
+  gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews?per_page=100" \
+    | jq -s --arg owner "$owner" '[add[] | select(.user.login == $owner) | {place: "レビューの本文", body}]'
+  gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/comments?per_page=100" \
+    | jq -s --arg owner "$owner" '[add[] | select(.user.login == $owner)
+        | select(.body // "" | startswith("Claude Code からの返信です。") | not)
+        | {place: "\(.path):\(.line // .original_line // "?")", body}]'
+} | jq -rs 'add | map(select(.body // "" | test("\\S")))
+    | if length == 0 then empty else
+        "\n---\n# 持ち主がこの PR で頼んだこと（対応済みのものも含む）\n\n"
+        + (map("## \(.place)\n\n\(.body)\n") | join("\n"))
+      end' >> "$out/request.md"
 
 # PR の中の設定で差分の出し方を変えられないようにする
 diff_pr() { git -C pr -c core.quotePath=false diff --no-ext-diff --no-textconv --no-color --no-renames "$@"; }

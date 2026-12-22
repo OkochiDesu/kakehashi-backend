@@ -44,6 +44,7 @@ case "$*" in
   "api --method POST"*) while [ "$1" != --input ]; do shift; done; cp "$2" "$WORK/posted.json" ;;
   *"/files?"*) cat "$WORK/files.json" ;;
   *"/reviews?"*) cat "$WORK/reviews.json" ;;
+  *"/issues/7/comments?"*) if [ -f "$WORK/issue-comments.json" ]; then cat "$WORK/issue-comments.json"; else echo "[]"; fi ;;
   *"/comments?"*) cat "$WORK/comments.json" ;;
   "api repos/o/r/pulls/7 --jq .commits") echo "$COMMITS" ;;
   *) echo "想定していない gh: $*" >&2; exit 1 ;;
@@ -111,6 +112,17 @@ HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
 check "初回: 成功し、前回の材料は作らない" "0/changes.diff request.md" "$?/$(cd .ai/review && echo *)"
 check "依頼に、閉じる Issue の本文も含む" 1 "$(grep -c 依頼の本文 .ai/review/request.md)"
 check "差分に、日本語のファイル名と削除を含む" 2 "$(grep -cE '^\+\+\+ (b/日本語.txt|/dev/null)' .ai/review/changes.diff)"
+# o は GH_REPO の持ち主。持ち主の頼みだけを依頼に含める
+echo '[{"user":{"login":"o"},"body":"1行を足して"},{"user":{"login":"o"},"body":"Claude Code からの返信です。足しました"},{"user":{"login":"x"},"body":"ほかの人の頼み"}]' > "$work/issue-comments.json"
+echo '[{"id":3,"path":"a","line":1,"user":{"login":"o"},"body":"ここも直して"}]' > "$work/comments.json"
+jq '. + [{"user":{"login":"o"},"body":"本文で頼む"},{"user":{"login":"x"},"body":"ほかの人の本文"}]' "$work/reviews.json" > "$work/r.json" && mv "$work/r.json" "$work/reviews.json"
+rm -r .ai; HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
+check "持ち主が会話欄と行へのコメントで頼んだことを、依頼に含める" "2/1" "$(grep -cE '^(1行を足して|ここも直して)$' .ai/review/request.md)/$(grep -c '^## a:1$' .ai/review/request.md)"
+check "ほかの人の頼みと、Claude の返信は含めない" 0 "$(grep -cE 'ほかの人の頼み|足しました|ほかの人の本文' .ai/review/request.md)"
+check "持ち主がレビューの本文で頼んだことも、依頼に含める" "1/1" "$(grep -c '^本文で頼む$' .ai/review/request.md)/$(grep -c '^## レビューの本文$' .ai/review/request.md)"
+reviews
+rm -f "$work/issue-comments.json"; echo '[]' > "$work/comments.json"; rm -r .ai; HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
+check "頼みがなければ、見出しも書かない" 0 "$(grep -c "持ち主がこの PR で頼んだこと" .ai/review/request.md)"
 reviews "$first"
 echo '[{"id":1,"path":"a","line":2,"user":{"login":"r"},"body":"前の指摘"},{"id":2,"in_reply_to_id":1,"path":"a","user":{"login":"i"},"body":"直しました"}]' > "$work/comments.json"
 HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1

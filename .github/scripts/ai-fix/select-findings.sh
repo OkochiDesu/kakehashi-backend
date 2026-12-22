@@ -23,7 +23,8 @@
 #     c. この PR で CI の失敗を直した回数が MAX_CI_FIXES に達していれば、直さずに理由（ci_notice）を出す
 #     d. 失敗したステップと、ログの最後の部分を、1件の指摘にする
 #   結果: ステップの出力に go（true か false）、pr、sha、branch と、2のときは notice、b と c のときは ci_notice を書く。
-#         指摘は $RUNNER_TEMP/findings/ の findings.json（返信に使う）と issue.md（Claude が読む）に書く
+#         指摘は $RUNNER_TEMP/findings/ の findings.json（返信に使う）と issue.md（Claude が読む）に書く。
+#         issue.md には、持ち主がこの PR で頼んだこと（対応済みのものも含む）も書く
 #
 # 使い方: bash .github/scripts/ai-fix/select-findings.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、HEAD_BRANCH（レビューか CI のブランチ。手動では空）、PR_NUMBER（手動とコメントのとき）、
@@ -192,6 +193,24 @@ fi
   echo "# 参考: 指摘された PR の説明"
   echo
   get '"タイトル: " + .title + "\n\n" + .body'
+  # 前に対応した持ち主の頼みも渡す。渡さないと、その頼みで入れた変更を取り消す AI レビューの指摘に、そのまま従ってしまう（#71）
+  if [ -f "$RUNNER_TEMP/comments.json" ]; then
+    jq -nr --arg owner "$GITHUB_REPOSITORY_OWNER" \
+      --slurpfile threads "$RUNNER_TEMP/threads.json" --slurpfile reviews "$RUNNER_TEMP/reviews.json" --slurpfile comments "$RUNNER_TEMP/comments.json" '
+      def by_claude: .body // "" | startswith("Claude Code からの返信です。");
+      [
+        ($comments[0][] | select(.user.login == $owner and .user.type == "User" and (by_claude | not)) | {place: "会話欄", body}),
+        ($reviews[0][] | select(.user.login == $owner and .user.type == "User") | {place: "レビューの本文", body}),
+        ($threads[0][] | . as $thread | .comments.nodes[]
+          | select(.author.login == $owner and .author.__typename == "User" and (by_claude | not))
+          | {place: "\($thread.path):\($thread.line // $thread.originalLine // "行は不明")", body})
+      ]
+      | map(select(.body // "" | test("\\S")))
+      | if length == 0 then empty else
+          "\n---\n\n# 参考: 持ち主がこの PR で頼んだこと（対応済みのものも含む）\n\n"
+          + (map("## \(.place)\n\n\(.body)\n") | join("\n"))
+        end'
+  fi
 } > "$out/issue.md"
 
 echo "指摘 ${count}件に対応します: #${number}"
