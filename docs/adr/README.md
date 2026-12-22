@@ -24,6 +24,7 @@
 | [infra-0016](infra-0016-claude-permission-mode-auto.md) | 自動修正と競合の解消では、Claude を auto mode で動かす | 承認 |
 | [infra-0017](infra-0017-owner-requests-priority.md) | 持ち主が PR で頼んだことを、AI レビューでは依頼として扱い、自動修正では AI レビューの指摘で取り消さずに持ち主に確かめる | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
+| [impl-0002](impl-0002-archunit.md) | コードの構造の規則を ArchUnit のテストで確かめる | 承認 |
 
 ## ファイル名
 

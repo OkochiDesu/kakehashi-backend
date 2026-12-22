@@ -6,5 +6,5 @@
 
 - [rules/](rules/README.md) — 開発のルール（コミットメッセージなど）。**作業を始める前に**、一覧を見て当てはまるものを読む
 - [adr/](adr/README.md) — 「何を、なぜ決めたか」の記録（ADR）。構成、CI、テスト環境などを変えるときや、今の方針の理由を知りたいとき、新しく方針を決めたときに読む
-- [notes/](notes/README.md) — 仕組みの説明、設定の手順、つまずいた点（備忘録）。GitHub App、リポジトリの権限、GitHub Actions、Kotlin の静的解析とカバレッジ（ktlint、Kover）を扱うときや、設定の手順を知りたいときに読む
+- [notes/](notes/README.md) — 仕組みの説明、設定の手順、つまずいた点（備忘録）。GitHub App、リポジトリの権限、GitHub Actions、Kotlin の静的解析とカバレッジと構造の規則（ktlint、Kover、ArchUnit）を扱うときや、設定の手順を知りたいときに読む
 - [TODO.md](TODO.md) — 動作未検証の項目、将来検討する拡張などのチェックリスト。次に何をするかを決めるときや、今は未対応の事柄かを確かめるときに読む
