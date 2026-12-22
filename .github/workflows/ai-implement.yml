@@ -9,7 +9,7 @@
 #   きっかけ: 「Issue_Workflows実行依頼」ラベルを付ける、または Issue 番号を指定した手動の実行
 #     │
 #   [start]      始めてよいか確かめる
-#     1. Claude を動かす列を決める          … scripts/shared/choose-claude-lane.sh
+#     1. Claude を動かす列を決める          … scripts/claude-concurrency/choose-concurrency-group.sh
 #     2. PR がすでに開いていないか確かめ、取り消せるように1分待つ … scripts/ai-implement/confirm-start.sh
 #     3. ラベルを「Issue_Workflows実行中」に変える                      … scripts/ai-implement/set-status.sh
 #     │
@@ -95,7 +95,7 @@ jobs:
         env:
           CLAUDE_MAX_PARALLEL: ${{ vars.CLAUDE_MAX_PARALLEL }}
         run: |
-          lane=$(bash .github/scripts/shared/choose-claude-lane.sh "$ISSUE_NUMBER")
+          lane=$(bash .github/scripts/claude-concurrency/choose-concurrency-group.sh "$ISSUE_NUMBER")
           echo "lane=$lane" >> "$GITHUB_OUTPUT"
 
       - name: 始めてよいか確かめる（取り消せるように1分待つ）
@@ -124,7 +124,7 @@ jobs:
     outputs:
       reason: ${{ steps.issue.outputs.reason }}
     # Claude の利用枠を使い切らないよう、同時に動く数を CLAUDE_MAX_PARALLEL 件までにする。後続は順番待ちにする。
-    # 列は ai-fix.yml と ai-resolve-conflict.yml と共通（決め方は scripts/shared/choose-claude-lane.sh）
+    # 列は ai-fix.yml と ai-resolve-conflict.yml と共通（決め方は scripts/claude-concurrency/choose-concurrency-group.sh）
     concurrency:
       group: ${{ needs.start.outputs.lane }}
       cancel-in-progress: false

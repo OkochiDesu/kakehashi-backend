@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# shared/ のスクリプトと、それを使うワークフローとの食い違いを試す。
+# claude-concurrency/ のスクリプトと、それを使うワークフローとの食い違いを試す。
 #
-# 使い方: bash .github/scripts/shared/tests/test-shared.sh
+# 使い方: bash .github/scripts/claude-concurrency/tests/test-claude-concurrency.sh
 set -uo pipefail
 
 root=$(cd "$(dirname "$0")/../../../.." && pwd)
-lane="$root/.github/scripts/shared/choose-claude-lane.sh"
+lane="$root/.github/scripts/claude-concurrency/choose-concurrency-group.sh"
 failed=0
 
 check() { # check <説明> <期待する値> <実際の値>

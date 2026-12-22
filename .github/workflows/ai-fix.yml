@@ -13,7 +13,7 @@
 #   [select]   直すか決める。権限は読み取りだけ
 #     1. リポジトリを取得する
 #     2. 返信していない指摘を集める。CI が失敗したときは、失敗したステップとログを集める … scripts/ai-fix/select-findings.sh
-#     3. Claude を動かす列を決める … scripts/shared/choose-claude-lane.sh
+#     3. Claude を動かす列を決める … scripts/claude-concurrency/choose-concurrency-group.sh
 #     4. 次のジョブに渡す
 #     │ 指摘のファイル、PR の番号と版。直さない PR では、PR に書く理由
 #   [notify-unsupported]  直さない PR に指摘が付いたときだけ、理由を PR のコメントに書く。権限は PR への書き込み。fix と同時に動くことはない
@@ -147,7 +147,7 @@ jobs:
           CLAUDE_MAX_PARALLEL: ${{ vars.CLAUDE_MAX_PARALLEL }}
           PR_NUMBER: ${{ steps.select.outputs.pr }}
         run: |
-          lane=$(bash .github/scripts/shared/choose-claude-lane.sh "$PR_NUMBER")
+          lane=$(bash .github/scripts/claude-concurrency/choose-concurrency-group.sh "$PR_NUMBER")
           echo "lane=$lane" >> "$GITHUB_OUTPUT"
 
       - name: 指摘を次のジョブに渡す
@@ -236,7 +236,7 @@ jobs:
     if: needs.select.outputs.go == 'true'
     environment: ai-implement
     # Claude の利用枠を使い切らないよう、自動実装と合わせて、同時に動く数を CLAUDE_MAX_PARALLEL 件までにする
-    # （決め方は scripts/shared/choose-claude-lane.sh）
+    # （決め方は scripts/claude-concurrency/choose-concurrency-group.sh）
     concurrency:
       group: ${{ needs.select.outputs.lane }}
       cancel-in-progress: false

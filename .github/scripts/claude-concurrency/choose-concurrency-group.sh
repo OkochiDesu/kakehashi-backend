@@ -13,7 +13,7 @@
 #     2. 番号を CLAUDE_MAX_PARALLEL で割った余りから、列の名前 claude-<余り> を決める
 #   結果: 標準出力に列の名前を書く。番号か CLAUDE_MAX_PARALLEL が1以上の整数でなければ、終了コード1で止まる
 #
-# 使い方: bash .github/scripts/shared/choose-claude-lane.sh <Issue か PR の番号>
+# 使い方: bash .github/scripts/claude-concurrency/choose-concurrency-group.sh <Issue か PR の番号>
 # 使う環境変数: CLAUDE_MAX_PARALLEL（リポジトリの変数。未設定なら1）
 #
 # 前提

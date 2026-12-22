@@ -122,7 +122,7 @@ jobs:
         include: ${{ fromJSON(needs.scan.outputs.resolve) }}
     environment: ai-implement
     # Claude の利用枠を使い切らないよう、自動実装と合わせて、同時に動く数を CLAUDE_MAX_PARALLEL 件までにする
-    # （列は scan-conflicts.sh が scripts/shared/choose-claude-lane.sh で決める）
+    # （列は scan-conflicts.sh が scripts/claude-concurrency/choose-concurrency-group.sh で決める）
     concurrency:
       group: ${{ matrix.lane }}
       cancel-in-progress: false

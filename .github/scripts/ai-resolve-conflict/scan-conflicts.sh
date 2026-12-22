@@ -18,7 +18,7 @@
 #          - 今の版の CI を始めたのが、リポジトリの持ち主か kakehashi-ai[bot] ではない AI の PR: ラベルを付け、理由をコメントに書く。
 #            CI がまだなければ、何もしない（CI の開始で調べ直す）
 #          - ラベルが付いている AI の PR: 前に解消できなかったので、手動の実行のときだけ解消させる
-#          - ほかの AI の PR: 解消させる。Claude を動かす列を、scripts/shared/choose-claude-lane.sh で決める
+#          - ほかの AI の PR: 解消させる。Claude を動かす列を、scripts/claude-concurrency/choose-concurrency-group.sh で決める
 #   結果: ステップの出力に resolve（解消させる PR の JSON の配列。要素は pr、sha、branch と、Claude を動かす列の lane）と main（取り込む main の版）を書く
 #
 # 使い方: bash .github/scripts/ai-resolve-conflict/scan-conflicts.sh
@@ -119,7 +119,7 @@ while IFS= read -r pr; do
     continue
   fi
   echo "#${number}: AI が解消します"
-  lane=$(bash "$(dirname "$0")/../shared/choose-claude-lane.sh" "$number")
+  lane=$(bash "$(dirname "$0")/../claude-concurrency/choose-concurrency-group.sh" "$number")
   resolve=$(jq -c --argjson pr "$number" --arg sha "$sha" --arg branch "$(get .headRefName)" --arg lane "$lane" \
     '. + [{pr: $pr, sha: $sha, branch: $branch, lane: $lane}]' <<< "$resolve")
 done < <(jq -c '.[]' <<< "$prs")
