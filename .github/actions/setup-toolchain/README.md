@@ -4,7 +4,7 @@ GitHub Actions の実行環境に、[../../../mise.toml](../../../mise.toml) に
 
 ```mermaid
 flowchart LR
-    M["mise.toml\n(java = temurin-25)"] --> A["jdx/mise-action@v4\nでmiseを実行"]
+    M["mise.toml\n(java = temurin-25)"] --> A["jdx/mise-action@v5\nでmiseを実行"]
     A --> B["java -versionを表示\n(ログ確認用)"]
 ```
 
