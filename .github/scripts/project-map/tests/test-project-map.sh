@@ -42,10 +42,12 @@ mkdir -p "$work/bin"
 cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
-  "api repos/o/r/rulesets --jq"*) echo 1 ;;
+  "api repos/o/"*"/rulesets --jq"*) echo 1 ;;
   "api repos/o/r/rulesets/1")
     echo '{"rules":[{"type":"pull_request","parameters":{"required_approving_review_count":1,"required_review_thread_resolution":true}},
       {"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"check"}]}}]}' ;;
+  # 一覧は読めても、中身を読めないリポジトリ
+  "api repos/o/broken/rulesets/1") exit 1 ;;
   *) echo "想定していない gh: $*" >&2; exit 1 ;;
 esac
 GH
@@ -68,6 +70,9 @@ else
   cat "$work/out"
   check "このリポジトリの地図を作れる" 0 1
 fi
+(cd "$root" && GH_REPO=o/broken bash "$scripts/build-map.sh" "$work/broken" > "$work/out" 2>&1)
+check "main の保護の中身を読めなくても、地図を作る" 0 "$?"
+check "読めなかったときは、必須の検査の矢印だけを省く" "なし" "$(edge "$work/broken" main-rule .github/workflows/ci.yml)"
 
 # 2. 小さなリポジトリ
 mini="$work/mini" app=src/main/kotlin/com/example
@@ -77,8 +82,8 @@ printf '# </script> を含む説明。\nname: One\non: push\njobs:\n  a:\n    ru
 printf 'plugins {}\n' > "$mini/build.gradle.kts"
 printf 'package com.example.domain\n\nclass Order\n' > "$mini/$app/domain/Order.kt"
 printf 'package com.example.web\n\nimport com.example.domain.Order\n\nclass OrderController(val order: Order)\n' > "$mini/$app/web/OrderController.kt"
-extra() { # extra <architecture> [edges]
-  jq -n --argjson a "$1" --argjson e "${2:-[]}" '{nodes: [], events: {}, environments: {}, variables: {}, apps: {}, summaries: {}, routes: [], architecture: $a, edges: $e}' > "$mini/docs/map/extra.json"
+extra() { # extra <architecture> [edges] [nodes]
+  jq -n --argjson a "$1" --argjson e "${2:-[]}" --argjson n "${3:-[]}" '{nodes: $n, events: {}, environments: {}, variables: {}, apps: {}, summaries: {}, routes: [], architecture: $a, edges: $e}' > "$mini/docs/map/extra.json"
 }
 build() { (cd "$mini" && git add -A && bash "$scripts/build-map.sh" "$work/$1" > "$work/out" 2>&1); }
 git -C "$mini" init -q
@@ -101,6 +106,18 @@ extra "$undecided" '[{"from":"なくなったファイル","to":"build.gradle.kt
 if build stale; then status=0; else status=1; fi
 check "手書きの部分がないものを指していれば、失敗する" 1 "$status"
 check "失敗したとき、指している名前と直すファイルを出す" 1 "$(grep -c 'なくなったファイル.*docs/map/extra.json' "$work/out")"
+
+extra "$undecided" '[{"from":"slack","to":"build.gradle.kts","label":""}]' '[{"id":"slack","region":"github","group":"外のサービス","label":"Slack","summary":"知らせる"}]'
+build newgroup
+check "新しいグループの点を足せる" "外のサービス" "$(map "$work/newgroup" '.nodes[] | select(.id == "slack").group')"
+
+extra "$undecided" '[]' '[{"id":"slack","region":"other","label":"Slack","summary":"知らせる"}]'
+if build region; then status=0; else status=1; fi
+check "画面にない区画の点があれば、失敗して名前を出す" "1 1" "$status $(grep -c '区画.*slack' "$work/out")"
+
+extra "$undecided" '[]' '[{"id":"slack","region":"github","label":"Slack","summary":"知らせる","doc":"docs/notes/none.md"}]'
+if build doc; then status=0; else status=1; fi
+check "説明の文書（doc）がなければ、失敗して名前を出す" "1 1" "$status $(grep -c 'docs/notes/none.md.*docs/map/extra.json' "$work/out")"
 
 if [ "$failures" -gt 0 ]; then
   echo "${failures} 件が期待と違います"

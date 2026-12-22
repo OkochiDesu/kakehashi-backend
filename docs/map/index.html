@@ -127,8 +127,9 @@ else {
 
   // 1. 置き場所を決める。点が増えると、区画が広がる
   function box(region, cols, head = HEAD) {
-    const nodes = inRegion(region), parts = groups[region]
-      ? groups[region].map(g => [g, nodes.filter(n => n.group === g)]).filter(p => p[1].length) : [[null, nodes]];
+    // 決まった並びにないグループも、後ろに並べる。カードを作らないと、矢印を引くときに止まる
+    const nodes = inRegion(region), order = [...new Set([...(groups[region] || []), ...nodes.map(n => n.group)])];
+    const parts = order.map(g => [g, nodes.filter(n => n.group === g)]).filter(p => p[1].length);
     let y = head + PAD; const spots = [], titles = [];
     for (const [title, list] of parts) {
       if (title) { titles.push({ title, y }); y += 28; }

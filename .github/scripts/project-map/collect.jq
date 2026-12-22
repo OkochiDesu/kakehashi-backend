@@ -165,7 +165,10 @@ def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | uni
 
 # 4. 手書きの部分が、実際のファイルと食い違っていないかを確かめる
 | ([$edges[] | .from, .to] + [$extra.routes[].steps[].at] | unique - $ids) as $unknown
-| ($extra.summaries | keys - ($files | map(.path))) as $stale
+| (($extra.summaries | keys) + [$nodes[].doc // empty | select(. != "")] | unique - ($files | map(.path))) as $stale
+# 画面にない区画の点は、カードを置けない。区画を増やすときは、docs/map/index.html の regions も直す
+| [$nodes[] | select(.region | IN("wf-ai", "wf-check", "wf-state", "github", "scripts", "claude", "env", "docs", "app") | not) | .id] as $homeless
+| if $homeless != [] then error("区画（region）の名前が違います: \($homeless | join("、"))。docs/map/extra.json を直してください") else . end
 | if ($unknown + $stale) != [] then
     error("地図にないものを指しています: \($unknown + $stale | join("、"))。名前を変えたか消したときは、docs/map/extra.json を直してください")
   else . end
