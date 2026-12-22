@@ -1,4 +1,4 @@
-# infra-0013: 自動修正と競合の解消では、claude-code-action の PR の信用の確認（restrict_untrusted_prs）を止め、自分のスクリプトの確認だけで動かす
+# infra-0014: 自動修正と競合の解消では、claude-code-action の PR の信用の確認（restrict_untrusted_prs）を止め、自分のスクリプトの確認だけで動かす
 
 - 状態: 承認
 - 日付: 2026-12-22

@@ -167,7 +167,7 @@ CI の失敗を直さないとき（ほかのステップの失敗、時間切�
 - **指摘への対応は、全体で1つずつ順番に動かす。** 同時に動くと、同じ指摘に二重に対応するためです。PR ごとに分けないのは、自動の実行では PR の番号が分からないことがあり、手動の実行と重なるのを防げないためです。`CLAUDE_MAX_PARALLEL` を2以上にしても、自動修正どうしは同時に動きません。
 - **直している間に新しい push があれば、上書きせずに止める。** 手元の作業と重なっても、どちらの変更も失わないためです。
 - **許可されなかった操作を記録する。** 実行画面の Summary に、使用量と一緒に、Claude が許可されずに行えなかった操作の件数と、ツールの名前と対象のファイルを書きます。指摘を直せなかった原因を調べるためです。公開のリポジトリで誰でも見られるので、コマンドの中身と書き込む内容は書かず、コマンドは名前だけを書きます。パスとコマンドの名前にトークン（そのもの、base64 に変えたもの、トークンの形をした文字列）が含まれていれば、表を書きません。
-- **claude-code-action の PR の信用の確認（`restrict_untrusted_prs`）は止める。** PR の作成者の `kakehashi-ai[bot]` は App なので、action は書き込みの権限を確かめられず、`./gradlew` の実行とファイルの書き換えを拒否するためです。信用してよい PR かは `select` が確かめます（[infra-0013](../../docs/adr/infra-0013-claude-trust-ai-prs.md)）。
+- **claude-code-action の PR の信用の確認（`restrict_untrusted_prs`）は止める。** PR の作成者の `kakehashi-ai[bot]` は App なので、action は書き込みの権限を確かめられず、`./gradlew` の実行とファイルの書き換えを拒否するためです。信用してよい PR かは `select` が確かめます（[infra-0014](../../docs/adr/infra-0014-claude-trust-ai-prs.md)）。
 
 ## ai-resolve-conflict.yml
 
@@ -204,7 +204,7 @@ AI が解消できなかったとき（Claude が解消できないと答えた�
 - **解消できなかった PR は、自動ではやり直さない。** 解消できない競合は、`main` が進んでも解消できないことが多く、そのたびに Claude の利用枠を使うためです。
 - **今の版を push した人を確かめる。** Claude は PR の版のファイルを読み、`./gradlew build` でビルドスクリプトを実行します。そのジョブには Claude のトークンがあるので、今の版の CI を始めた人が、リポジトリの持ち主か `kakehashi-ai[bot]` のときだけ解消させます。`ai-review.yml` と `ai-fix.yml` が CI の後に動く条件と同じです。
 - **Claude には書き込みをさせない。** `ai-implement.yml` と同じ守り方です。push の前に、競合の印が残っていないこと、設定のファイルが `main` の版と同じこと（Claude が書き換えていないこと）を確かめます。
-- **claude-code-action の PR の信用の確認（`restrict_untrusted_prs`）は止める。** `ai-fix.yml` と同じ理由です。信用してよい PR かは `scan` が確かめます（[infra-0013](../../docs/adr/infra-0013-claude-trust-ai-prs.md)）。
+- **claude-code-action の PR の信用の確認（`restrict_untrusted_prs`）は止める。** `ai-fix.yml` と同じ理由です。信用してよい PR かは `scan` が確かめます（[infra-0014](../../docs/adr/infra-0014-claude-trust-ai-prs.md)）。
 - **`.github/workflows/` の変更を取り込むと、push が拒否されることがある。** `kakehashi-ai` には workflows の権限を渡していないためです。権限を足すと、`kakehashi-ai` のトークンでワークフローを書き換えられるようになるので、足さずに、拒否されたら人間に知らせます。
 - **全体で1つずつ順番に動かす。** 同じ PR を二重に解消しないためです。Claude を動かす `resolve` は、自動実装と自動修正と合わせて、`CLAUDE_MAX_PARALLEL` の件数まで同時に動きます。
 - **解消している間に新しい push があれば、上書きせずに止める。** 新しい版の CI が始まると、もう一度調べます。
