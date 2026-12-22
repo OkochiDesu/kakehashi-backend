@@ -36,7 +36,8 @@ flowchart TD
     B --> C["Dependabot security updates が、更新の PR を作る"]
     D["コードの脆弱性"] --> E["CodeQL がアラートを出す"]
     E --> F["アラートから Issue を作る（未実装）"]
-    F --> G["自動実装が PR を作る"]
+    F --> F2["持ち主が Issue を確かめ、「Issue_Workflows実行依頼」ラベルを付ける"]
+    F2 --> G["自動実装が PR を作る"]
     C --> H["人間がレビューしてマージする"]
     G --> H
 ```
