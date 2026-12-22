@@ -19,6 +19,7 @@
 | [infra-0011](infra-0011-ai-resolve-conflict.md) | PR が main と競合したら、AI が作った PR は Claude が merge で解消し、ほかの PR はラベルで知らせる | 承認 |
 | [infra-0012](infra-0012-claude-max-parallel.md) | GitHub Actions で同時に動く Claude の数を、リポジトリの変数 `CLAUDE_MAX_PARALLEL` で変えられるようにする | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
+| [impl-0002](impl-0002-archunit.md) | コードの構造の規則を ArchUnit のテストで確かめる | 承認 |
 
 ## ファイル名
 
