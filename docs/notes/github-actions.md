@@ -33,7 +33,7 @@ uses: anthropics/claude-code-action@v1
 
 | 作者 | 指定 | 今使っているもの |
 | --- | --- | --- |
-| GitHub（`actions/`）と Anthropic（`anthropics/`） | ラベル | `actions/checkout`、`actions/upload-artifact`、`actions/download-artifact`、`actions/create-github-app-token`、`anthropics/claude-code-action` |
+| GitHub（`actions/`）と Anthropic（`anthropics/`） | ラベル | `actions/checkout`、`actions/upload-artifact`、`actions/download-artifact`、`actions/create-github-app-token`、`actions/upload-pages-artifact`、`actions/deploy-pages`、`anthropics/claude-code-action` |
 | そのほか（個人、OSS、ベンチャーなど） | コミット ID。後ろに版をコメントで書く | `jdx/mise-action`、`devcontainers/ci`、`marocchino/sticky-pull-request-comment`、`crazy-max/ghaction-github-labeler` |
 
 ```yaml
@@ -64,6 +64,8 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 | `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かすジョブ（`ai-implement.yml` の `implement`、`ai-review.yml` の `review`、`ai-fix.yml` の `fix`、`ai-resolve-conflict.yml` の `resolve`） |
 | `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App `kakehashi-ai` の `.pem` の中身すべて） | push、PR の作成、返信をする、`ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` の `publish` |
 | `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY`（GitHub App `kakehashi-reviewer` の `.pem` の中身すべて） | PR に指摘を書く、`ai-review.yml` の `publish` |
+
+ほかに `github-pages` があります。Settings > Pages の「Source」を「GitHub Actions」にすると GitHub が作るもので、`project-map.yml` の `deploy` ジョブが使います。シークレットは登録しません。
 
 分けるのは、Claude を動かすジョブから App の秘密鍵を使えないようにし、書き込むジョブにも自分の App の鍵だけを渡すためです。リポジトリ全体のシークレットには登録しません。どのブランチのワークフローからも読めてしまうためです。
 

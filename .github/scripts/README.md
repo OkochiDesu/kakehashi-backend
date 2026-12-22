@@ -123,6 +123,16 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | [sync-issues.sh](codeql-issues/sync-issues.sh) | CodeQL のアラートごとに Issue を作り、アラートが閉じた Issue を閉じる |
 | [test-codeql-issues.sh](codeql-issues/tests/test-codeql-issues.sh) | 上のスクリプトを試す |
 
+## project-map/
+
+[project-map.yml](../workflows/project-map.yml) が使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [build-map.sh](project-map/build-map.sh) | リポジトリのファイルから、構成の地図の HTML を作る |
+| [collect.jq](project-map/collect.jq) | 上のスクリプトが使う。ファイルの中身から、地図の点と矢印を取り出す |
+| [test-project-map.sh](project-map/tests/test-project-map.sh) | 地図を作れることと、`docs/map/extra.json` が実際のファイルと食い違わないことを試す |
+
 ## ここに出さない処理
 
 `ai-implement.yml` の `implement` ジョブ、`ai-fix.yml` の `fix` ジョブ、`ai-review.yml` の `review` ジョブで **Claude が動いた後**の処理は、ワークフローに直接書きます。`implement` と `fix` の Claude は作業フォルダのファイルを書き換えられるため、ここのスクリプトを呼ぶと、検査の中身を変えられるおそれがあります。`review` の Claude は読むだけですが、同じ書き方にそろえます。`publish` ジョブは `main` を新しく取り出して動くので、この問題はありません。
@@ -140,5 +150,6 @@ bash .github/scripts/claude-concurrency/tests/test-claude-concurrency.sh
 bash .github/scripts/human-tasks/tests/test-human-tasks.sh
 bash .github/scripts/report-failures/tests/test-report-failures.sh
 bash .github/scripts/codeql-issues/tests/test-codeql-issues.sh
+bash .github/scripts/project-map/tests/test-project-map.sh
 bash .github/scripts/ci/check-docs.sh
 ```

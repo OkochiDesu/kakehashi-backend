@@ -18,6 +18,7 @@ CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付ける�
 │   ├── codeql-issues.yml        CodeQL のアラートごとに、毎日 Issue を作る
 │   ├── label-new-issue.yml      人間が登録した Issue を「Issue_作成中」にする
 │   ├── sync-labels.yml          GitHub のラベルを labels.yml の一覧に合わせる
+│   ├── project-map.yml          main に入るたびに、構成の地図を作り直して公開する
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
 ├── actionlint.yaml            ワークフローの検査で、対象から外すもの
 ├── labels.yml                 リポジトリのラベルの一覧（sync-labels.yml が GitHub に合わせる）
