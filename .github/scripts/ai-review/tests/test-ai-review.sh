@@ -115,9 +115,12 @@ check "差分に、日本語のファイル名と削除を含む" 2 "$(grep -cE 
 # o は GH_REPO の持ち主。持ち主の頼みだけを依頼に含める
 echo '[{"user":{"login":"o"},"body":"1行を足して"},{"user":{"login":"o"},"body":"Claude Code からの返信です。足しました"},{"user":{"login":"x"},"body":"ほかの人の頼み"}]' > "$work/issue-comments.json"
 echo '[{"id":3,"path":"a","line":1,"user":{"login":"o"},"body":"ここも直して"}]' > "$work/comments.json"
+jq '. + [{"user":{"login":"o"},"body":"本文で頼む"},{"user":{"login":"x"},"body":"ほかの人の本文"}]' "$work/reviews.json" > "$work/r.json" && mv "$work/r.json" "$work/reviews.json"
 rm -r .ai; HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
 check "持ち主が会話欄と行へのコメントで頼んだことを、依頼に含める" "2/1" "$(grep -cE '^(1行を足して|ここも直して)$' .ai/review/request.md)/$(grep -c '^## a:1$' .ai/review/request.md)"
-check "ほかの人の頼みと、Claude の返信は含めない" 0 "$(grep -cE 'ほかの人の頼み|足しました' .ai/review/request.md)"
+check "ほかの人の頼みと、Claude の返信は含めない" 0 "$(grep -cE 'ほかの人の頼み|足しました|ほかの人の本文' .ai/review/request.md)"
+check "持ち主がレビューの本文で頼んだことも、依頼に含める" "1/1" "$(grep -c '^本文で頼む$' .ai/review/request.md)/$(grep -c '^## レビューの本文$' .ai/review/request.md)"
+reviews
 rm -f "$work/issue-comments.json"; echo '[]' > "$work/comments.json"; rm -r .ai; HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
 check "頼みがなければ、見出しも書かない" 0 "$(grep -c "持ち主がこの PR で頼んだこと" .ai/review/request.md)"
 reviews "$first"
