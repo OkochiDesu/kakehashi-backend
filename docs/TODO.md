@@ -11,6 +11,13 @@
 - [ ] 持ち主が PR で頼んだことの扱い（[infra-0017](adr/infra-0017-owner-requests-priority.md)）を、GitHub 上で確認する
   - AI レビューが、持ち主の頼みによる変更を「頼まれていない変更」と指摘しないこと
   - AI レビューの指摘が持ち主の頼みを取り消すものなら、自動修正が直さずに question で返すこと
+- [ ] CI の失敗を AI が直す仕組み（`ai-fix.yml`、[infra-0008](adr/infra-0008-ai-fix-ci-failure.md)）を、実際に CI が失敗した PR で動かし、直して push すること、上限とラベルが働くことを確認する
+- [ ] 「PR_確認待ち」ラベル（`pr-ready.yml`、[infra-0009](adr/infra-0009-pr-ready-label.md)）が、実際の PR で、CI と AI レビューと指摘への返信が終わった後に付き、push で外れることを確認する
+  - 下書きを解除したとき、CI、AI レビュー、ラベルの順に動くこと
+  - Dependabot の PR にも、AI レビューを待たずに付くこと（Dependabot が始めた CI の後の `workflow_run` で、ラベルを書き込めることを含む）
+- [ ] main との競合を AI が解消する仕組み（`ai-resolve-conflict.yml`、[infra-0011](adr/infra-0011-ai-resolve-conflict.md)）の、まだ確かめていない場面を確認する
+  - 取り込む main に `.github/workflows/` の変更があるとき、`kakehashi-ai` の push が拒否されるか。拒否されたら、ラベル「PR_競合あり」と理由のコメントが付くこと
+  - 人間が作った PR に、ラベルと理由のコメントが付き、解消すると外れること
 
 ## HOOTL の評価（準備中）
 
@@ -38,13 +45,6 @@ AI に任せる範囲を広げてよいかを、感覚ではなく記録と数�
   - 現状は「Issue 作成」「PR マージ」は人間が担当する前提
   - 前提として、AI が書いたコードのビルド・テストを自動検証する CI が必要
   - 設定を含む PR（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）は、AI だけではマージできないようにする。判定は PR から書き換えられないよう、`main` にあるワークフローで行う
-- [ ] CI の失敗を AI が直す仕組み（`ai-fix.yml`、[infra-0008](adr/infra-0008-ai-fix-ci-failure.md)）を、実際に CI が失敗した PR で動かし、直して push すること、上限とラベルが働くことを確認する
-- [ ] 「PR_確認待ち」ラベル（`pr-ready.yml`、[infra-0009](adr/infra-0009-pr-ready-label.md)）が、実際の PR で、CI と AI レビューと指摘への返信が終わった後に付き、push で外れることを確認する
-  - 下書きを解除したとき、CI、AI レビュー、ラベルの順に動くこと
-  - Dependabot の PR にも、AI レビューを待たずに付くこと（Dependabot が始めた CI の後の `workflow_run` で、ラベルを書き込めることを含む）
-- [ ] main との競合を AI が解消する仕組み（`ai-resolve-conflict.yml`、[infra-0011](adr/infra-0011-ai-resolve-conflict.md)）の、まだ確かめていない場面を確認する
-  - 取り込む main に `.github/workflows/` の変更があるとき、`kakehashi-ai` の push が拒否されるか。拒否されたら、ラベル「PR_競合あり」と理由のコメントが付くこと
-  - 人間が作った PR に、ラベルと理由のコメントが付き、解消すると外れること
 - [ ] 設定とビジネスロジックが混ざった PR を CI で見つける
   - 分けるには PR を作り直す必要があるため、自動で直す対象に含めるのは、ビルド・テストの修正が安定してからにする
 - [ ] `mise` 本体のバージョンや Claude Code インストーラ（`curl | sh`）のバージョン固定
