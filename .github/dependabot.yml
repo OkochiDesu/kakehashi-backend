@@ -25,9 +25,13 @@ updates:
       gradle:
         patterns: ["*"]
     # Kotlin は Spring Boot が管理する版に合わせる（docs/adr/infra-0006-jdk-spring-boot-versions.md）。
-    # マイナー以上の更新は、Spring Boot を上げるときに一緒に行うので、ここでは受け取らない
+    # マイナー以上の更新は、Spring Boot を上げるときに一緒に行うので、ここでは受け取らない。
+    # build.gradle.kts の kotlin("jvm") と kotlin("plugin.spring") を、Dependabot は「jvm」「plugin.spring」という名前で扱う（PR #58 で確認）。
+    # 「org.jetbrains.kotlin*」のように書くと、Kover（org.jetbrains.kotlinx.kover）など Kotlin ではないものにも当たるので、名前を並べる
     ignore:
-      - dependency-name: "org.jetbrains.kotlin*"
+      - dependency-name: "jvm"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "plugin.spring"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
     # 既定のラベルの名前は未確認。.github/labels.yml にないラベルは sync-labels.yml が消すので、一覧にあるものだけを指定する
     labels:
