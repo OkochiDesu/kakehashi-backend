@@ -26,7 +26,7 @@
 #     3. JDK を入れる                         … actions/setup-toolchain/action.yml
 #     4. Claude が直す。Gradle のファイルがあれば、ビルドとテストの成功を確かめさせる
 #        別の Claude が変更を確かめる（1回）  … .claude/agents/goldfish-review.md
-#     5. 使用量を記録する
+#     5. 使用量と、許可されなかった操作を記録する
 #     6. 変更内容と返信をファイルにまとめる
 #     7. 成果物にトークンが含まれていないか調べる
 #     8. publish ジョブに渡す
@@ -319,19 +319,57 @@ jobs:
             --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**),Edit(./.claude/**),Write(./.claude/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["commit_type","commit_message","replies"],"properties":{"commit_type":{"enum":["feat","fix","refactor","test","docs","ci","build","chore"]},"commit_message":{"type":"string"},"replies":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","action","body"],"properties":{"id":{"type":"integer"},"action":{"enum":["fixed","declined","question","replied"]},"body":{"type":"string"}}}}}}'
 
-      # 上限やモデルを見直す材料にする。誰でも見られるので、数字だけを書く
-      - name: 使用量を記録する
+      # 上限やモデルを見直す材料にする。誰でも見られるので、数字だけを書く。
+      # 許可されなかった操作は、原因を調べられるように、ツールの名前と対象のファイルだけを書く。
+      # コマンドの中身と書き込む内容は、トークンなどが混ざるおそれがあるので書かない。コマンドは、名前の形をした最初の単語だけを書く。
+      # パスと名前にも、Claude がトークンを入れられるので、下の「成果物にトークンが含まれていないか調べる」と同じ方法で調べ、見つかれば表を書かない
+      - name: 使用量と、許可されなかった操作を記録する
         if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
         continue-on-error: true
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          JOB_TOKEN: ${{ github.token }}
         run: |
           jq -r '
             (map(select(.type == "result")) | last) as $result
             | "| 項目 | 値 |", "| --- | --- |",
               "| やり取りの回数（上限 60） | \($result.num_turns | tonumber) |",
-              "| API の料金に換算した使用量（実際の請求ではない） | $\($result.total_cost_usd | tonumber) |"
+              "| API の料金に換算した使用量（実際の請求ではない） | $\($result.total_cost_usd | tonumber) |",
+              "| 許可されなかった操作 | \($result.permission_denials // [] | length) 件 |"
           ' "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
+
+          denials="$RUNNER_TEMP/denials.md"
+          jq -r --arg workspace "$GITHUB_WORKSPACE/" '
+            (map(select(.type == "result")) | last | .permission_denials // []) as $denials
+            | if ($denials | length) == 0 then empty else
+                "", "| 許可されなかったツール | 対象 |", "| --- | --- |",
+                ($denials[] | (.tool_input // {}) as $input | "| \(.tool_name | tostring) | \(
+                  if ($input.file_path | type) == "string" then "`\($input.file_path | ltrimstr($workspace))`"
+                  elif ($input.command | type) == "string" then
+                    ($input.command | split(" ")[0]) as $name
+                    | if ($name | test("^[A-Za-z0-9._/-]+$")) then "コマンド `\($name)`" else "コマンド（名前の形ではないので書かない）" end
+                  else "（書かない）" end
+                ) |")
+              end
+          ' "$EXECUTION_FILE" > "$denials"
+
+          # トークンそのもの、base64 に変えたもの、トークンの形をした文字列を探す。トークンが空なら調べられないので書かない
+          found=false
+          if [ -z "$CLAUDE_TOKEN" ] || [ -z "$JOB_TOKEN" ]; then
+            found=true
+          else
+            for token in "$CLAUDE_TOKEN" "$JOB_TOKEN"; do
+              encoded=$(printf '%s' "$token" | base64 -w0)
+              if grep -qF -e "$token" -e "$encoded" "$denials"; then found=true; fi
+            done
+            if grep -qE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$denials"; then found=true; fi
+          fi
+          if [ "$found" = true ]; then
+            printf '\n許可されなかった操作の表は、トークンを含むおそれがあるため書きません。\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            cat "$denials" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: 変更内容と返信をファイルにまとめる
         env:
