@@ -334,9 +334,13 @@ jobs:
             - commit_message: 何をどう変えたかを、日本語の1文で。種類は付けない。変更がなければ空にする
             - replies: すべての指摘に1件ずつ。id は指摘の番号、action は上の fixed、declined、question、replied
               - body: 指摘した人への返信。事情を知らない人にも分かる日本語で、5文以内で書く。fixed は何をどう変えたか、declined は直さない理由、question は決めてほしいことと選択肢、replied は質問への答えか、連絡への返事。「対応しました」とコミットの番号は、後続のジョブが付けるので書かない
+          # allowed_bots を指定すると、action は auto mode を使わず、許可の一覧にある操作しか通さない。
+          # .claude/settings.json の許可があっても、ファイルの書き換えと ls が拒否された（#71、2026-12-22）ので、自動実装と同じ auto mode を指定する。
+          # 理由は docs/adr/infra-0016-claude-permission-mode-auto.md
           claude_args: |
             --model sonnet
             --max-turns 60
+            --permission-mode auto
             --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**),Edit(./.claude/**),Write(./.claude/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["commit_type","commit_message","replies"],"properties":{"commit_type":{"enum":["feat","fix","refactor","test","docs","ci","build","chore"]},"commit_message":{"type":"string"},"replies":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","action","body"],"properties":{"id":{"type":"integer"},"action":{"enum":["fixed","declined","question","replied"]},"body":{"type":"string"}}}}}}'
 

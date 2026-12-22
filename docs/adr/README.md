@@ -21,6 +21,7 @@
 | [infra-0013](infra-0013-postgresql.md) | DB は PostgreSQL を使う | 承認 |
 | [infra-0014](infra-0014-claude-trust-ai-prs.md) | 自動修正では、claude-code-action の PR の信用の確認（restrict_untrusted_prs）を止め、自分のスクリプトの確認だけで動かす | 承認 |
 | [infra-0015](infra-0015-resolve-conflict-dispatch.md) | 競合を探すワークフローと、Claude が解消するワークフローを分け、repository_dispatch だけでつなぐ | 承認 |
+| [infra-0016](infra-0016-claude-permission-mode-auto.md) | 自動修正と競合の解消では、Claude を auto mode で動かす | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 
 ## ファイル名

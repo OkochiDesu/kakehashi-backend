@@ -128,6 +128,8 @@ check "成果物の検査は、ai-implement.yml と同じ" "$(step ai-implement.
 config() { grep -oE "\^\(\\\\.github[^']*" "$1"; }
 check "設定のファイルの一覧は、apply-merge.sh と ai-fix の select-findings.sh で同じ" \
   "$(config "$scripts/../ai-fix/select-findings.sh")" "$(config "$scripts/apply-merge.sh")"
+# allowed_bots を指定すると auto mode にならず、ファイルの書き換えが拒否される（infra-0016）
+check "Claude に auto mode を指定する" 1 "$(grep -cE '^ +--permission-mode auto$' "$workflows/ai-resolve-conflict.yml")"
 [ -n "$(step ai-resolve-conflict.yml)" ] && [ -n "$(config "$scripts/apply-merge.sh")" ]; check "比べる部分を取り出せている" 0 "$?"
 
 echo

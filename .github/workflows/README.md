@@ -169,6 +169,7 @@ CI の失敗を直さないとき（ほかのステップの失敗、時間切�
 - **直している間に新しい push があれば、上書きせずに止める。** 手元の作業と重なっても、どちらの変更も失わないためです。
 - **許可されなかった操作を記録する。** 実行画面の Summary に、使用量と一緒に、Claude が許可されずに行えなかった操作の件数と、ツールの名前と対象のファイルを書きます。指摘を直せなかった原因を調べるためです。公開のリポジトリで誰でも見られるので、コマンドの中身と書き込む内容は書かず、コマンドは名前だけを書きます。パスとコマンドの名前にトークン（そのもの、base64 に変えたもの、トークンの形をした文字列）が含まれていれば、表を書きません。
 - **claude-code-action の PR の信用の確認（`restrict_untrusted_prs`）は止める。** PR の作成者の `kakehashi-ai[bot]` は App なので、action は書き込みの権限を確かめられず、`./gradlew` の実行とファイルの書き換えを拒否するためです。信用してよい PR かは `select` が確かめます（[infra-0014](../../docs/adr/infra-0014-claude-trust-ai-prs.md)）。
+- **Claude は auto mode で動かす。** `allowed_bots` を指定すると、action は auto mode を使わず、許可の一覧にある操作しか通しません。`.claude/settings.json` の許可があっても、ファイルの書き換えと `ls` が拒否されたので、`--permission-mode auto` を指定し、自動実装と同じ動き方にします（[infra-0016](../../docs/adr/infra-0016-claude-permission-mode-auto.md)）。
 
 ## pr-conflict-scan.yml と ai-resolve-conflict.yml
 
@@ -211,6 +212,7 @@ AI が解消できなかったとき（Claude が解消できないと答えた�
 - **Claude には書き込みをさせない。** `ai-implement.yml` と同じ守り方です。push の前に、競合の印が残っていないこと、設定のファイルが `main` の版と同じこと（Claude が書き換えていないこと）を確かめます。
 - **`.github/workflows/` の変更を取り込むと、push が拒否されることがある。** `kakehashi-ai` には workflows の権限を渡していないためです。権限を足すと、`kakehashi-ai` のトークンでワークフローを書き換えられるようになるので、足さずに、拒否されたら人間に知らせます。
 - **探す側は全体で1つずつ、解消する側は PR ごとに1つずつ動かす。** ラベルの付け外しが重ならず、同じ PR を二重に解消しないためです。同じ PR への依頼が順番を待つ間に、前の実行の push などで PR が進んでいれば、解消する側は Claude を動かさずに終えます。Claude を動かす `resolve` は、自動実装と自動修正と合わせて、`CLAUDE_MAX_PARALLEL` の件数まで同時に動きます。
+- **Claude は auto mode で動かす。** `ai-fix.yml` と同じ理由です（[infra-0016](../../docs/adr/infra-0016-claude-permission-mode-auto.md)）。
 - **解消している間に新しい push があれば、上書きせずに止める。** 新しい版の CI が始まると、もう一度調べます。
 
 ## ci.yml
