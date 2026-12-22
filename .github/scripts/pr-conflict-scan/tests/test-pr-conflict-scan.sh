@@ -85,13 +85,14 @@ pr 5 CONFLICTING app/kakehashi-ai PR_競合あり
 pr 6 MERGEABLE app/kakehashi-ai PR_競合あり
 pr 7 MERGEABLE someone
 pr 8 CONFLICTING someone PR_競合あり
-pr 9 CONFLICTING app/kakehashi-ai; echo '[{"filename": "docs/a.md", "previous_filename": "CLAUDE.md"}]' > "$work/files-9.json"
+pr 9 CONFLICTING app/kakehashi-ai; echo '[{"filename": "docs/a.md", "previous_filename": ".claude/settings.json"}]' > "$work/files-9.json"
+pr 10 CONFLICTING app/kakehashi-ai; echo '[{"filename": "CLAUDE.md"}, {"filename": ".github/scripts/ci/check-docs.sh"}]' > "$work/files-10.json"
 scan "main への push で、開いている PR をすべて調べる" push 0
-check "AI が作り、設定を変えない PR だけを解消させる" "[1]" "$(selected)"
+check "AI が作った PR のうち、Claude に変えさせないファイルを変えないものだけを解消させる（ほかの設定は変えてよい）" "[1,10]" "$(selected)"
 check "解消させる PR の版とブランチと、main の版を渡す" '{"pr":1,"sha":"sha1","branch":"ai/b1","main":"mainsha"}' \
   "$(sed -n 's/^resolve=//p' "$work/output" | jq -c '.[0]')"
-check "設定を変える PR には、ラベルを付けて理由を書く" "あり/あり" "$(has ">>> pr edit 2 --add-label PR_競合あり")/$(has "設定（")"
-check "名前を変えて設定のファイルから外した PR も、設定を変える PR とみなす" あり "$(has ">>> pr edit 9 --add-label PR_競合あり")"
+check "Claude に変えさせないファイルを変える PR には、ラベルを付けて理由を書く" "あり/あり" "$(has ">>> pr edit 2 --add-label PR_競合あり")/$(has 'AI に変更させないファイル（`.github/workflows/ci.yml`）')"
+check "名前を変えて一覧から外した PR も、変えさせないファイルを変える PR とみなす" あり "$(has ">>> pr edit 9 --add-label PR_競合あり")"
 check "人間が作った PR には、ラベルを付けて理由を書く" "あり/あり" "$(has ">>> pr edit 3 --add-label PR_競合あり")/$(has "kakehashi-ai[bot] が作った PR ではないため")"
 check "Dependabot の PR には何もしない" なし "$(has "pr edit 4")"
 check "ラベルが付いている PR には、もう一度知らせない" "なし/なし" "$(has "pr edit 8")/$(has "pr comment 8")"
@@ -142,11 +143,7 @@ check "scan-conflicts.sh が書く項目は、送る中身と同じ" "$(paste -s
   "$(sed -n 's/^resolve=//p' "$work/output" | jq -r '.[0] | keys_unsorted | join(" ")')"
 label() { grep -oE '^  LABEL: .*' "$1"; }
 check "ラベルの名前は、2つのワークフローで同じ" "$(label "$scan_yml")" "$(label "$resolve_yml")"
-# 正規表現を、囲む引用符の手前まで取り出す
-config() { grep -oE "\^\(\\\\.github[^']*" "$1"; }
-check "設定のファイルの一覧は、scan-conflicts.sh と ai-fix の select-findings.sh で同じ" \
-  "$(config "$scripts/../ai-fix/select-findings.sh")" "$(config "$scripts/scan-conflicts.sh")"
-[ -n "$sent" ] && [ -n "$keys" ] && [ -n "$(label "$scan_yml")" ] && [ -n "$(config "$scripts/scan-conflicts.sh")" ]
+[ -n "$sent" ] && [ -n "$keys" ] && [ -n "$(label "$scan_yml")" ]
 check "比べる部分を取り出せている" 0 "$?"
 
 echo

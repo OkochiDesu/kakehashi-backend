@@ -13,7 +13,7 @@
 #     2. 競合していない PR から、ラベル LABEL を外す
 #     3. 競合している PR を、次のように分ける
 #          - Dependabot の PR: 何もしない。Dependabot が自分で rebase する
-#          - kakehashi-ai が作った PR ではない、または設定（.github/ や CLAUDE.md など）を変える PR:
+#          - kakehashi-ai が作った PR ではない、または Claude に変えさせないファイル（.github/workflows/ など）を変える PR … scripts/config-files/filter-config-files.sh
 #            ラベルを付け、理由をコメントに書く。ラベルが付いていれば、もう知らせたので何もしない
 #          - 今の版の CI を始めたのが、リポジトリの持ち主か kakehashi-ai[bot] ではない AI の PR: ラベルを付け、理由をコメントに書く。
 #            CI がまだなければ、何もしない（CI の開始で調べ直す）
@@ -25,9 +25,6 @@
 # 使う環境変数: GH_TOKEN、GH_REPO、LABEL（競合を知らせるラベル）、HEAD_BRANCH（CI の開始のとき）、PR_NUMBER（手動のとき）、
 #               MERGEABLE_TRIES（集め直す回数の上限）、MERGEABLE_WAIT（集め直すまでの秒数）と、
 #               GitHub Actions が用意する GITHUB_*（GITHUB_REPOSITORY_OWNER を含む）
-#
-# 前提
-#   - 設定のファイルの一覧は、ai-resolve-conflict の apply-merge.sh と ai-fix の select-findings.sh と同じにする
 set -euo pipefail
 
 fields=number,state,baseRefName,headRefName,headRefOid,isCrossRepository,author,labels,mergeable
@@ -89,8 +86,9 @@ while IFS= read -r pr; do
     reason="kakehashi-ai[bot] が作った PR ではないため、AI は競合を解消しません。PR を作った人が、main を取り込んで解消してください。"
   else
     files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" | jq -r '.[] | .filename, .previous_filename // empty')
-    if grep -qE '^(\.github|\.claude|\.githooks|\.devcontainer)/|(^|/)CLAUDE\.md$|^mise\.toml$' <<< "$files"; then
-      reason="設定（\`.github/\`、\`.claude/\`、\`.githooks/\`、\`.devcontainer/\`、\`CLAUDE.md\`、\`mise.toml\`）を変える PR のため、AI は競合を解消しません。AI の動きを決めるファイルを、GitHub 上の AI に書き換えさせないためです。手元で解消するか、手元の Claude Code に頼んでください。"
+    human_only=$(bash "$(dirname "$0")/../config-files/filter-config-files.sh" human-only <<< "$files" | sort -u | sed 's/.*/`&`/' | paste -sd, | sed 's/,/、/g')
+    if [ -n "$human_only" ]; then
+      reason="AI に変更させないファイル（${human_only}）を変える PR のため、AI は競合を解消しません。AI への制限を決めるファイルを、GitHub 上の AI に書き換えさせないためです。手元で解消するか、手元の Claude Code に頼んでください。"
     fi
   fi
 

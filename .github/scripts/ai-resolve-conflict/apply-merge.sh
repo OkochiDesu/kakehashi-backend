@@ -13,7 +13,7 @@
 #     2. 解消している間に新しい push があれば、何もせずに終わる。新しい版の CI の開始で、調べ直すため
 #     3. PR の版に変更を重ね、次を確かめる。満たさなければ、知らせて終わる
 #          - 競合の印（<<<<<<< と >>>>>>>）を足していない
-#          - 設定のファイルは、main の版と同じ（main から来た変更だけで、Claude は書き換えていない）
+#          - Claude に変えさせないファイルは、main の版と同じ（main から来た変更だけで、Claude は書き換えていない） … scripts/config-files/filter-config-files.sh
 #     4. PR の版と main の版を親にした、merge のコミットを作り、push する。拒否されたら、知らせて終わる
 #     5. ラベル LABEL を外し、解消した内容を PR のコメントに書く
 #   「知らせる」は、ラベル LABEL を付け、理由をコメントに書くこと。付いたラベルは、pr-conflict-scan の scan-conflicts.sh が自動でやり直さない目印にもなる
@@ -25,7 +25,6 @@
 #
 # 前提
 #   - 書き込みの権限を持つので、main から取り出したこのファイルだけを実行し、PR の版は作業フォルダに展開しない
-#   - 設定のファイルの一覧は、pr-conflict-scan の scan-conflicts.sh と ai-fix の apply-fix.sh と同じにする
 set -euo pipefail
 
 handoff="$RUNNER_TEMP/handoff"
@@ -78,14 +77,15 @@ if grep -qE '^\+(<<<<<<<|>>>>>>>)( |$)' "$RUNNER_TEMP/merge.diff"; then
   give_up "競合の印（<<<<<<< や >>>>>>>）が残っていたため、push しませんでした。"
 fi
 
-# 設定を変える PR は scan-conflicts.sh が除くので、設定のファイルが変わるのは main から来た変更だけのはず
+# Claude に変えさせないファイルを変える PR は scan-conflicts.sh が除くので、変わるのは main から来た変更だけのはず
+changed=$(git -c core.quotePath=false diff-tree -r --no-renames --name-only "$HEAD_SHA" "$tree")
+human_only=$(bash "$(dirname "$0")/../config-files/filter-config-files.sh" human-only <<< "$changed")
 while IFS= read -r path; do
   [ -n "$path" ] || continue
   if [ "$(git rev-parse -q --verify "$tree:$path" || true)" != "$(git rev-parse -q --verify "$MAIN_SHA:$path" || true)" ]; then
-    give_up "設定のファイル（\`${path}\`）が main の版と違うため、push しませんでした。AI の動きを決めるファイルを、GitHub 上の AI に書き換えさせないためです。"
+    give_up "AI に変更させないファイル（\`${path}\`）が main の版と違うため、push しませんでした。AI への制限を決めるファイルを、GitHub 上の AI に書き換えさせないためです。"
   fi
-done < <(git -c core.quotePath=false diff-tree -r --no-renames --name-only "$HEAD_SHA" "$tree" \
-  | grep -E '^(\.github|\.claude|\.githooks|\.devcontainer)/|(^|/)CLAUDE\.md$|^mise\.toml$' || true)
+done <<< "$human_only"
 
 git config user.name "kakehashi-ai[bot]"
 git config user.email "370975753+kakehashi-ai[bot]@users.noreply.github.com"

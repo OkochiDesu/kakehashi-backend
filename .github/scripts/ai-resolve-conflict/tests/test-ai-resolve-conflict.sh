@@ -53,24 +53,25 @@ has() { if grep -qF -- "$1" "$work/log"; then echo あり; else echo なし; fi;
 echo "--- push と知らせ"
 git init -q --bare "$work/origin.git"; git init -q -b main "$work/repo"; cd "$work/repo" || exit 1
 git remote add origin "$work/origin.git"; git -C "$work/origin.git" config uploadpack.allowAnySHA1InWant true
-mkdir .github; printf '1\n2\n3\n' > a.txt; echo x > .github/x; git add -A; git commit -qm init
+mkdir -p .github/workflows; printf '1\n2\n3\n' > a.txt; echo x > .github/x; echo x > .github/workflows/x.yml; git add -A; git commit -qm init
 git switch -qc ai/b7; printf '1\nPR\n3\n' > a.txt; git commit -qam pr; HEAD_SHA=$(git rev-parse HEAD)
-git switch -q main; printf '1\nmain\n3\n' > a.txt; echo y > .github/x; git commit -qam main; MAIN_SHA=$(git rev-parse HEAD)
+git switch -q main; printf '1\nmain\n3\n' > a.txt; echo y > .github/x; echo y > .github/workflows/x.yml; git commit -qam main; MAIN_SHA=$(git rev-parse HEAD)
 git push -q origin main
 export HEAD_SHA MAIN_SHA PR_NUMBER=7 HEAD_BRANCH=ai/b7
 handoff="$work/tmp/handoff"
-# make_patch <名前> <a.txt の中身> [.github/x の中身]: PR の版に main を取り込み、競合をその中身で解消した結果を作る
+# make_patch <名前> <a.txt の中身> [変えるファイル]: PR の版に main を取り込み、競合をその中身で解消した結果を作る
 make_patch() {
   git switch -q --detach "$HEAD_SHA"
   git merge -q --no-commit "$MAIN_SHA" > /dev/null 2>&1
   printf '%b' "$2" > a.txt
-  [ -z "${3:-}" ] || echo "$3" > .github/x
+  [ -z "${3:-}" ] || echo z > "$3"
   git add -A; git diff --cached --binary "$HEAD_SHA" > "$work/$1.patch"
   git merge --abort; git switch -q main
 }
 make_patch good '1\nPR\nmain\n3\n'
 make_patch markers '1\n<<<<<<< HEAD\nPR\n=======\nmain\n>>>>>>> main\n3\n'
-make_patch config '1\nPR\nmain\n3\n' z
+make_patch config '1\nPR\nmain\n3\n' .github/x
+make_patch workflow '1\nPR\nmain\n3\n' .github/workflows/x.yml
 result() { # result [変える項目（jq の式）]
   mkdir -p "$handoff"; echo a.txt > "$handoff/conflicts.txt"
   jq -n '{resolved: true, summary: "@someone 両方の行を残した"}' | jq "${1:-.}" > "$handoff/result.json"
@@ -87,7 +88,7 @@ echo "$HEAD_SHA" > "$work/head"; echo PR_競合あり > "$work/labels"
 result; apply "解消した結果を push する" 0 good
 check "PR の版と main の版を親にする" "$HEAD_SHA $MAIN_SHA" "$(pushed log -1 --format=%P ai/b7)"
 check "git の merge と同じ形のメッセージにする" "Merge branch 'main' into ai/b7" "$(pushed log -1 --format=%s ai/b7)"
-check "解消した中身と、main の設定の変更を含める" "1 PR main 3/y" "$(pushed show ai/b7:a.txt | paste -sd' ')/$(pushed show ai/b7:.github/x)"
+check "解消した中身と、main のワークフローの変更を含める" "1 PR main 3/y" "$(pushed show ai/b7:a.txt | paste -sd' ')/$(pushed show ai/b7:.github/workflows/x.yml)"
 check "main の作業フォルダは変えない" "main/" "$(sed -n 2p a.txt)/$(git status --porcelain)"
 check "前に付けたラベルを外す" あり "$(has ">>> pr edit 7 --remove-label PR_競合あり")"
 check "競合したファイルと、Claude の説明を書く" "あり/あり" "$(has '- `a.txt`')/$(has "両方の行を残した")"
@@ -100,8 +101,10 @@ check "解消できなかったときは、push しない" "$HEAD_SHA" "$(pushed
 check "ラベルを付け、Claude の説明とやり直し方を書く" "あり/あり/あり" "$(has ">>> pr edit 7 --add-label PR_競合あり")/$(has "目的が反する")/$(has "Run workflow")"
 result; apply "競合の印が残っていれば、知らせて終わる" 0 markers
 check "印が残っているときは、push せずにラベルを付ける" "$HEAD_SHA/あり" "$(pushed rev-parse ai/b7)/$(has "--add-label")"
-apply "設定のファイルを main と違う中身にしていれば、知らせて終わる" 0 config
-check "設定を変えたときは、push せずにラベルを付ける" "$HEAD_SHA/あり" "$(pushed rev-parse ai/b7)/$(has '設定のファイル（`.github/x`）')"
+apply "Claude に変えさせないファイルを main と違う中身にしていれば、知らせて終わる" 0 workflow
+check "変えていたときは、push せずにラベルを付ける" "$HEAD_SHA/あり" "$(pushed rev-parse ai/b7)/$(has 'AI に変更させないファイル（`.github/workflows/x.yml`）')"
+apply "ほかの設定は、main と違う中身でも push する" 0 config
+check "解消した設定を push している" z "$(pushed show ai/b7:.github/x)"
 result ".summary = \"$fake_token\""; apply "トークンの形があれば、失敗にする" 1 good
 check "トークンがあるときは、push せずにラベルを付ける" "$HEAD_SHA/あり" "$(pushed rev-parse ai/b7)/$(has "--add-label")"
 rm -rf "$handoff"; apply "成果物がなければ、知らせて終わる" 0 good
@@ -124,13 +127,9 @@ rm -f "$hook"
 echo "--- ワークフローとスクリプトの食い違い"
 step() { awk '/- name: 成果物にトークンが含まれていないか/ { p=1 } /- name: publish ジョブに渡す/ { p=0 } p' "$workflows/$1"; }
 check "成果物の検査は、ai-implement.yml と同じ" "$(step ai-implement.yml | cksum)" "$(step ai-resolve-conflict.yml | cksum)"
-# 正規表現を、囲む引用符の手前まで取り出す
-config() { grep -oE "\^\(\\\\.github[^']*" "$1"; }
-check "設定のファイルの一覧は、apply-merge.sh と ai-fix の select-findings.sh で同じ" \
-  "$(config "$scripts/../ai-fix/select-findings.sh")" "$(config "$scripts/apply-merge.sh")"
 # allowed_bots を指定すると auto mode にならず、ファイルの書き換えが拒否される（infra-0016）
 check "Claude に auto mode を指定する" 1 "$(grep -cE '^ +--permission-mode auto$' "$workflows/ai-resolve-conflict.yml")"
-[ -n "$(step ai-resolve-conflict.yml)" ] && [ -n "$(config "$scripts/apply-merge.sh")" ]; check "比べる部分を取り出せている" 0 "$?"
+[ -n "$(step ai-resolve-conflict.yml)" ]; check "比べる部分を取り出せている" 0 "$?"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi

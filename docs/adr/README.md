@@ -25,6 +25,7 @@
 | [infra-0017](infra-0017-owner-requests-priority.md) | 持ち主が PR で頼んだことを、AI レビューでは依頼として扱い、自動修正では AI レビューの指摘で取り消さずに持ち主に確かめる | 承認 |
 | [infra-0018](infra-0018-codeql-alert-issues.md) | CodeQL のアラートは、毎日調べて、すべて公開の Issue にし、アラートが閉じたら Issue も閉じる | 承認 |
 | [infra-0019](infra-0019-project-map-pages.md) | 構成の地図は、マージのたびにファイルの中身から作り直し、GitHub Pages に公開する | 承認 |
+| [infra-0020](infra-0020-ai-config-changes.md) | 設定の変更も GitHub Actions の Claude に任せ、Claude への制限を決めるファイルだけを人間側に残す | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 | [impl-0002](impl-0002-archunit.md) | コードの構造の規則を ArchUnit のテストで確かめる | 承認 |
 
