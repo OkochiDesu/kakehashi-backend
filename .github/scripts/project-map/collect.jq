@@ -1,0 +1,176 @@
+# リポジトリのファイルの一覧から、地図の点（nodes）と矢印（edges）を作る。build-map.sh が呼び出す。
+# 入力: [{path, text, yaml?}]。引数: $extra（docs/map/extra.json）、$ruleset（main の保護。読めなければ null）、$repo、$commit、$date
+
+def lines: split("\n");
+def base: split("/") | last;
+# 先頭のコメントを、最初の文（summary）と、見出しごとの本文（sections）に分ける。書き方は docs/rules/ の2つのひな形
+def header:
+  [lines[] | rtrimstr("\r")] | (if (.[0] // "") | startswith("#!") then .[1:] else . end)
+  | . as $all | ([range(0; length) | select($all[.] | startswith("#") | not)] | first // ($all | length)) as $end
+  | [$all[:$end][] | sub("^# ?"; "")]
+  | reduce .[] as $line ({summary: [], sections: []};
+      if $line | test("^(目的|全体の流れ|前提)") then .sections += [{title: ($line | capture("^(?<t>目的|全体の流れ|前提)").t), lines: []}] | .in = true
+      elif $line | test("^(使い方|使う環境変数)") then .in = false | .skip = true
+      elif .in then .sections[-1].lines += [$line | sub("^  "; "")]
+      elif .skip or ($line == "" and (.summary | length) > 0) then .skip = true
+      elif $line != "" then .summary += [$line] else . end)
+  | {summary: (.summary | join("")),
+     sections: [.sections[] | .lines |= (map(select(test("^\\s*│?\\s*$") | not)))]};
+# Markdown の最初の見出しと、最初の段落。先頭の設定（---）があれば、その name と description を使う
+def markdown:
+  . as $md
+  | if startswith("---\n") then
+    (split("\n---\n")[0] | lines) as $front
+    | {label: ([$front[] | select(startswith("name: ")) | ltrimstr("name: ")] | first),
+       summary: ([$front[] | select(startswith("description: ")) | ltrimstr("description: ")] | first
+         // ($md | split("\n---\n")[1:] | join("\n") | gsub("\\[(?<t>[^\\]]*)\\]\\([^)]*\\)"; .t) | gsub("^\\s+|\\s+$"; "")))}
+  else
+    {label: ([lines[] | select(startswith("# ")) | ltrimstr("# ")] | first),
+     summary: (gsub("(?s)```.*?```"; "") | [lines[] | select(startswith("最後に確認した日") | not) | select(test("^[^#\\s<|`>-]"))] | first // "" | gsub("\\[(?<t>[^\\]]*)\\]\\([^)]*\\)"; .t) | gsub("[`*]"; ""))}
+  end;
+# on: は、文字列、配列、オブジェクトのどれでも書けるので、オブジェクトにそろえる
+def triggers: .on | if type == "string" then {(.): null} elif type == "array" then map({(.): null}) | add else . end;
+def aslist: if . == null then [] elif type == "array" then . else [.] end;
+def environment_name: .environment | if type == "object" then .name else . end;
+def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | unique;
+
+. as $files
+| $extra_file[0] as $extra | $ruleset_file[0] as $ruleset
+| ($files | map({key: .path, value: .text}) | from_entries) as $text
+| [$files[] | select(.yaml)] as $workflows
+| ($workflows | map({key: .yaml.name, value: .path}) | from_entries) as $by_name
+
+# ADR と、試験の一覧。点にはせず、関係する点の説明に出す
+| [$files[] | select(.path | test("^docs/adr/(infra|impl)-")) | {path, title: (.text | lines[0] | ltrimstr("# ")), id: (.path | base | capture("^(?<i>[a-z]+-[0-9]+)").i), text}] as $adrs
+| [$files[] | select(.path | test("/tests/test-[^/]+\\.sh$")) | .path] as $tests
+
+# 1. ファイルから作る点
+| [$files[] | . as $f | .path as $p | ($p | base) as $b
+  | (if .yaml then
+       (.yaml | tostring) as $s
+       | {region: (if $s | contains("anthropics/claude-code-action") then "wf-ai"
+                   elif (.yaml | triggers | has("pull_request") and (has("push") | not)) then "wf-check" else "wf-state" end),
+          label: ($b | rtrimstr(".yml")), name: .yaml.name}
+     elif $p | test("^\\.github/scripts/[^/]+/[^/]+\\.sh$") then {region: "scripts", label: ($b | rtrimstr(".sh")), folder: ($p | split("/")[2])}
+     elif $p | test("^\\.github/actions/.+/action\\.yml$") then {region: "scripts", label: ($p | split("/")[-2]), folder: "actions"}
+     elif $p | test("^\\.github/(labels\\.yml|dependabot\\.yml|followup-issue\\.md|pull_request_template\\.md|ISSUE_TEMPLATE/.+\\.yml)$") then {region: "github", group: "ひな形と一覧", label: $b}
+     elif $p == "CLAUDE.md" or $p == ".claude/settings.json" then {region: "claude", group: "決まり", label: $b}
+     elif $p | test("^\\.claude/rules/") then {region: "claude", group: "決まり", label: "rules/\($b | rtrimstr(".md"))"}
+     elif $p | test("^\\.claude/(hooks|scripts)/[^/]+\\.sh$") then {region: "claude", group: "道具", label: ($b | rtrimstr(".sh"))}
+     elif $p | test("^\\.claude/(agents/.+\\.md|skills/.+/SKILL\\.md)$") then {region: "claude", group: "道具", label: ($f.text | markdown.label)}
+     elif $p | test("^(\\.devcontainer/(Dockerfile|devcontainer\\.json|.+\\.sh)|\\.githooks/.+|mise\\.toml)$") then {region: "env", label: $b}
+     elif $p == "build.gradle.kts" then {region: "app", group: "組み立て", label: $b}
+     elif $p | test("^src/main/") then
+       # 層を決めたら、パッケージの名前で層に分ける
+       {region: "app", label: ($b | rtrimstr(".kt")),
+        group: ([$extra.architecture.layers[] | select(.packages | any(. as $k | $p | gsub("/"; ".") | contains("." + $k + "."))) | .name] | first // "動くもの")}
+     elif $p | test("^src/test/.+\\.kt$") then {region: "app", group: "確かめるもの", label: ($b | rtrimstr(".kt"))}
+     elif $p | test("^docs/(rules|notes)/") and $b != "README.md" then {region: "docs", label: ($f.text | markdown.label)}
+     elif $p == "docs/TODO.md" or $p == "SECURITY.md" or $p == "README.md" then {region: "docs", label: ($p | base)}
+     else empty end)
+  + {id: $p, path: $p}
+  | . as $n
+  | (if $p | test("\\.md$") then {summary: ($f.text | markdown.summary), sections: []}
+     elif $p | endswith("/action.yml") then {summary: ([$f.text | lines[] | select(startswith("description: ")) | ltrimstr("description: ") | gsub("^\"|\"$"; "")] | first), sections: []}
+     elif $p | test("\\.(kt|kts|json|properties)$|Dockerfile$") then {summary: "", sections: []}
+     else ($f.text | header) end) as $h
+  | $n + $h + {summary: ($extra.summaries[$p] // $h.summary)}
+  # そのファイルに触れている ADR と、そのファイルが触れている ADR
+  | . + {adrs: [$adrs[] | . as $a | select(($f.text | contains($a.id)) or ($b != "README.md" and ($a.text | contains($b)))) | {path, title}]}
+  | . + {tests: (if .folder then [$tests[] | select(startswith(".github/scripts/\($n.folder)/"))] else [] end)}
+  | . + {facts: []}
+  | if $f.yaml then
+      .facts = [
+        ["ジョブ", ([$f.yaml.jobs | keys_unsorted[]] | join("、"))],
+        ["使う Action", ([$f.yaml.jobs[].steps[]?.uses // empty | split("@")[0] | select(startswith("./") | not)] | unique | join("、"))],
+        ["使う鍵", ([$f.yaml | tostring | found("secrets\\.([A-Z_]+)")[] | select(. != "GITHUB_TOKEN")] | join("、"))]
+      ] | .facts |= map(select(.[1] != ""))
+    elif $p == "build.gradle.kts" then
+      .facts = [
+        ["Spring Boot", ($f.text | [scan("springframework\\.boot\"\\) version \"([^\"]+)")[0]] | first)],
+        ["Kotlin", ($f.text | [scan("kotlin\\(\"jvm\"\\) version \"([^\"]+)")[0]] | first)],
+        ["Java", ($f.text | [scan("JavaLanguageVersion\\.of\\(([0-9]+)")[0]] | first)],
+        ["ライブラリ", ($f.text | [scan("(?m)^ +(?:implementation|runtimeOnly)\\(\"([^\"]+)")[0] | split(":")[1]] | join("、"))]
+      ] | .facts |= map(select(.[1]))
+    else . end
+  ] as $file_nodes
+
+# 2. ファイルではない点。イベント、鍵の置き場所、変数、App は、ワークフローで使われているものだけを出す
+| ($workflows | map(.yaml | triggers | keys[]) | unique - ["workflow_run", "repository_dispatch"]) as $events
+| ([$workflows[].yaml.jobs[] | {env: environment_name, secrets: (tostring | found("secrets\\.([A-Z_]+)"))} | select(.env)] | group_by(.env)
+   | map({env: .[0].env, secrets: (map(.secrets) | add | unique)})) as $environments
+| ($workflows | map(.yaml | tostring | found("vars\\.([A-Z_]+)")) | add // [] | unique) as $variables
+| ($workflows | map(.yaml | tostring | found("secrets\\.([A-Z_]+)")) | add // [] | unique) as $secrets
+| ([$files[].text | scan("PostgreSQLContainer\\(\"([^\"]+)")[0]] | unique) as $databases
+| ([$extra.nodes[] | if .id == "main-rule" and $ruleset then
+        ([$ruleset.rules[] | select(.type == "pull_request") | .parameters] | first) as $pr
+        | .facts = [["必須の検査", ([$ruleset.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | join("、"))],
+                    ["必要な承認", "\($pr.required_approving_review_count // 0)人"],
+                    ["指摘の解決", (if $pr.required_review_thread_resolution then "すべて解決するまでマージできない" else "求めない" end)]]
+      else . end]
+   + [$events[] | {id: "event:\(.)", region: "github", group: "きっかけ", label: ($extra.events[.] // .), summary: "GitHub のイベント \(.)。起きると、つながっているワークフローが動く。"}]
+   + [$environments[] | {id: "env:\(.env)", region: "github", group: "鍵と名前", label: .env, summary: ($extra.environments[.env] // ""), doc: "docs/notes/github-actions.md",
+        facts: [["種類", "Environment"], (if .secrets == [] then empty else ["入っている鍵", (.secrets | join("、"))] end)]}]
+   + [$variables[] | {id: "var:\(.)", region: "github", group: "鍵と名前", label: ., summary: ($extra.variables[.] // ""), facts: [["種類", "リポジトリの変数"]]}]
+   + [$extra.apps | to_entries[] | select(.key as $k | $secrets | index($k)) | .value + {region: "github", group: "鍵と名前", doc: "docs/notes/github-app.md", facts: [["種類", "GitHub App"]]}]
+   + [$databases[] | {id: "db:\(.)", region: "app", group: "確かめるもの", label: "PostgreSQL", summary: "テストのときだけ、Docker のコンテナで起動する DB（\(.)）。", facts: [["イメージ", .]]}]
+   + [{id: "architecture", region: "app", group: "設計", label: "アーキテクチャ", doc: $extra.architecture.doc,
+        summary: (if $extra.architecture.style == "" and $extra.architecture.pattern == "" then "未検討。決めたら docs/map/extra.json の architecture に書くと、クラスが層ごとに分かれて出る。"
+                  else ([$extra.architecture.style, $extra.architecture.pattern] | map(select(. != "")) | join(" × ")) end),
+        facts: [$extra.architecture.layers[] | [.name, .summary]]}]
+   + [{id: "adr", region: "docs", label: "設計判断（ADR）", path: "docs/adr/README.md", summary: "何を、なぜ決めたかの記録。\($adrs | length)件。", adrs: [$adrs[] | {path, title}]}]
+   + [{id: "script-tests", region: "scripts", label: "スクリプトの試験", folder: "tests/", path: ".github/scripts/README.md", summary: "スクリプトごとの試験。\($tests | length)本。CI がすべて動かす。", tests: $tests}]
+  ) as $other_nodes
+
+| ($file_nodes + $other_nodes) as $nodes
+| ($nodes | map(.id)) as $ids
+
+# 3. 矢印
+| ([$workflows[] | . as $w | .path as $p | (.yaml | triggers) as $on
+    # きっかけ → ワークフロー
+    | ($on | to_entries[] | select(.key != "workflow_run" and .key != "repository_dispatch")
+        | {from: "event:\(.key)", to: $p, label: (.value.types? // [] | aslist | join("、"))}),
+      ($on.workflow_run?.workflows? // [] | aslist[] | {from: $by_name[.], to: $p, label: "動いたことを知らせる"}),
+      # repository_dispatch は、同じ種類の名前を送っているワークフローからつなぐ
+      ($on.repository_dispatch?.types? // [] | aslist[] | . as $type | $workflows[]
+        | select(.path != $p and (.yaml | tostring | contains("/dispatches") and contains($type))) | {from: .path, to: $p, label: "頼む"}),
+      # ワークフロー → 使うもの（ジョブごと）
+      ($w.yaml.jobs | to_entries[] | .key as $job | .value | tostring as $s
+        | ($file_nodes[] | select(.id != $p and .id != "README.md" and .id != "CLAUDE.md" and .id != "SECURITY.md" and .id != "mise.toml" and (.path as $q | $s | contains($q))) | {from: $p, to: .id, label: $job}),
+          ($file_nodes[] | select(.path | startswith(".claude/agents/")) | select(.label as $l | $s | contains($l)) | {from: "claude-actions", to: .id, label: "確かめを頼む"}),
+          (select($s | test("\\./\\.github/actions/[a-z-]+")) | $s | found("\\./(\\.github/actions/[a-z-]+)")[] | {from: $p, to: "\(.)/action.yml", label: $job}),
+          (select($s | contains("anthropics/claude-code-action")) | {from: $p, to: "claude-actions", label: $job}),
+          (select($s | contains("\"run\":\"./gradlew")) | {from: $p, to: "build.gradle.kts", label: $job}),
+          (select($s | contains("tests/test-")) | {from: $p, to: "script-tests", label: $job}),
+          (environment_name // empty | {from: $p, to: "env:\(.)", label: $job}),
+          ($s | found("vars\\.([A-Z_]+)")[] | {from: $p, to: "var:\(.)", label: $job}),
+          ($s | found("secrets\\.([A-Z_]+)")[] | $extra.apps[.] // empty | {from: $p, to: .id, label: $job}),
+          (select($job as $j | $ruleset and ([$ruleset.rules[] | .parameters.required_status_checks? // [] | .[].context] | index($j))) | {from: "main-rule", to: $p, label: "成功を求める"}))]
+  # スクリプトと Claude の設定が、コメント以外で触れているファイル
+  + [$file_nodes[] | select(.region == "scripts" or .region == "claude" or .region == "env") | select(.id != "CLAUDE.md") | . as $n
+      | ($text[$n.path] | if $n.path | endswith(".md") then . else [lines[] | select(test("^\\s*#") | not)] | join("\n") end) as $body
+      | $file_nodes[] | select(.id != $n.id and .region != "app" and .region != "docs" or (.path | startswith("docs/rules/")))
+      | (.path | split("/") | .[-2:] | join("/")) as $tail
+      | select(.id != $n.id and ($tail | contains("/")) and ($body | contains($tail))) | {from: $n.id, to: .id, label: "使う"}]
+  # アプリの中
+  + [$file_nodes[] | select(.region == "app" and .id != "build.gradle.kts")
+      | {from: "build.gradle.kts", to: .id, label: (if .group == "確かめるもの" then "テストを動かす" else "組み立てる" end)}]
+  # クラスの import。同じパッケージの中の参照は、import がないので出ない
+  + [$file_nodes[] | select(.path | test("^src/.+\\.kt$")) | . as $n | $file_nodes[] | select(.path | test("^src/main/.+\\.kt$"))
+      | select(.path | sub("^src/main/kotlin/"; "") | rtrimstr(".kt") | gsub("/"; ".") | . as $class | $text[$n.path] | lines | index("import " + $class))
+      | {from: $n.id, to: .id, label: "使う"}]
+  + [$files[] | . as $f | $databases[] | select($f.text | contains("PostgreSQLContainer(\"\(.)")) | {from: $f.path, to: "db:\(.)", label: "接続する"}]
+  + $extra.edges
+  ) as $edges
+
+# 4. 手書きの部分が、実際のファイルと食い違っていないかを確かめる
+| ([$edges[] | .from, .to] + [$extra.routes[].steps[].at] | unique - $ids) as $unknown
+| ($extra.summaries | keys - ($files | map(.path))) as $stale
+| if ($unknown + $stale) != [] then
+    error("地図にないものを指しています: \($unknown + $stale | join("、"))。名前を変えたか消したときは、docs/map/extra.json を直してください")
+  else . end
+
+| {repo: $repo, commit: $commit, date: $date, nodes: $nodes,
+   # 同じ2点の間の矢印は1本にまとめ、ラベルを並べる
+   edges: ($edges | group_by([.from, .to]) | map({from: .[0].from, to: .[0].to, label: (map(.label) | map(select(. != "" and . != null)) | unique | join("、"))})),
+   layers: [$extra.architecture.layers[].name], routes: $extra.routes}
