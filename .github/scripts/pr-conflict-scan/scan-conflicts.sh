@@ -21,7 +21,7 @@
 #          - ほかの AI の PR: 解消させる
 #   結果: ステップの出力に resolve（解消させる PR の JSON の配列。要素は pr、sha、branch と、取り込む main の版の main）を書く
 #
-# 使い方: bash .github/scripts/ai-resolve-conflict/scan-conflicts.sh
+# 使い方: bash .github/scripts/pr-conflict-scan/scan-conflicts.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、LABEL（競合を知らせるラベル）、HEAD_BRANCH（CI の開始のとき）、PR_NUMBER（手動のとき）、
 #               MERGEABLE_TRIES（集め直す回数の上限）、MERGEABLE_WAIT（集め直すまでの秒数）と、
 #               GitHub Actions が用意する GITHUB_*（GITHUB_REPOSITORY_OWNER を含む）

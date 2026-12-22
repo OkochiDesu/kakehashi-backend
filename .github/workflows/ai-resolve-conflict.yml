@@ -13,6 +13,7 @@
 #   [prepare]  イベントの中身を確かめ、Claude を動かす列を決める。権限は読み取りだけ
 #     1. リポジトリ（main）を取得する
 #     2. イベントの中身を確かめ、列を決める … scripts/claude-concurrency/choose-concurrency-group.sh
+#        PR が閉じたか、イベントの版より進んでいれば、後のジョブを動かさずに終える
 #     │ PR の番号、版、ブランチ、取り込む main の版、列
 #   [resolve]  Claude が競合を解消する。権限は読み取りだけ
 #     1. PR の版を取得する
@@ -69,7 +70,10 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      # PR の今の版を読む
+      pull-requests: read
     outputs:
+      skip: ${{ steps.read.outputs.skip }}
       pr: ${{ steps.read.outputs.pr }}
       sha: ${{ steps.read.outputs.sha }}
       branch: ${{ steps.read.outputs.branch }}
@@ -88,6 +92,8 @@ jobs:
         env:
           PAYLOAD: ${{ toJSON(github.event.client_payload) }}
           CLAUDE_MAX_PARALLEL: ${{ vars.CLAUDE_MAX_PARALLEL }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if ! jq -e '(.pr | type) == "number" and .pr > 0 and (.pr | floor) == .pr
             and (.sha | type) == "string" and (.sha | test("^[0-9a-f]{40}$"))
@@ -97,6 +103,14 @@ jobs:
             exit 1
           fi
           pr=$(jq -r .pr <<< "$PAYLOAD")
+          # 同じ PR への依頼は順番に動くので、待つ間に前の実行が push していることがある。
+          # 古い版のまま Claude を動かすと、publish で止まるだけで利用枠を使うので、ここで終える
+          now=$(gh pr view "$pr" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"')
+          if [ "$now" != "OPEN $(jq -r .sha <<< "$PAYLOAD")" ]; then
+            echo "::notice::#${pr} は閉じたか、依頼の後に新しい版が push されました（今: ${now}）。新しい版は、次の確認で調べ直します"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           lane=$(bash .github/scripts/claude-concurrency/choose-concurrency-group.sh "$pr")
           {
             echo "pr=$pr"
@@ -107,6 +121,7 @@ jobs:
   # Claude はこのジョブのトークンを読めるため、読み取り権限だけにする
   resolve:
     needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
     environment: ai-implement
     # Claude の利用枠を使い切らないよう、自動実装と合わせて、同時に動く数を CLAUDE_MAX_PARALLEL 件までにする
     # （列は prepare ジョブが scripts/claude-concurrency/choose-concurrency-group.sh で決める）
@@ -319,7 +334,7 @@ jobs:
   # resolve が失敗したときも、PR に知らせるために動く（成果物がないことを apply-merge.sh が見つける）
   publish:
     needs: [prepare, resolve]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.skip != 'true' }}
     environment: ai-publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
