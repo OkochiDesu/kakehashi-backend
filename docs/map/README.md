@@ -21,7 +21,13 @@ GitHub の設定、CI、ワークフロー、Claude Code、アプリの関係を
 | 必須の検査、必要な承認の数 | GitHub の `main` の保護の設定 |
 | 上のどれにもないもの（人間の役割、道順、コメントを書けないファイルの説明） | [extra.json](extra.json) に手で書く |
 
-道順（`routes`）の担当は、部品の区画から決まります。違う担当にするときは、その手順に `"lane"` を書きます（`human`、`auto`、`claude`）。
+道順（`routes`）の担当は、手順が指す部品（`at`）から、次の順で決まります。
+
+1. グループ（`group`）が「人間」なら、人間（`human`）
+2. 区画（`region`）が `claude` なら、Claude（`claude`）
+3. それ以外は、GitHub の自動処理（`auto`）
+
+違う担当にするときは、その手順に `"lane"` を書きます（`human`、`auto`、`claude`）。
 
 `extra.json` が指すファイルの名前を変えたり消したりすると、PR の CI が失敗し、直す名前が表示されます。
 
