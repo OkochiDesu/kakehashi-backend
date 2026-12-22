@@ -114,6 +114,15 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | [report-failures.sh](report-failures/report-failures.sh) | `main` で失敗したワークフローを調べ、ワークフローごとに Issue を作る |
 | [test-report-failures.sh](report-failures/tests/test-report-failures.sh) | 上のスクリプトを試す |
 
+## codeql-issues/
+
+[codeql-issues.yml](../workflows/codeql-issues.yml) が使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [sync-issues.sh](codeql-issues/sync-issues.sh) | CodeQL のアラートごとに Issue を作り、アラートが閉じた Issue を閉じる |
+| [test-codeql-issues.sh](codeql-issues/tests/test-codeql-issues.sh) | 上のスクリプトを試す |
+
 ## ここに出さない処理
 
 `ai-implement.yml` の `implement` ジョブ、`ai-fix.yml` の `fix` ジョブ、`ai-review.yml` の `review` ジョブで **Claude が動いた後**の処理は、ワークフローに直接書きます。`implement` と `fix` の Claude は作業フォルダのファイルを書き換えられるため、ここのスクリプトを呼ぶと、検査の中身を変えられるおそれがあります。`review` の Claude は読むだけですが、同じ書き方にそろえます。`publish` ジョブは `main` を新しく取り出して動くので、この問題はありません。
@@ -130,5 +139,6 @@ bash .github/scripts/ci/tests/test-ci.sh
 bash .github/scripts/claude-concurrency/tests/test-claude-concurrency.sh
 bash .github/scripts/human-tasks/tests/test-human-tasks.sh
 bash .github/scripts/report-failures/tests/test-report-failures.sh
+bash .github/scripts/codeql-issues/tests/test-codeql-issues.sh
 bash .github/scripts/ci/check-docs.sh
 ```

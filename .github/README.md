@@ -15,6 +15,7 @@ CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付ける�
 │   ├── human-tasks.yml          PR の本文の「マージ前に人間がすること」が終わるまで失敗する
 │   ├── pr-ready.yml             人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける
 │   ├── report-failures.yml      main で失敗したワークフローがあれば、毎日 Issue を作る
+│   ├── codeql-issues.yml        CodeQL のアラートごとに、毎日 Issue を作る
 │   ├── label-new-issue.yml      人間が登録した Issue を「Issue_作成中」にする
 │   ├── sync-labels.yml          GitHub のラベルを labels.yml の一覧に合わせる
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
