@@ -17,9 +17,8 @@
 #        手動の実行では、最後の2行は確かめない。人間が必要と判断しているため
 #        自動実装が作ったばかりの PR のときだけ、PR に書く理由（notice）を出す。ほかの理由は、人間がレビューを待つ場面ではないため出さない
 #        手動の実行のレビューは、自動のレビューの回数に数えない。人間が頼んだ分で、自動の分が減らないようにするため
-#     3. 変更されたファイルから、モデルを選ぶ。文書だけなら sonnet、ほかを含めば、見落としの少ない opus にする
 #   結果: ステップの出力に go（true か false）、pr（番号）、sha（レビューする版）、round（自動のレビューの何回目か）、
-#         total（手動の実行も含めた通しの何回目か。見出しに使う）、model（モデル）を書く。
+#         total（手動の実行も含めた通しの何回目か。見出しに使う）を書く。
 #         自動実装が作ったばかりの PR では、go=false と pr、notice（PR に書く理由）を書く
 #
 # 使い方: bash .github/scripts/ai-review/select-pr.sh
@@ -94,17 +93,10 @@ if [ "$manual" = 0 ]; then
   esac
 fi
 
-# 名前を変えたファイルは、前の名前も調べる。.claude/ と docs/rules/ の文書は Claude の動きを変えるので、文書だけとは扱わない
-files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" | jq -r '.[] | .filename, .previous_filename // empty')
-others=$(grep -vE '^docs/.*\.md$|(^|/)README\.md$' <<< "$files" || true)
-if [ -n "$files" ] && [ -z "$others" ] && ! grep -qE '^(\.claude|docs/rules)/' <<< "$files"; then model=sonnet; else model=opus; fi
-echo "モデル: $model"
-
 {
   echo "go=true"
   echo "pr=$number"
   echo "sha=$sha"
   echo "round=$((count + 1))"
   echo "total=$(($(jq length <<< "$history") + 1))"
-  echo "model=$model"
 } >> "$GITHUB_OUTPUT"

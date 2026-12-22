@@ -42,7 +42,6 @@ case "$*" in
   "pr view"*) cat "$WORK/pr.json" ;;
   "issue view"*) echo '{"number":5,"title":"依頼","body":"依頼の本文"}' ;;
   "api --method POST"*) while [ "$1" != --input ]; do shift; done; cp "$2" "$WORK/posted.json" ;;
-  *"/files?"*) cat "$WORK/files.json" ;;
   *"/reviews?"*) cat "$WORK/reviews.json" ;;
   *"/issues/7/comments?"*) if [ -f "$WORK/issue-comments.json" ]; then cat "$WORK/issue-comments.json"; else echo "[]"; fi ;;
   *"/comments?"*) cat "$WORK/comments.json" ;;
@@ -68,16 +67,14 @@ selected() { # selected <説明> <期待する出力（空白区切り）> [き�
   COMMITS="${COMMITS:-3}" HEAD_BRANCH=feat/a HEAD_SHA=new GITHUB_EVENT_NAME="${3:-workflow_run}" bash "$scripts/select-pr.sh" > "$work/out" 2>&1
   check "$1" "0 $2" "$? $(paste -sd' ' "$GITHUB_OUTPUT")"
 }
-go() { echo "go=true pr=7 sha=new round=$1 total=${3:-$1} model=${2:-opus}"; } # go <自動の何回目か> [モデル] [通しの何回目か]
-files() { printf '%s\n' "$@" | jq -R '{filename: .}' | jq -s . > "$work/files.json"; }
-files src/a.kt
+go() { echo "go=true pr=7 sha=new round=$1 total=${2:-$1}"; } # go <自動の何回目か> [通しの何回目か]
 pr; reviews; selected "初めての PR はレビューする" "$(go 1)"
 reviews old; selected "新しい版は、2回目のレビューをする" "$(go 2)"
 reviews new; selected "同じ版は、もう一度見ない" go=false
 reviews a b; selected "上限に達したら見ない" go=false
 selected "手動なら、上限を超えても見る" "$(go 3)" workflow_dispatch
-reviews a b:manual; selected "手動の実行のレビューは、自動の回数に数えない" "$(go 2 opus 3)"
-selected "手動の実行では、通しの番号に、自動と手動の両方を数える" "$(go 2 opus 3)" workflow_dispatch
+reviews a b:manual; selected "手動の実行のレビューは、自動の回数に数えない" "$(go 2 3)"
+selected "手動の実行では、通しの番号に、自動と手動の両方を数える" "$(go 2 3)" workflow_dispatch
 reviews a b:quoted; selected "本文の途中に MANUAL_MARKER があるだけなら、自動の回数に数える" go=false
 reviews new:manual; selected "手動の実行で見た版も、自動ではもう一度見ない" go=false
 reviews; pr '.headRefOid = "newer"'; selected "CI の後に push があれば見ない" go=false
@@ -91,12 +88,6 @@ pr '.headRefName = "ai/issue-5-1"'; : > "$GITHUB_OUTPUT"; COMMITS=1 HEAD_BRANCH=
 check "自動実装が作ったばかりの PR は見ない" "0 go=false pr=7 notice<<NOTICE_END" "$? $(head -n 3 "$GITHUB_OUTPUT" | paste -sd' ')"
 check "自動実装が作ったばかりの PR では、PR に書く理由と、確かめた版と実行ログを出す" "1/1/NOTICE_END" "$(grep -c '別の Claude によるレビュー' "$GITHUB_OUTPUT")/$(grep -cF '確かめた版: `new`（[実行ログ](https://github.com/o/r/actions/runs/1)）' "$GITHUB_OUTPUT")/$(tail -n 1 "$GITHUB_OUTPUT")"
 COMMITS=2 selected "自動実装の PR も、直した後は見る" "$(go 1)"
-
-pr; reviews
-files docs/a.md src/README.md README.md; selected "文書だけなら sonnet で見る" "$(go 1 sonnet)"
-for file in src/a.kt .github/workflows/ci.yml docs/a.sh CLAUDE.md .claude/skills/README.md docs/rules/workflow.md docs/rules/README.md mise.toml; do files docs/a.md "$file"; selected "文書のほかに $file があれば opus で見る" "$(go 1 opus)"; done
-echo '[{"filename":"docs/a.md","previous_filename":"src/a.kt"}]' > "$work/files.json"; selected "コードを文書に変えたときは opus で見る" "$(go 1 opus)"
-echo '[]' > "$work/files.json"; selected "変更されたファイルが分からなければ opus で見る" "$(go 1 opus)"
 
 echo "--- 材料を集める"
 export GITHUB_EVENT_NAME=workflow_run

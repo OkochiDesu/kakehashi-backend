@@ -2,7 +2,7 @@
 name: goldfish-review
 description: 変更を作った経緯を知らない立場で、依頼と差分だけを見て確かめるレビュー役。自動実装（ai-implement.yml）で、変更を作った後に呼び出す。手元では、レビューを頼まれたときだけ使う。
 tools: Read, Grep, Glob
-model: sonnet
+model: claude-opus-5-6
 maxTurns: 20
 ---
 

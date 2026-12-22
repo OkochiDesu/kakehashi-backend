@@ -11,8 +11,8 @@
 #     │
 #   [select]   レビューするか決める。権限は読み取りだけ
 #     1. リポジトリを取得する
-#     2. 対象の PR と、レビューする必要があるかを調べ、モデルを選ぶ … scripts/ai-review/select-pr.sh
-#     │ PR の番号、版、何回目か、モデル
+#     2. 対象の PR と、レビューする必要があるかを調べる … scripts/ai-review/select-pr.sh
+#     │ PR の番号、版、何回目か
 #   [notify-skipped]  自動実装が作ったばかりの PR なのでレビューしないとき、その理由を PR のコメントに書く
 #                     権限は PR への書き込み
 #   [review]   Claude がレビューする。権限は読み取りだけ
@@ -87,7 +87,6 @@ jobs:
       sha: ${{ steps.select.outputs.sha }}
       round: ${{ steps.select.outputs.round }}
       total: ${{ steps.select.outputs.total }}
-      model: ${{ steps.select.outputs.model }}
       notice: ${{ steps.select.outputs.notice }}
     steps:
       - name: リポジトリを取得する
@@ -244,7 +243,7 @@ jobs:
 
           # 差分の中の指示に従ってしまっても何もできないように、使える道具を、ファイルを読むものだけにする
           claude_args: |
-            --model ${{ needs.select.outputs.model }}
+            --model claude-opus-5-6
             --effort high
             --max-turns 40
             --tools "Read,Grep,Glob"
@@ -279,7 +278,7 @@ jobs:
         continue-on-error: true
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
-          MODEL: ${{ needs.select.outputs.model }}
+          MODEL: claude-opus-5-6
         run: |
           findings=$(jq '.findings | length' "$RUNNER_TEMP/handoff/review.json")
           jq -r --argjson findings "$findings" --arg model "$MODEL" '
