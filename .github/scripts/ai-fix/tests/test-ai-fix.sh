@@ -248,6 +248,8 @@ scan() { awk '/- name: 成果物にトークンが含まれていないか/ { p=
 check "成果物の検査は、ai-implement.yml と同じ" "$(scan ai-implement.yml | cksum)" "$(scan ai-fix.yml | cksum)"
 config() { grep -oE "\^\(.*mise.*\\$" "$scripts/$1"; }
 check "設定のファイルの一覧は、2つのスクリプトで同じ" "$(config select-findings.sh)" "$(config apply-fix.sh)"
+# allowed_bots を指定すると auto mode にならず、ファイルの書き換えが拒否される（infra-0016）
+check "Claude に auto mode を指定する" 1 "$(grep -cE '^ +--permission-mode auto$' "$workflows/ai-fix.yml")"
 [ -n "$(scan ai-fix.yml)" ] && [ -n "$(config apply-fix.sh)" ]; check "比べる部分を取り出せている" 0 "$?"
 
 echo
