@@ -11,11 +11,11 @@ import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
 // 規則の足し方と、違反したときの直し方は docs/notes/kotlin-quality-checks.md
 @AnalyzeClasses(packages = ["com.kakehashi"], importOptions = [ImportOption.DoNotIncludeTests::class])
 class ArchitectureTests {
-    /** パッケージどうしが循環して依存しない */
+    /** com.kakehashi の下のパッケージどうし（入れ子も含め、1つずつ）が、循環して依存しない */
     @ArchTest
     val packagesHaveNoCycles: ArchRule =
         slices()
-            .matching("com.kakehashi.(*)..")
+            .matching("com.kakehashi.(**)")
             .should()
             .beFreeOfCycles()
             // com.kakehashi の下にパッケージがまだないので、対象が空でも成功にする

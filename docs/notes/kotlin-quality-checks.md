@@ -31,7 +31,7 @@ Kotlin のコードの書き方を ktlint で、テストが通ったコード�
 
 | 規則 | 内容 |
 | --- | --- |
-| `packagesHaveNoCycles` | `com.kakehashi` 直下のパッケージどうしが、循環して依存しない |
+| `packagesHaveNoCycles` | `com.kakehashi` の下のパッケージどうし（入れ子も含め、1つずつ比べる）が、循環して依存しない |
 | `noFieldInjection` | フィールドへの注入（`@Autowired` など）を使わない |
 | `noStandardStreams` | `System.out`、`System.err`、`println` を使わない |
 
