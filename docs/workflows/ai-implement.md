@@ -40,17 +40,80 @@ flowchart TD
     job1 -.失敗時.-> Fin
 ```
 
-## 設計上のポイント（人間向け）
+## 設計の理由
 
-- **Claude Code には書き込みできるトークンを渡さない。** `claude-code-action` は受け取ったトークンを Claude の環境変数や git の設定に入れるため、Claude の Bash ツールから読めます。そこで、Claude を動かす `implement` ジョブのトークンは読み取り専用にし、書き込みに使う GitHub App の秘密鍵は、Claude が動かない `publish` ジョブだけに渡しています。`git push` や `gh` の禁止を `curl` などで迂回されても、リポジトリには書き込めません。
-- **コミット・push・PR作成・Issueコメントは、すべて [scripts/](../../.github/scripts/README.md) のスクリプト（固定の処理）が行う。** `implement` から `publish` に渡すのは、変更内容と要約のファイルだけです。変更に `.github/` 配下が含まれていれば、push せずに失敗させます。
-- **起動できる人を制限する。** `start` と `implement` ジョブの `if` で、ラベルを付けた人（手動のときは実行した人）が許可した人かを確かめます。Issue を書いた人は問いません。許可した人が、読んでからラベルを付けるためです。後から書き換えられても影響しないように、Claude にはラベルを付けた時点のタイトルと本文を渡します。手動の実行では、`implement` が動いた時点の内容を読みます。加えて `claude-code-action` も、書き込み権限があるかを確認します。
-- **ラベルの付け間違いで始まらないようにする。** `start` が、その Issue から作った PR が開いていないかを確かめ、1分待ちます。その間にラベルを外せば始まりません。待つのは、動き始めると Claude の利用枠を使い、不要な PR ができるためです。
-- **トークンは `main` のワークフローからしか読めない場所に置く。** Environment を `ai-implement` と `ai-publish` に分けています（[作り方](../notes/github-actions.md)）。
-- **成果物にトークンが含まれていれば止める。** 保存する前に `implement` がトークンそのものを探し、`publish` がトークンの形をした文字列を探します。文字を分けて書くなど、形を変えられたものは見つけられません。
-- **PR を出す前に、別の Claude が変更を確かめる。** 変更を作った Claude は自分の思い込みに気づきにくいため、経緯を知らない [goldfish-review](../../.claude/agents/goldfish-review.md) に、依頼と差分だけを渡して見せます。考え方は Google の [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) を参考にしました。最大2往復で、2回目は1回目の問題を直したときだけ行います。残った問題は PR に書きます。レビュー役は裏で動かさない設定（`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`）にしています。裏で動かすと、`claude-code-action` が結果を待たずに打ち切るためです。テストや人間の確認の代わりにはなりません。
-- **使用量を記録する。** 実行画面の Summary に、やり取りの回数、レビューの回数、使用量を書きます。上限やモデルを見直すときに使います。
-- **Claude の同時実行は、リポジトリの変数 `CLAUDE_MAX_PARALLEL` の件数まで（未設定なら1件）。** Claude の利用枠を使い切らないためです。`concurrency` には「同時に N 件まで」という指定がないので、Issue か PR の番号を N で割った余りで列に分け、同じ列は1件ずつ動かします。列は `ai-fix.yml` と `ai-resolve-conflict.yml` と共通です（[決め方](../../.github/scripts/claude-concurrency/choose-concurrency-group.sh)、[設定の仕方](../notes/github-actions.md)）。
-- **フォローアップIssueの自動作成。** Claude は、判断できなかったこと・今回対応しなかったこと・範囲外で見つけたバグを、1件ずつ `.ai/followups/` のファイルに書きます。`publish` ジョブが、1ファイルから1つの Issue を作ります（最大5件）。形式は [followup-issue.md](../../.github/followup-issue.md) で決め、足りない見出しがあれば Issue に書き添えます。Issue には「Issue_確認待ち」が付きます。「Issue_Workflows実行依頼」を GitHub App が付けても、起動できる人ではないため実装は始まりません（人間が内容を見て判断します）。
-- **状態のラベルは、Claude が動かないジョブで付け替える。** Claude を動かす `implement` は読み取り専用なので、前後の `start` と `finish` が行います。`finish` は、失敗や時間切れで止まっても動き、「Issue_Workflows実行中」のまま残さないようにします。標準のトークンで付け替えるので、付け替えをきっかけに別の実行は始まりません。
-- **同じ Issue の処理は、1つずつ順番に動かす。** 同時に動くと、前の実行の `finish` が次の実行の状態を上書きしたり、「Issue_作成中」が後から付いたりするためです。`label-new-issue.yml` とも同じ `concurrency` のグループを使います。
+### Claude に書き込みをさせない
+
+| 決めたこと | 理由 |
+| --- | --- |
+| Claude を動かす `implement` のトークンは、読み取り専用にする | `claude-code-action` は、受け取ったトークンを環境変数や git の設定に入れる。Claude の Bash ツールから読めるため |
+| GitHub App の秘密鍵は、Claude が動かない `publish` だけに渡す | `git push` や `gh` の禁止を `curl` などで迂回されても、リポジトリに書き込めないようにするため |
+| コミット、push、PR の作成、Issue のコメントは、[スクリプト](../../.github/scripts/README.md)が行う | 決まった処理だけが書き込むようにするため |
+
+- `implement` から `publish` に渡すのは、変更内容と要約のファイルだけです。
+- 変更に `.github/` が含まれていれば、push せずに失敗させます。
+
+### 始められる人と、付け間違い
+
+| 決めたこと | 理由 |
+| --- | --- |
+| ラベルを付けた人（手動のときは実行した人）が、許可した人かを確かめる | 許可した人が、Issue を読んでからラベルを付ける運用のため。Issue を書いた人は問わない |
+| ラベルを付けた時点のタイトルと本文を Claude に渡す | 後から Issue を書き換えられても、影響しないようにするため |
+| 1分待ってから始める | 始まると Claude の利用枠を使い、不要な PR もできるため。待つ間にラベルを外せば始まらない |
+| その Issue から作った PR が開いていれば、始めない | 同じ Issue の PR が重ならないようにするため |
+
+- 確かめるのは、`start` と `implement` ジョブの `if` です。`claude-code-action` も、書き込み権限があるかを確かめます。
+- 手動の実行では、`implement` が動いた時点の内容を読みます。
+
+### トークンを漏らさない
+
+| 決めたこと | 理由 |
+| --- | --- |
+| Environment を `ai-implement` と `ai-publish` に分ける（[作り方](../notes/github-actions.md)） | `main` のワークフローからしか、トークンを読めないようにするため |
+| 成果物にトークンが含まれていれば止める | Claude が書いたファイルから漏れるのを防ぐため。`implement` はトークンそのものを、`publish` はトークンの形をした文字列を探す |
+
+文字を分けて書くなど、形を変えられたトークンは見つけられません。
+
+### PR を出す前のレビュー
+
+経緯を知らない別の Claude（[goldfish-review](../../.claude/agents/goldfish-review.md)）に、依頼と差分だけを渡して見せます。変更を作った Claude は、自分の思い込みに気づきにくいためです。考え方は、Google の [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) を参考にしました。
+
+- 最大2往復です。2回目は、1回目の問題を直したときだけ行います。
+- 残った問題は PR に書きます。
+- レビュー役は、裏で動かさない設定（`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`）にします。裏で動かすと、`claude-code-action` が結果を待たずに打ち切るためです。
+- テストや、人間の確認の代わりにはなりません。
+
+### 確認用の Issue
+
+Claude が `.ai/followups/` に書いたファイルから、`publish` が1ファイルにつき1つの Issue を作ります（最大5件）。
+
+| 項目 | 内容 |
+| --- | --- |
+| 書くこと | 判断できなかったこと、今回は対応しなかったこと、範囲外で見つけたバグ |
+| 形式 | [followup-issue.md](../../.github/followup-issue.md) で決める。足りない見出しがあれば、Issue に書き添える |
+| 付くラベル | 「Issue_確認待ち」。人間が内容を見て、実装するかを決める |
+
+「Issue_Workflows実行依頼」を GitHub App が付けても、実装は始まりません。起動できる人ではないためです。
+
+### 状態のラベル
+
+| 決めたこと | 理由 |
+| --- | --- |
+| `start` と `finish` が付け替える | Claude を動かす `implement` は、読み取り専用のため |
+| `finish` は、失敗や時間切れで止まっても動く | 「Issue_Workflows実行中」のまま残さないため |
+| 標準のトークンで付け替える | 付け替えをきっかけに、別の実行が始まらないようにするため |
+
+### 同時に動く数
+
+| 決めたこと | 理由 |
+| --- | --- |
+| Claude は、`CLAUDE_MAX_PARALLEL` の件数まで同時に動かす（未設定なら1件） | Claude の利用枠を使い切らないため |
+| 番号を件数で割った余りで列に分け、同じ列は1件ずつ動かす | `concurrency` には「同時に N 件まで」という指定がないため |
+| 同じ Issue の処理は、1つずつ順番に動かす | 前の実行の `finish` が次の実行の状態を上書きしたり、「Issue_作成中」が後から付いたりするため |
+
+- 列は、`ai-fix.yml` と `ai-resolve-conflict.yml` と共通です（[決め方](../../.github/scripts/claude-concurrency/choose-concurrency-group.sh)、[設定の仕方](../notes/github-actions.md)）。
+- `label-new-issue.yml` も、同じ Issue の `concurrency` のグループを使います。
+
+### 使用量の記録
+
+実行画面の Summary に、やり取りの回数、レビューの回数、使用量を書きます。上限やモデルを見直すときに使います。
