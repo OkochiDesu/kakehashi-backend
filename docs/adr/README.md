@@ -17,6 +17,7 @@
 | [infra-0009](infra-0009-pr-ready-label.md) | 人間がレビューしてよい PR にラベルを付け、ラベルの名前は Issue_ と PR_ で始める | 承認 |
 | [infra-0010](infra-0010-labels-as-code.md) | GitHub のラベルを .github/labels.yml で管理し、一覧にないラベルは消す | 承認 |
 | [infra-0011](infra-0011-ai-resolve-conflict.md) | PR が main と競合したら、AI が作った PR は Claude が merge で解消し、ほかの PR はラベルで知らせる | 承認 |
+| [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 
 ## ファイル名
 

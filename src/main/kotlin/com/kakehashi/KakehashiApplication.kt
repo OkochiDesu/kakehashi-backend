@@ -7,5 +7,5 @@ import org.springframework.boot.runApplication
 class KakehashiApplication
 
 fun main(args: Array<String>) {
-	runApplication<KakehashiApplication>(*args)
+    runApplication<KakehashiApplication>(*args)
 }
