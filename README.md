@@ -2,6 +2,8 @@
 
 Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が実装し、人間が PR をレビュー・マージする開発フローを採用しています。
 
+初めての人は、[構成の地図](https://okochidesu.github.io/kakehashi-backend/)を見ると、GitHub の設定、CI、ワークフロー、Claude Code、アプリの関係が分かります（[地図の説明](docs/map/README.md)）。
+
 ## ディレクトリ構成
 
 ```
@@ -12,7 +14,7 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 ├── .github/         CI/CD と、Issue → AI 実装の自動化ワークフロー
 ├── gradle/          Gradle Wrapper（Gradle の版を固定する）
 ├── src/             アプリのソースコードとテスト（Kotlin）
-├── docs/            開発のルール・TODO・設計判断の記録（ADR）・技術的な備忘録
+├── docs/            開発のルール・TODO・設計判断の記録（ADR）・技術的な備忘録・構成の地図
 ├── CLAUDE.md        このリポジトリで作業する AI へのルール
 ├── SECURITY.md      脆弱性を非公開で報告する窓口
 ├── build.gradle.kts Gradle のビルド設定（Spring Boot 4.2.1、Kotlin 2.4.21、Java 25）

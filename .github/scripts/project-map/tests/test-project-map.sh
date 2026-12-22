@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# project-map/ のスクリプトを試す。
+#
+# 目的
+#   地図は人間が見直さずに公開されるので、矢印が抜けたり、古い名前が残ったりしても気づきにくい。
+#   ファイルの名前を変えた PR の中で、地図が作れなくなることと、手書きの部分の直し忘れを見つける。
+#
+# 全体の流れ
+#
+#   きっかけ: ci.yml の check ジョブ、または手元での実行
+#     1. このリポジトリの地図を作り、作れることと、主な矢印があることを確かめる
+#     2. 小さなリポジトリを一時フォルダに作り、アーキテクチャの層、クラスの import、食い違いの検出を試す
+#   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
+#
+# 使い方: bash .github/scripts/project-map/tests/test-project-map.sh
+#
+# 前提
+#   - 一時フォルダの中だけに書き、GitHub には何も書き込まない。main の保護の設定は、偽の gh が返す
+#   - yq がなければ、mise で入れて動かす
+set -u
+
+yq --version > /dev/null 2>&1 || exec mise x yq@latest -- bash "$0"
+
+scripts=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$scripts/../../.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export GH_REPO=o/r
+failures=0
+
+check() { # check <説明> <期待> <実際>
+  if [ "$2" = "$3" ]; then echo "OK  $1"; else echo "NG  $1（期待: $2、実際: $3）"; failures=$((failures + 1)); fi
+}
+map() { # map <出力先> <jq の式> : 地図に埋め込んだデータを読む
+  sed -n '/<script id="data"/,/<\/script>/p' "$1/index.html" | sed '1d;$d' | jq -r "$2"
+}
+edge() { # edge <出力先> <から> <へ> : 矢印のラベルを出す。矢印がなければ「なし」
+  map "$1" "[.edges[] | select(.from == \"$2\" and .to == \"$3\") | .label][0] // \"なし\""
+}
+
+mkdir -p "$work/bin"
+cat > "$work/bin/gh" <<'GH'
+#!/usr/bin/env bash
+case "$*" in
+  "api repos/o/"*"/rulesets --jq"*) echo 1 ;;
+  "api repos/o/r/rulesets/1")
+    echo '{"rules":[{"type":"pull_request","parameters":{"required_approving_review_count":1,"required_review_thread_resolution":true}},
+      {"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"check"}]}}]}' ;;
+  # 一覧は読めても、中身を読めないリポジトリ
+  "api repos/o/broken/rulesets/1") exit 1 ;;
+  *) echo "想定していない gh: $*" >&2; exit 1 ;;
+esac
+GH
+chmod +x "$work/bin/gh"
+export PATH="$work/bin:$PATH"
+
+# 1. このリポジトリ
+real="$work/real"
+if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
+  check "このリポジトリの地図を作れる" 0 0
+  w=.github/workflows s=.github/scripts
+  check "ワークフローから、呼び出すシェルへ、ジョブの名前付きで矢印を引く" select "$(edge "$real" $w/ai-fix.yml $s/ai-fix/select-findings.sh)"
+  check "workflow_run を、ワークフローの間の矢印にする" "動いたことを知らせる" "$(edge "$real" $w/ci.yml $w/ai-review.yml)"
+  check "repository_dispatch を、ワークフローの間の矢印にする" "頼む" "$(edge "$real" $w/pr-conflict-scan.yml $w/ai-resolve-conflict.yml)"
+  check "マージに必須の検査へ、main の保護から矢印を引く" "成功を求める" "$(edge "$real" main-rule $w/ci.yml)"
+  check "すべてのワークフローを載せる" "$(cd "$root" && git ls-files "$w/*.yml" | wc -l)" "$(map "$real" '[.nodes[] | select(.region | startswith("wf-"))] | length')"
+  check "ワークフローとシェルには、すべて説明がある" "" \
+    "$(map "$real" '[.nodes[] | select((.region | startswith("wf-") or . == "scripts") and ((.summary // "") == "")) | .id] | join(",")')"
+else
+  cat "$work/out"
+  check "このリポジトリの地図を作れる" 0 1
+fi
+(cd "$root" && GH_REPO=o/broken bash "$scripts/build-map.sh" "$work/broken" > "$work/out" 2>&1)
+check "main の保護の中身を読めなくても、地図を作る" 0 "$?"
+check "読めなかったときは、必須の検査の矢印だけを省く" "なし" "$(edge "$work/broken" main-rule .github/workflows/ci.yml)"
+
+# 2. 小さなリポジトリ
+mini="$work/mini" app=src/main/kotlin/com/example
+mkdir -p "$mini/docs/map" "$mini/.github/workflows" "$mini/$app/domain" "$mini/$app/web"
+cp "$root/docs/map/index.html" "$mini/docs/map/"
+printf '# </script> を含む説明。\nname: One\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: [{run: "true"}]\n' > "$mini/.github/workflows/one.yml"
+printf 'plugins {}\n' > "$mini/build.gradle.kts"
+printf 'package com.example.domain\n\nclass Order\n' > "$mini/$app/domain/Order.kt"
+printf 'package com.example.web\n\nimport com.example.domain.Order\n\nclass OrderController(val order: Order)\n' > "$mini/$app/web/OrderController.kt"
+extra() { # extra <architecture> [edges] [nodes]
+  jq -n --argjson a "$1" --argjson e "${2:-[]}" --argjson n "${3:-[]}" '{nodes: $n, events: {}, environments: {}, variables: {}, apps: {}, summaries: {}, routes: [], architecture: $a, edges: $e}' > "$mini/docs/map/extra.json"
+}
+build() { (cd "$mini" && git add -A && bash "$scripts/build-map.sh" "$work/$1" > "$work/out" 2>&1); }
+git -C "$mini" init -q
+git -C "$mini" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+undecided='{"style":"","pattern":"","doc":"","layers":[]}'
+order="$app/domain/Order.kt" controller="$app/web/OrderController.kt"
+
+extra "$undecided"
+build undecided
+check "アーキテクチャが空なら、未検討と出す" true "$(map "$work/undecided" '.nodes[] | select(.id == "architecture").summary | startswith("未検討")')"
+check "クラスの import を矢印にする" "使う" "$(edge "$work/undecided" "$controller" "$order")"
+check "説明の中の </script> で、HTML が途中で終わらない" "</script> を含む説明。" "$(map "$work/undecided" '.nodes[] | select(.id | endswith("one.yml")).summary')"
+
+extra '{"style":"ヘキサゴナル","pattern":"DDD","doc":"","layers":[{"name":"ドメイン","packages":["domain"],"summary":"業務の決まり"},{"name":"入口","packages":["web"],"summary":"HTTP"}]}'
+build decided
+check "決めたスタイルとパターンを出す" "ヘキサゴナル × DDD" "$(map "$work/decided" '.nodes[] | select(.id == "architecture").summary')"
+check "クラスを、パッケージの名前で層に分ける" "ドメイン,入口" "$(map "$work/decided" "[.nodes[] | select(.id == \"$order\" or .id == \"$controller\") | .group] | join(\",\")")"
+
+extra "$undecided" '[{"from":"なくなったファイル","to":"build.gradle.kts","label":""}]'
+if build stale; then status=0; else status=1; fi
+check "手書きの部分がないものを指していれば、失敗する" 1 "$status"
+check "失敗したとき、指している名前と直すファイルを出す" 1 "$(grep -c 'なくなったファイル.*docs/map/extra.json' "$work/out")"
+
+extra "$undecided" '[{"from":"slack","to":"build.gradle.kts","label":""}]' '[{"id":"slack","region":"github","group":"外のサービス","label":"Slack","summary":"知らせる"}]'
+build newgroup
+check "新しいグループの点を足せる" "外のサービス" "$(map "$work/newgroup" '.nodes[] | select(.id == "slack").group')"
+
+extra "$undecided" '[]' '[{"id":"slack","region":"other","label":"Slack","summary":"知らせる"}]'
+if build region; then status=0; else status=1; fi
+check "画面にない区画の点があれば、失敗して名前を出す" "1 1" "$status $(grep -c '区画.*slack' "$work/out")"
+
+extra "$undecided" '[]' '[{"id":"slack","region":"github","label":"Slack","summary":"知らせる","doc":"docs/notes/none.md"}]'
+if build doc; then status=0; else status=1; fi
+check "説明の文書（doc）がなければ、失敗して名前を出す" "1 1" "$status $(grep -c 'docs/notes/none.md.*docs/map/extra.json' "$work/out")"
+
+if [ "$failures" -gt 0 ]; then
+  echo "${failures} 件が期待と違います"
+  exit 1
+fi
+echo "すべて期待どおりです"

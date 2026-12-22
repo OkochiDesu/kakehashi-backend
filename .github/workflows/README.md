@@ -1,6 +1,6 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。14あります。
+GitHub Actions のワークフロー本体。15あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ GitHub Actions のワークフロー本体。14あります。
 | [codeql-issues.yml](codeql-issues.yml) | 毎日9時30分（日本時間） / 手動実行 | CodeQL のアラートごとに Issue を作り、アラートが閉じたら Issue も閉じる |
 | [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の開始と終了（PR の作成と push では CI が始まる） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
+| [project-map.yml](project-map.yml) | `main` への push / 手動実行 | 構成の地図（[docs/map](../../docs/map/README.md)）を作り直し、GitHub Pages に公開する |
 
 ## ai-implement.yml
 
@@ -308,6 +309,20 @@ GitHub のラベルを、[.github/labels.yml](../labels.yml) の一覧に合わ�
 - **名前を変えるときは、前の名前を `from_name` に書く。** 作り直さずに名前を変えるので、付いている Issue と PR からラベルが外れません。名前を変えた後、次の PR で `from_name` を消します。
 - **コードの中の名前は、CI で一覧と比べる。** [test-sync-labels.sh](../scripts/sync-labels/tests/test-sync-labels.sh) が、ワークフロー、スクリプト、文書の中のラベルの名前がすべて一覧にあるかと、Issue の状態の並びが `set-status.sh` と同じかを調べます。
 - **Action は [crazy-max/ghaction-github-labeler](https://github.com/crazy-max/ghaction-github-labeler) を使う。** 一覧は、Action が GitHub の API で読むので、リポジトリは取得しません。
+
+## project-map.yml
+
+```mermaid
+flowchart LR
+    M["main への push"] --> B["build ジョブ\nファイルの中身から地図を作る\n（権限は読み取りだけ）"]
+    B -->|地図の HTML だけ| D["deploy ジョブ\nGitHub Pages に公開する"]
+```
+
+構成の地図を、マージのたびに作り直して公開します。決めた理由は [infra-0019](../../docs/adr/infra-0019-project-map-pages.md) にあります。
+
+- **PR では公開しない。** PR では `test-project-map.sh` が地図を作れるかだけを確かめます。
+- **ジョブを分ける。** Pages に書き込む権限を、リポジトリのスクリプトを動かすジョブに渡さないためです。
+- **`main` の保護の設定を読めなくても、止めない。** 必須の検査の表示だけを省き、ほかは公開します。
 
 ## toolchain-check.yml
 

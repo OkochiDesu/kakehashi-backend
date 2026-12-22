@@ -1,0 +1,122 @@
+{
+  "nodes": [
+    { "id": "owner", "region": "github", "group": "人間", "label": "持ち主", "summary": "作業を頼み、PR を確かめて、承認とマージをする人。実装の途中には入らない（HOOTL）。" },
+    { "id": "main-rule", "region": "github", "group": "守り", "label": "main の保護", "summary": "PR を通さない変更を止め、検査の成功と承認がそろうまでマージさせない、GitHub の設定（ruleset）。", "doc": "docs/notes/github-actions.md" },
+    { "id": "codeql", "region": "github", "group": "守り", "label": "CodeQL", "summary": "コードの脆弱性を GitHub が自動で調べ、Security タブに知らせる。", "doc": "docs/notes/security-settings.md" },
+    { "id": "claude-actions", "region": "claude", "group": "動く場所", "label": "Actions の Claude", "summary": "GitHub Actions の中で動く Claude。ファイルを変えるか指摘を書くだけで、commit、push、投稿は後ろのジョブのスクリプトが行う。" },
+    { "id": "claude-local", "region": "claude", "group": "動く場所", "label": "手元の Claude", "summary": "人間と会話しながら動く Claude Code。設定（.github/ など）の変更は、こちらで行う。" }
+  ],
+  "events": {
+    "issues": "Issue の登録とラベル",
+    "issue_comment": "会話欄のコメント",
+    "pull_request": "PR の作成と push",
+    "pull_request_review": "レビューの送信",
+    "push": "main への push",
+    "schedule": "決まった時刻",
+    "workflow_dispatch": "手動の実行"
+  },
+  "environments": {
+    "ai-implement": "Claude を動かすジョブだけが使える鍵の置き場所。main のワークフローからだけ読める。",
+    "ai-publish": "push、PR の作成、返信をするジョブだけが使える鍵の置き場所。",
+    "ai-review": "PR に指摘を書くジョブだけが使える鍵の置き場所。",
+    "github-pages": "この地図を GitHub Pages に公開するジョブが使う場所。鍵は入っていない。"
+  },
+  "variables": {
+    "CLAUDE_MAX_PARALLEL": "同時に動く Claude の数の上限。未設定なら1。"
+  },
+  "apps": {
+    "KAKEHASHI_AI_PRIVATE_KEY": { "id": "app-kakehashi-ai", "label": "kakehashi-ai", "summary": "commit、push、PR の作成、返信をするときの bot の名前（GitHub App）。" },
+    "KAKEHASHI_REVIEWER_PRIVATE_KEY": { "id": "app-kakehashi-reviewer", "label": "kakehashi-reviewer", "summary": "AI レビューの指摘を書くときの bot の名前（GitHub App）。承認はしない。" }
+  },
+  "architecture": {
+    "style": "",
+    "pattern": "",
+    "doc": "",
+    "layers": []
+  },
+  "summaries": {
+    ".claude/settings.json": "Claude Code の共通設定。許可する操作、commit の作成者の名前、投稿の前に動く hook を決める。",
+    ".devcontainer/Dockerfile": "開発用コンテナの元になるイメージ。",
+    ".devcontainer/devcontainer.json": "VS Code が開発用コンテナを作るときの設定。",
+    ".github/ISSUE_TEMPLATE/ai-task.yml": "AI に作業を頼むときの Issue のフォーム。目的、作るもの、完了の条件、やらないことを書く。",
+    ".github/followup-issue.md": "自動実装の Claude が、判断できなかったことを確認用の Issue にするときの形式。",
+    ".github/pull_request_template.md": "PR の本文のひな形。",
+    "src/main/kotlin/com/kakehashi/KakehashiApplication.kt": "アプリの起動の入口。",
+    "src/main/resources/application.properties": "アプリの設定。",
+    "src/test/kotlin/com/kakehashi/HealthEndpointTests.kt": "/actuator/health が UP を返すことを確かめる。",
+    "src/test/kotlin/com/kakehashi/KakehashiApplicationTests.kt": "アプリが起動できることを確かめる。",
+    "src/test/kotlin/com/kakehashi/PostgresConnectionTests.kt": "Testcontainers で起動した PostgreSQL に接続できることを確かめる。",
+    "src/test/kotlin/com/kakehashi/ArchitectureTests.kt": "パッケージの循環、フィールドへの注入、標準出力の使用がないことを、ArchUnit で確かめる。",
+    "build.gradle.kts": "ビルドの設定。./gradlew build で、コンパイル、書き方の検査（ktlint）、テスト、カバレッジ（Kover）をまとめて行う。"
+  },
+  "edges": [
+    { "from": "owner", "to": "event:issues", "label": "頼む" },
+    { "from": "owner", "to": "event:issue_comment", "label": "頼む、答える" },
+    { "from": "owner", "to": "event:pull_request_review", "label": "指摘、承認" },
+    { "from": "owner", "to": "event:push", "label": "マージ" },
+    { "from": "owner", "to": "claude-local", "label": "会話で頼む" },
+    { "from": "claude-local", "to": "CLAUDE.md", "label": "従う" },
+    { "from": "claude-local", "to": ".claude/settings.json", "label": "従う" },
+    { "from": "claude-local", "to": ".claude/scripts/gh-ai.sh", "label": "push と投稿" },
+    { "from": "claude-local", "to": ".claude/skills/adr/SKILL.md", "label": "使う" },
+    { "from": "claude-local", "to": ".claude/skills/tech-writing/SKILL.md", "label": "使う" },
+    { "from": "claude-actions", "to": "CLAUDE.md", "label": "従う" },
+    { "from": "claude-actions", "to": ".claude/settings.json", "label": "従う" },
+    { "from": ".claude/scripts/gh-ai.sh", "to": "app-kakehashi-ai", "label": "名前を使う" },
+    { "from": "mise.toml", "to": ".github/actions/setup-toolchain/action.yml", "label": "JDK の版" },
+    { "from": "mise.toml", "to": ".devcontainer/post-create.sh", "label": "JDK の版" },
+    { "from": ".devcontainer/post-create.sh", "to": ".githooks/pre-push", "label": "有効にする" },
+    { "from": ".devcontainer/post-create.sh", "to": ".githooks/commit-msg", "label": "有効にする" },
+    { "from": ".github/dependabot.yml", "to": "build.gradle.kts", "label": "更新の PR" },
+    { "from": "codeql", "to": "src/main/kotlin/com/kakehashi/KakehashiApplication.kt", "label": "調べる" },
+    { "from": "codeql", "to": ".github/workflows/codeql-issues.yml", "label": "アラート" }
+  ],
+  "routes": [
+    {
+      "title": "頼んでから PR ができるまで",
+      "steps": [
+        { "at": "owner", "text": "Issue を書き、「Issue_Workflows実行依頼」ラベルを付ける。" },
+        { "at": "event:issues", "text": "ラベルが付いたことを、GitHub が知らせる。" },
+        { "at": ".github/workflows/ai-implement.yml", "text": "自動実装が始まる。" },
+        { "at": ".github/scripts/ai-implement/confirm-start.sh", "text": "付け間違いでないかを確かめる。" },
+        { "at": "claude-actions", "text": "Claude が、コードとテストを書く。" },
+        { "at": ".claude/agents/goldfish-review.md", "text": "経緯を知らない別の Claude が、変更を確かめる。" },
+        { "at": ".github/scripts/ai-implement/create-pr.sh", "text": "変更を検査し、kakehashi-ai の名前で PR を作る。" }
+      ]
+    },
+    {
+      "title": "PR ができてからマージまで",
+      "steps": [
+        { "at": "event:pull_request", "text": "PR ができるか、push される。" },
+        { "at": ".github/workflows/ci.yml", "text": "書き方、スクリプト、文書、ビルドを検査する。" },
+        { "at": "build.gradle.kts", "text": "アプリをビルドし、テストを動かす。" },
+        { "at": ".github/workflows/ai-review.yml", "text": "CI が成功すると、Claude がレビューする（1つの PR で2回まで）。" },
+        { "at": ".github/workflows/pr-ready.yml", "text": "人間が見てよい状態になると、「PR_確認待ち」ラベルを付ける。" },
+        { "at": "owner", "text": "差分を見て、承認する。" },
+        { "at": "main-rule", "text": "検査と承認がそろっていれば、マージできる。" }
+      ]
+    },
+    {
+      "title": "指摘が直るまで",
+      "steps": [
+        { "at": "owner", "text": "PR の行にコメントを書き、レビューを送信する。" },
+        { "at": ".github/workflows/review-submitted.yml", "text": "送信されたことを、自動修正に知らせる。" },
+        { "at": ".github/workflows/ai-fix.yml", "text": "自動修正が始まる。" },
+        { "at": ".github/scripts/ai-fix/select-findings.sh", "text": "返信していない指摘を集め、Claude に任せてよい PR かを確かめる。" },
+        { "at": "claude-actions", "text": "Claude が直し、返信の文を書く。" },
+        { "at": ".github/scripts/ai-fix/apply-fix.sh", "text": "push して、1件ずつ返信する。" }
+      ]
+    },
+    {
+      "title": "main と競合したとき",
+      "steps": [
+        { "at": "event:push", "text": "ほかの PR がマージされ、main が進む。" },
+        { "at": ".github/workflows/pr-conflict-scan.yml", "text": "開いている PR の競合を探す。" },
+        { "at": ".github/scripts/pr-conflict-scan/scan-conflicts.sh", "text": "AI に任せる PR を選ぶ。任せない PR には「PR_競合あり」を付ける。" },
+        { "at": ".github/workflows/ai-resolve-conflict.yml", "text": "頼まれた PR の競合を解消する。" },
+        { "at": "claude-actions", "text": "Claude が、両方の変更を残すように直す。" },
+        { "at": ".github/scripts/ai-resolve-conflict/apply-merge.sh", "text": "main を取り込むコミットを push する。" }
+      ]
+    }
+  ]
+}
