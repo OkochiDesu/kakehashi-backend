@@ -31,7 +31,7 @@
   color: "#c2e0c6"
   description: "PR ができた。続きは PR で確認する"
 
-# PR の状態（pr-ready.yml、ai-fix.yml、ai-resolve-conflict.yml）
+# PR の状態（pr-ready.yml、ai-fix.yml、pr-conflict-scan.yml、ai-resolve-conflict.yml）
 - name: "PR_確認待ち"
   color: "#0e8a16"
   description: "CI、AI レビュー、指摘への対応が終わった。人間がレビューしてよい"
