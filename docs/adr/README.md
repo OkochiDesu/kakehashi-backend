@@ -19,6 +19,7 @@
 | [infra-0011](infra-0011-ai-resolve-conflict.md) | PR が main と競合したら、AI が作った PR は Claude が merge で解消し、ほかの PR はラベルで知らせる | 承認 |
 | [infra-0012](infra-0012-claude-max-parallel.md) | GitHub Actions で同時に動く Claude の数を、リポジトリの変数 `CLAUDE_MAX_PARALLEL` で変えられるようにする | 承認 |
 | [infra-0013](infra-0013-postgresql.md) | DB は PostgreSQL を使う | 承認 |
+| [infra-0015](infra-0015-resolve-conflict-dispatch.md) | 競合を探すワークフローと、Claude が解消するワークフローを分け、repository_dispatch だけでつなぐ | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 
 ## ファイル名

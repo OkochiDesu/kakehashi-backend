@@ -7,7 +7,7 @@
 #
 # 全体の流れ
 #
-#   きっかけ: ai-resolve-conflict.yml の scan ジョブ。main への push、PR の CI の開始、PR の番号を指定した手動の実行
+#   きっかけ: pr-conflict-scan.yml の scan ジョブ。main への push、PR の CI の開始、PR の番号を指定した手動の実行
 #     1. 対象の PR を集める。main への push では開いている PR すべて、CI の開始ではその PR、手動の実行では指定した PR
 #        GitHub が競合を計算し終えていない PR（UNKNOWN）があれば、待って集め直す（MERGEABLE_TRIES 回まで）
 #     2. 競合していない PR から、ラベル LABEL を外す
@@ -18,16 +18,16 @@
 #          - 今の版の CI を始めたのが、リポジトリの持ち主か kakehashi-ai[bot] ではない AI の PR: ラベルを付け、理由をコメントに書く。
 #            CI がまだなければ、何もしない（CI の開始で調べ直す）
 #          - ラベルが付いている AI の PR: 前に解消できなかったので、手動の実行のときだけ解消させる
-#          - ほかの AI の PR: 解消させる。Claude を動かす列を、scripts/claude-concurrency/choose-concurrency-group.sh で決める
-#   結果: ステップの出力に resolve（解消させる PR の JSON の配列。要素は pr、sha、branch と、Claude を動かす列の lane）と main（取り込む main の版）を書く
+#          - ほかの AI の PR: 解消させる
+#   結果: ステップの出力に resolve（解消させる PR の JSON の配列。要素は pr、sha、branch と、取り込む main の版の main）を書く
 #
 # 使い方: bash .github/scripts/ai-resolve-conflict/scan-conflicts.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、LABEL（競合を知らせるラベル）、HEAD_BRANCH（CI の開始のとき）、PR_NUMBER（手動のとき）、
-#               MERGEABLE_TRIES（集め直す回数の上限）、MERGEABLE_WAIT（集め直すまでの秒数）、CLAUDE_MAX_PARALLEL（Claude の同時実行の数）と、
+#               MERGEABLE_TRIES（集め直す回数の上限）、MERGEABLE_WAIT（集め直すまでの秒数）と、
 #               GitHub Actions が用意する GITHUB_*（GITHUB_REPOSITORY_OWNER を含む）
 #
 # 前提
-#   - 設定のファイルの一覧は、apply-merge.sh と ai-fix の select-findings.sh と同じにする
+#   - 設定のファイルの一覧は、ai-resolve-conflict の apply-merge.sh と ai-fix の select-findings.sh と同じにする
 set -euo pipefail
 
 fields=number,state,baseRefName,headRefName,headRefOid,isCrossRepository,author,labels,mergeable
@@ -119,12 +119,8 @@ while IFS= read -r pr; do
     continue
   fi
   echo "#${number}: AI が解消します"
-  lane=$(bash "$(dirname "$0")/../claude-concurrency/choose-concurrency-group.sh" "$number")
-  resolve=$(jq -c --argjson pr "$number" --arg sha "$sha" --arg branch "$(get .headRefName)" --arg lane "$lane" \
-    '. + [{pr: $pr, sha: $sha, branch: $branch, lane: $lane}]' <<< "$resolve")
+  resolve=$(jq -c --argjson pr "$number" --arg sha "$sha" --arg branch "$(get .headRefName)" --arg main "$main_sha" \
+    '. + [{pr: $pr, sha: $sha, branch: $branch, main: $main}]' <<< "$resolve")
 done < <(jq -c '.[]' <<< "$prs")
 
-{
-  echo "resolve=$resolve"
-  echo "main=$main_sha"
-} >> "$GITHUB_OUTPUT"
+echo "resolve=$resolve" >> "$GITHUB_OUTPUT"
