@@ -11,6 +11,7 @@
 | [security-settings.md](security-settings.md) | 脆弱性の検査と通知（Dependabot、CodeQL、非公開の報告）の設定と、無効にした機能 | セキュリティの設定を変える・点検するとき、Security タブの警告の出どころを知りたいとき |
 | [github-actions.md](github-actions.md) | ワークフローと Action の仕組み、Action の指定の仕方、トークンの守り方 | ワークフローを書く・変えるとき、Action を追加・更新するとき |
 | [kotlin-quality-checks.md](kotlin-quality-checks.md) | ktlint と Kover の手元での実行、違反の直し方、カバレッジのレポートの場所 | Kotlin のコードを書く・直すとき、`./gradlew build` が ktlint で失敗したとき |
+| [postgresql-testcontainers.md](postgresql-testcontainers.md) | PostgreSQL を使うテストの動かし方と、Docker が動いていないときのエラーと対処 | DB を使うテストを書く・動かすとき、テストが Docker のエラーで失敗したとき |
 
 ## 書く基準
 
