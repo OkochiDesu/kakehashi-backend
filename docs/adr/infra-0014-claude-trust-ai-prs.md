@@ -5,7 +5,7 @@
 
 ## 決めたこと
 
-自動修正（`ai-fix.yml`）と競合の解消（`ai-resolve-conflict.yml`）では、claude-code-action に `restrict_untrusted_prs: "false"` を指定します。PR を信用してよいかは、action ではなく、前のジョブのスクリプトだけで確かめます。fork の PR は、今までどおり受け付けません（`allow_fork_prs: false`）。
+自動修正（`ai-fix.yml`）と競合の解消（`ai-resolve-conflict.yml`）では、claude-code-action に `restrict_untrusted_prs: "false"` を指定します。PR を信用してよいかは、action ではなく、前のジョブのスクリプトだけで確かめます。fork の PR は、今までどおり受け付けません。止めているのは、前のジョブのスクリプト（`select-findings.sh` と `scan-conflicts.sh`）の `isCrossRepository` の確認と、ワークフローの `head_repository.full_name` の条件です。
 
 ```mermaid
 flowchart TD
@@ -45,7 +45,7 @@ PR の作成者は `kakehashi-ai[bot]`（GitHub App）です。App はリポジ�
 ## 影響
 
 - 自動修正と競合の解消で、PR の版のコード（ビルドのスクリプトなど）が、Claude のトークンがあるジョブで実行されます。自動実装でも同じコードを `./gradlew build` で実行しているので、危険の大きさは自動実装と同じです。
-- PR の版の `.claude/` と `CLAUDE.md` が使われます。今までは、action が main の版に戻していました。設定を変える PR は対象にしないので、どちらの版でも中身は同じです。
+- PR の版の `.claude/` と `CLAUDE.md` が使われます。今までは、action が main の版に戻していました。設定を変える PR は対象にしないので、PR の版の設定は、どれも main に入ったことのあるものです。ただし、自動修正では、PR のブランチを作った後に main で変わった設定（足された hook、変わったルールなど）は使われません。競合の解消では、main を取り込んだ後の版を使うので、main の今の設定が使われます。
 - 自動修正は、今の版を push した人を確かめていません。このリポジトリに push できるのは、持ち主と、書き込みの権限を渡した App だけなので、同じリポジトリのブランチの版は信用します。
 
 ## 見直す条件
