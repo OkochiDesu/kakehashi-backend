@@ -10,6 +10,9 @@
 - [ ] 手動（Run workflow）で頼んだ AI レビューが、PR 全体を見直すことを、GitHub 上で確認する
 - [ ] `kakehashi-reviewer` の承認が、`main` の保護で必要な「1人の承認」に数えられないことを確認する（理由は [infra-0004](adr/infra-0004-ai-review.md)）
 - [ ] 指摘への自動の対応（`ai-fix.yml`）を実際の PR で動かし、人間と AI の指摘で始まること、push と返信、対応の後に CI と AI レビューが動くことを確認する
+- [ ] 持ち主が PR で頼んだことの扱い（[infra-0017](adr/infra-0017-owner-requests-priority.md)）を、GitHub 上で確認する
+  - AI レビューが、持ち主の頼みによる変更を「頼まれていない変更」と指摘しないこと
+  - AI レビューの指摘が持ち主の頼みを取り消すものなら、自動修正が直さずに question で返すこと
 
 ## Kotlin プロジェクト本体
 
