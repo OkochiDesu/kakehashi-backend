@@ -20,7 +20,7 @@
 #   - Settings > Pages の「Source」を「GitHub Actions」にしておく
 #   - 地図は誰でも見られる。載せるのは、公開のリポジトリから読めるものだけにする
 
-name: Project map
+name: Main - Project map
 
 on:
   push:
