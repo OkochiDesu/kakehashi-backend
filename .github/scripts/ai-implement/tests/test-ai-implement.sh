@@ -67,7 +67,7 @@ setup() {
   handoff="$dir/tmp/handoff"
   mkdir -p "$dir/repo" "$handoff"
   git init -q --bare "$dir/origin.git"
-  cp -r "$root/.github" "$root/docs" "$dir/repo/"
+  cp -R "$root/.github" "$root/docs" "$dir/repo/"
   cd "$dir/repo" || exit 1
   git init -q && git add -A && git commit -qm init && git remote add origin "$dir/origin.git"
   printf '## 見てほしい点\n\nなし\n' > "$handoff/summary.md"

@@ -169,6 +169,9 @@ def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | uni
 # 画面にない区画の点は、カードを置けない。区画を増やすときは、docs/map/index.html の regions も直す
 | [$nodes[] | select(.region | IN("wf-ai", "wf-check", "wf-state", "github", "scripts", "claude", "env", "docs", "app") | not) | .id] as $homeless
 | if $homeless != [] then error("区画（region）の名前が違います: \($homeless | join("、"))。docs/map/extra.json を直してください") else . end
+# 図は3つの段しか持たない。段を増やすときは、docs/map/index.html の lanes も直す
+| [$extra.routes[].steps[] | select(has("lane") and (.lane | IN("human", "auto", "claude") | not)) | .lane | tostring] as $wrong_lanes
+| if $wrong_lanes != [] then error("担当（lane）に書けるのは human、auto、claude だけです: 「\($wrong_lanes | join("、"))」。docs/map/extra.json を直してください") else . end
 | if ($unknown + $stale) != [] then
     error("地図にないものを指しています: \($unknown + $stale | join("、"))。名前を変えたか消したときは、docs/map/extra.json を直してください")
   else . end
