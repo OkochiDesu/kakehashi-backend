@@ -68,7 +68,8 @@
     { "from": ".devcontainer/post-create.sh", "to": ".githooks/pre-push", "label": "有効にする" },
     { "from": ".devcontainer/post-create.sh", "to": ".githooks/commit-msg", "label": "有効にする" },
     { "from": ".github/dependabot.yml", "to": "build.gradle.kts", "label": "更新の PR" },
-    { "from": "codeql", "to": "src/main/kotlin/com/kakehashi/KakehashiApplication.kt", "label": "調べる" }
+    { "from": "codeql", "to": "src/main/kotlin/com/kakehashi/KakehashiApplication.kt", "label": "調べる" },
+    { "from": "codeql", "to": ".github/workflows/codeql-issues.yml", "label": "アラート" }
   ],
   "routes": [
     {
