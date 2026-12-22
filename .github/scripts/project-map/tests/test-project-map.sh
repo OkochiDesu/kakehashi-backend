@@ -82,8 +82,8 @@ printf '# </script> を含む説明。\nname: One\non: push\njobs:\n  a:\n    ru
 printf 'plugins {}\n' > "$mini/build.gradle.kts"
 printf 'package com.example.domain\n\nclass Order\n' > "$mini/$app/domain/Order.kt"
 printf 'package com.example.web\n\nimport com.example.domain.Order\n\nclass OrderController(val order: Order)\n' > "$mini/$app/web/OrderController.kt"
-extra() { # extra <architecture> [edges] [nodes]
-  jq -n --argjson a "$1" --argjson e "${2:-[]}" --argjson n "${3:-[]}" '{nodes: $n, events: {}, environments: {}, variables: {}, apps: {}, summaries: {}, routes: [], architecture: $a, edges: $e}' > "$mini/docs/map/extra.json"
+extra() { # extra <architecture> [edges] [nodes] [routes]
+  jq -n --argjson a "$1" --argjson e "${2:-[]}" --argjson n "${3:-[]}" --argjson r "${4:-[]}" '{nodes: $n, events: {}, environments: {}, variables: {}, apps: {}, summaries: {}, routes: $r, architecture: $a, edges: $e}' > "$mini/docs/map/extra.json"
 }
 build() { (cd "$mini" && git add -A && bash "$scripts/build-map.sh" "$work/$1" > "$work/out" 2>&1); }
 git -C "$mini" init -q
@@ -118,6 +118,19 @@ check "画面にない区画の点があれば、失敗して名前を出す" "1
 extra "$undecided" '[]' '[{"id":"slack","region":"github","label":"Slack","summary":"知らせる","doc":"docs/notes/none.md"}]'
 if build doc; then status=0; else status=1; fi
 check "説明の文書（doc）がなければ、失敗して名前を出す" "1 1" "$status $(grep -c 'docs/notes/none.md.*docs/map/extra.json' "$work/out")"
+
+route() { # route <手順に足す項目>
+  jq -nc --argjson add "$1" '[{title: "流れ", steps: [{at: "build.gradle.kts", text: "組み立てる"} + $add]}]'
+}
+extra "$undecided" '[]' '[]' "$(route '{"lane":"cluade"}')"
+if build lane; then status=0; else status=1; fi
+check "道順の担当（lane）の書き間違いがあれば、失敗して値と直すファイルを出す" "1 1" "$status $(grep -c 'cluade.*docs/map/extra.json' "$work/out")"
+
+for add in '{}' '{"lane":"human"}' '{"lane":"auto"}' '{"lane":"claude"}'; do
+  extra "$undecided" '[]' '[]' "$(route "$add")"
+  if build lane; then status=0; else status=1; fi
+  check "担当（lane）が正しいか、なければ、地図を作る: $add" 0 "$status"
+done
 
 if [ "$failures" -gt 0 ]; then
   echo "${failures} 件が期待と違います"
