@@ -7,15 +7,7 @@
 - [ ] 自動実装のレビュー（`goldfish-review`）の2往復目の動きを、GitHub 上で確認する。1往復で終わる場合は確認済み
 - [ ] 確認用の Issue の「回答欄」が空のまま実行すると、止まって理由がコメントされることを、GitHub 上で確認する
 - [ ] AI レビュー（`ai-review.yml`）が失敗したときに、PR に知らせが書かれることを確認する。自動のレビューが1つの PR で2回まで動き、3回目は始まらないことは確認済み
-- [ ] 手動（Run workflow）で頼んだ AI レビューが、PR 全体を見直すことを、GitHub 上で確認する
 - [ ] `kakehashi-reviewer` の承認が、`main` の保護で必要な「1人の承認」に数えられないことを確認する（理由は [infra-0004](adr/infra-0004-ai-review.md)）
-- [ ] 指摘への自動の対応（`ai-fix.yml`）を実際の PR で動かし、人間と AI の指摘で始まること、push と返信、対応の後に CI と AI レビューが動くことを確認する
-
-## Kotlin プロジェクト本体
-
-- [ ] DB を使うテストを、手元と CI の両方で動かせるようにする
-  - [ADR infra-0003](adr/infra-0003-testcontainers.md) で、Testcontainers を使うと決めた。使う DB の種類は未定
-  - devcontainer と GitHub Actions の `ubuntu-latest` で、DB のコンテナが起動することを確認する（未確認）
 
 ## HOOTL の評価（準備中）
 
