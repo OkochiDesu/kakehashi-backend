@@ -5,13 +5,13 @@
 
 ## 決めたこと
 
-自動修正（`ai-fix.yml`）では、claude-code-action に `restrict_untrusted_prs: "false"` を指定します。PR を信用してよいかは、action ではなく、前のジョブのスクリプトだけで確かめます。fork の PR は、今までどおり受け付けません。止めているのは、前のジョブのスクリプト（`select-findings.sh`）の `isCrossRepository` の確認と、ワークフローの `head_repository.full_name` の条件です。
+自動修正（`ai-fix.yml`）では、claude-code-action に `restrict_untrusted_prs: "false"` を指定します。PR を Claude に任せてよいか（fork の PR でないか、`kakehashi-ai[bot]` が作った PR か、設定を変えないか）は、action ではなく、Claude を動かす前の `select` ジョブ（`select-findings.sh`）だけで確かめます。fork の PR は、今までどおり受け付けません。止めているのは、`select-findings.sh` の `isCrossRepository` の確認と、ワークフローの `head_repository.full_name` の条件です。
 
 競合の解消（`ai-resolve-conflict.yml`）には指定しません。[infra-0015](infra-0015-resolve-conflict-dispatch.md) で `repository_dispatch` で動くようになり、そのきっかけでは、action はこの確認をしないためです。
 
 ```mermaid
 flowchart TD
-    A["PR に指摘、CI の失敗"] --> B{"前のジョブのスクリプトが確かめる<br/>（ai-fix の select）"}
+    A["PR に指摘、CI の失敗"] --> B{"select ジョブ（select-findings.sh）が、<br/>PR を Claude に任せてよいかを確かめる"}
     B -- "fork の PR" --> X["動かさない"]
     B -- "kakehashi-ai が作った PR ではない<br/>設定を変える PR" --> Y["動かさず、人間に理由を知らせる"]
     B -- "kakehashi-ai が作り、設定を変えない PR" --> C["claude-code-action を動かす"]
