@@ -18,6 +18,7 @@
 | [infra-0010](infra-0010-labels-as-code.md) | GitHub のラベルを .github/labels.yml で管理し、一覧にないラベルは消す | 承認 |
 | [infra-0011](infra-0011-ai-resolve-conflict.md) | PR が main と競合したら、AI が作った PR は Claude が merge で解消し、ほかの PR はラベルで知らせる | 承認 |
 | [infra-0012](infra-0012-claude-max-parallel.md) | GitHub Actions で同時に動く Claude の数を、リポジトリの変数 `CLAUDE_MAX_PARALLEL` で変えられるようにする | 承認 |
+| [infra-0013](infra-0013-claude-trust-ai-prs.md) | 自動修正と競合の解消では、claude-code-action の PR の信用の確認（restrict_untrusted_prs）を止め、自分のスクリプトの確認だけで動かす | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 
 ## ファイル名

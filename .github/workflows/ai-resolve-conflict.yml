@@ -37,6 +37,7 @@
 #     そのときも、ラベルを付けて知らせる
 #   - ラベル「PR_競合あり」（LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
+#   - claude-code-action の PR の信用の確認（restrict_untrusted_prs）は止め、scan の確認だけで動かす（docs/adr/infra-0013-claude-trust-ai-prs.md）
 #   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。列は scan-conflicts.sh が決める
 
 name: AI resolve conflicts
@@ -192,6 +193,9 @@ jobs:
           github_token: ${{ github.token }}
           # kakehashi-ai が始めた CI（自動実装が作った PR、自動修正の push）から動いたときも動かす
           allowed_bots: kakehashi-ai
+          # PR の作成者の kakehashi-ai[bot] は App なので、action は PR を信用できないものとして扱い、./gradlew などとファイルの書き換えを拒否する。
+          # 信用してよい PR かは scan ジョブが確かめている。理由は docs/adr/infra-0013-claude-trust-ai-prs.md
+          restrict_untrusted_prs: "false"
           prompt: |
             あなたはこのリポジトリの開発者です。PR のブランチに main を取り込んだところ、競合が起きました。競合を解消してください。今のフォルダは、取り込みの途中の状態です。
 

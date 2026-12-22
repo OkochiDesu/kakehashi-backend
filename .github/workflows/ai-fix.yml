@@ -49,6 +49,7 @@
 #   - CI の失敗を直すのは、1つの PR で2回まで（MAX_CI_FIXES）。コードを直せば治るステップの一覧は select-findings.sh の fixable_steps
 #   - ラベル「PR_AI対応不可」（CI_LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
+#   - claude-code-action の PR の信用の確認（restrict_untrusted_prs）は止め、select の確認だけで動かす（docs/adr/infra-0013-claude-trust-ai-prs.md）
 #   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。指摘への対応どうしは、変数によらず1件ずつ動く
 
 name: AI fix
@@ -289,6 +290,12 @@ jobs:
           github_token: ${{ github.token }}
           # kakehashi-reviewer の指摘でも動かす
           allowed_bots: kakehashi-reviewer
+          # PR の作成者の kakehashi-ai[bot] は App なので、action は書き込みの権限を確かめられず、PR を信用できないものとして扱う。
+          # そのままでは ./gradlew などのコマンドとファイルの書き換えが拒否され、指摘を直せない。
+          # 信用してよい PR かは select ジョブが確かめている（fork ではなく、kakehashi-ai が作り、設定を変えない PR だけ）。
+          # このリポジトリに push できるのは持ち主と App だけなので、同じリポジトリのブランチの版は信用する。
+          # 理由は docs/adr/infra-0013-claude-trust-ai-prs.md
+          restrict_untrusted_prs: "false"
           prompt: |
             あなたはこのリポジトリの開発者です。PR に付いた指摘を確かめ、正しいものを直してください。今のフォルダには、その PR の版があります。
 
