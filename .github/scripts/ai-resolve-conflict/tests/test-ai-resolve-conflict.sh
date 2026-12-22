@@ -92,7 +92,7 @@ pr 8 CONFLICTING someone PR_競合あり
 pr 9 CONFLICTING app/kakehashi-ai; echo '[{"filename": "docs/a.md", "previous_filename": "CLAUDE.md"}]' > "$work/files-9.json"
 scan "main への push で、開いている PR をすべて調べる" push 0
 check "AI が作り、設定を変えない PR だけを解消させる" "[1]" "$(selected)"
-check "解消させる PR の版とブランチと、main の版を渡す" '{"pr":1,"sha":"sha1","branch":"ai/b1"}/mainsha' \
+check "解消させる PR の版とブランチと列と、main の版を渡す" '{"pr":1,"sha":"sha1","branch":"ai/b1","lane":"claude-0"}/mainsha' \
   "$(sed -n 's/^resolve=//p' "$work/output" | jq -c '.[0]')/$(sed -n 's/^main=//p' "$work/output")"
 check "設定を変える PR には、ラベルを付けて理由を書く" "あり/あり" "$(has ">>> pr edit 2 --add-label PR_競合あり")/$(has "設定（")"
 check "名前を変えて設定のファイルから外した PR も、設定を変える PR とみなす" あり "$(has ">>> pr edit 9 --add-label PR_競合あり")"

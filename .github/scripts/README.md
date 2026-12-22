@@ -5,8 +5,9 @@
 ## 名前の付け方
 
 - 呼び出すワークフローと同じ名前のフォルダに入れます（例: `ai-implement.yml` → `ai-implement/`）。ワークフローが増えても、名前が重なりません。
+- 複数のワークフローが使うスクリプトは、何をするかが分かる名前のフォルダに入れます（例: `claude-concurrency/`）。`shared/` のような、何を共有するのか分からない名前は付けません。
 - ファイル名は「何をするか」が分かる、動詞で始まる名前にします（例: `create-pr.sh`）。`run.sh` のような、目的の分からない名前は付けません。
-- 試験は `test-<ワークフローの名前>.sh` とし、同じフォルダの下の `tests/` に置きます（例: `ai-fix/tests/test-ai-fix.sh`）。試す対象のスクリプトと分け、どれが試験か一目で分かるようにするためです。
+- 試験は `test-<フォルダの名前>.sh` とし、同じフォルダの下の `tests/` に置きます（例: `ai-fix/tests/test-ai-fix.sh`）。試す対象のスクリプトと分け、どれが試験か一目で分かるようにするためです。
 
 ## ai-implement/
 
@@ -51,6 +52,15 @@
 | [scan-conflicts.sh](ai-resolve-conflict/scan-conflicts.sh) | `scan` | 競合している PR を探し、AI に解消させる PR を選ぶ。解消させない PR にはラベルを付けて知らせる |
 | [apply-merge.sh](ai-resolve-conflict/apply-merge.sh) | `publish` | 解消した結果を検査し、`main` を取り込むコミットを push する。解消できなかったときは知らせる |
 | [test-ai-resolve-conflict.sh](ai-resolve-conflict/tests/test-ai-resolve-conflict.sh) | なし（CI と手元で実行する） | 上の2つと、`ai-implement.yml` と `ai-fix/` との食い違いを試す |
+
+## claude-concurrency/
+
+Claude を動かすジョブの同時実行を決めるスクリプトです。`ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` が使います。
+
+| ファイル | 呼び出すところ | 内容 |
+| --- | --- | --- |
+| [choose-concurrency-group.sh](claude-concurrency/choose-concurrency-group.sh) | `ai-implement.yml` の `start`、`ai-fix.yml` の `select`、`scan-conflicts.sh` | Issue か PR の番号と、リポジトリの変数 `CLAUDE_MAX_PARALLEL` から、Claude を動かすジョブの同時実行の列を決める |
+| [test-claude-concurrency.sh](claude-concurrency/tests/test-claude-concurrency.sh) | なし（CI と手元で実行する） | 上のスクリプトと、3つのワークフローが列を使っているかを試す |
 
 ## ci/
 
@@ -109,6 +119,7 @@ bash .github/scripts/ai-implement/tests/test-ai-implement.sh
 bash .github/scripts/ai-review/tests/test-ai-review.sh
 bash .github/scripts/ai-fix/tests/test-ai-fix.sh
 bash .github/scripts/ci/tests/test-ci.sh
+bash .github/scripts/claude-concurrency/tests/test-claude-concurrency.sh
 bash .github/scripts/human-tasks/tests/test-human-tasks.sh
 bash .github/scripts/report-failures/tests/test-report-failures.sh
 bash .github/scripts/ci/check-docs.sh
