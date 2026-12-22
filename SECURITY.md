@@ -12,6 +12,16 @@
 
 [非公開の報告のフォームを直接開く](https://github.com/OkochiDesu/kakehashi-backend/security/advisories/new)
 
+報告の流れは次のとおりです。
+
+```mermaid
+flowchart TD
+    A["脆弱性を見つける"] --> B{"main の最新のコードにあるか"}
+    B -- ない --> X["対象外（下の「対象」を参照）"]
+    B -- ある --> C["Security タブから非公開で報告する"]
+    C --> D["リポジトリの持ち主が内容を確認する"]
+```
+
 ## 対象
 
 対象は、`main` ブランチの最新のコードだけです。それ以外のブランチと、過去のコミットは対象にしません。
