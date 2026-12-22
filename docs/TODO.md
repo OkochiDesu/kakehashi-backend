@@ -9,6 +9,10 @@
 - [ ] AI レビュー（`ai-review.yml`）が失敗したときに、PR に知らせが書かれることを確認する。自動のレビューが1つの PR で2回まで動き、3回目は始まらないことは確認済み
 - [ ] `kakehashi-reviewer` の承認が、`main` の保護で必要な「1人の承認」に数えられないことを確認する（理由は [infra-0004](adr/infra-0004-ai-review.md)）
 - [ ] 持ち主が PR で頼んだことの扱い（[infra-0017](adr/infra-0017-owner-requests-priority.md)）のうち、AI レビューの指摘が持ち主の頼みを取り消すものなら、自動修正が直さずに question で返すことを、GitHub 上で確認する。AI レビューが持ち主の頼みによる変更を「頼まれていない変更」と指摘しないことは、#80 で確認済み
+- [ ] CodeQL のアラートから Issue を作る仕組み（`codeql-issues.yml`、[infra-0018](adr/infra-0018-codeql-alert-issues.md)）を、GitHub 上で確認する
+  - GitHub Actions のトークン（`security-events: read`）で、アラートを読めること。手動の実行で確かめる
+  - アラートができると Issue が1件でき、「Issue_確認待ち」が付くこと。その Issue に「Issue_Workflows実行依頼」を付けると、自動実装が PR を作れること
+  - アラートが閉じると、Issue も閉じること。「完了」で閉じた Issue のアラートが開いたままなら、開き直すこと
 - [ ] 構成の地図（`project-map.yml`、[infra-0019](adr/infra-0019-project-map-pages.md)）が、マージの後に GitHub Pages に公開され、`main` の保護の内容も出ることを確認する
 - [ ] CI の失敗を AI が直す仕組み（`ai-fix.yml`、[infra-0008](adr/infra-0008-ai-fix-ci-failure.md)）を、実際に CI が失敗した PR で動かし、直して push すること、上限とラベルが働くことを確認する
 - [ ] 「PR_確認待ち」ラベル（`pr-ready.yml`、[infra-0009](adr/infra-0009-pr-ready-label.md)）が、実際の PR で、CI と AI レビューと指摘への返信が終わった後に付き、push で外れることを確認する

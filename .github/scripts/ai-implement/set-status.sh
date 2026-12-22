@@ -7,7 +7,7 @@
 #
 # 全体の流れ
 #
-#   きっかけ: ai-implement.yml の start と finish、confirm-start.sh、label-new-issue.yml
+#   きっかけ: ai-implement.yml の start と finish、confirm-start.sh、label-new-issue.yml、codeql-issues/sync-issues.sh
 #     1. 今付いている状態のラベルを調べる
 #     2. 新しいラベルを付け、前の状態のラベルを外す
 #

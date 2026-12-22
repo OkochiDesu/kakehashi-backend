@@ -35,14 +35,14 @@ flowchart TD
     A["依存ライブラリの脆弱性"] --> B["Dependabot alerts が知らせる"]
     B --> C["Dependabot security updates が、更新の PR を作る"]
     D["コードの脆弱性"] --> E["CodeQL がアラートを出す"]
-    E --> F["アラートから Issue を作る（未実装）"]
+    E --> F["codeql-issues.yml が、アラートごとに Issue を作る（毎日）"]
     F --> F2["持ち主が Issue を確かめ、「Issue_Workflows実行依頼」ラベルを付ける"]
     F2 --> G["自動実装が PR を作る"]
     C --> H["人間がレビューしてマージする"]
     G --> H
 ```
 
-CodeQL のアラートから Issue を作る部分は、まだ作っていません。
+CodeQL のアラートから作る Issue は公開されます。脆弱性の場所と種類が、直す前に公開されることになります。理由は [infra-0018](docs/adr/infra-0018-codeql-alert-issues.md) にあります。
 
 ## 対象
 

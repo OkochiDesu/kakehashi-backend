@@ -114,6 +114,15 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | [report-failures.sh](report-failures/report-failures.sh) | `main` で失敗したワークフローを調べ、ワークフローごとに Issue を作る |
 | [test-report-failures.sh](report-failures/tests/test-report-failures.sh) | 上のスクリプトを試す |
 
+## codeql-issues/
+
+[codeql-issues.yml](../workflows/codeql-issues.yml) が使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [sync-issues.sh](codeql-issues/sync-issues.sh) | CodeQL のアラートごとに Issue を作り、アラートが閉じた Issue を閉じる |
+| [test-codeql-issues.sh](codeql-issues/tests/test-codeql-issues.sh) | 上のスクリプトを試す |
+
 ## project-map/
 
 [project-map.yml](../workflows/project-map.yml) が使います。
@@ -140,6 +149,7 @@ bash .github/scripts/ci/tests/test-ci.sh
 bash .github/scripts/claude-concurrency/tests/test-claude-concurrency.sh
 bash .github/scripts/human-tasks/tests/test-human-tasks.sh
 bash .github/scripts/report-failures/tests/test-report-failures.sh
+bash .github/scripts/codeql-issues/tests/test-codeql-issues.sh
 bash .github/scripts/project-map/tests/test-project-map.sh
 bash .github/scripts/ci/check-docs.sh
 ```
