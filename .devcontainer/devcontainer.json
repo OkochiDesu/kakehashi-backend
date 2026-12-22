@@ -12,6 +12,12 @@
   // コンテナ名を固定する（指定しないと Docker がランダムな名前を付ける）
   "runArgs": ["--name", "kakehashi-backend_devcontainer"],
   "remoteUser": "vscode",
+  "containerEnv": {
+    // 文字コードを UTF-8 にする。未設定（POSIX）だと、Java がファイル名に日本語を使えず、
+    // テストの名前が日本語のとき、Gradle がテストのレポートを作れずに ./gradlew build が失敗する。
+    // GitHub Actions の ubuntu-latest は、もとから UTF-8
+    "LANG": "C.UTF-8"
+  },
   "remoteEnv": {
     // mise で入れたツール（java）を、VS Code の拡張機能からも見えるようにする
     "PATH": "/home/vscode/.local/share/mise/shims:/home/vscode/.local/bin:${containerEnv:PATH}"
