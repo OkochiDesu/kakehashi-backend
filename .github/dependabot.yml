@@ -24,6 +24,11 @@ updates:
     groups:
       gradle:
         patterns: ["*"]
+    # Kotlin は Spring Boot が管理する版に合わせる（docs/adr/infra-0006-jdk-spring-boot-versions.md）。
+    # マイナー以上の更新は、Spring Boot を上げるときに一緒に行うので、ここでは受け取らない
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     # 既定のラベルの名前は未確認。.github/labels.yml にないラベルは sync-labels.yml が消すので、一覧にあるものだけを指定する
     labels:
       - dependencies
