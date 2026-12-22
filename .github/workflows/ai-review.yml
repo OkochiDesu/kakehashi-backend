@@ -37,7 +37,7 @@
 #       ai-implement: CLAUDE_CODE_OAUTH_TOKEN（Claude のトークン認証。自動実装と同じものを使う）
 #       ai-review:    KAKEHASHI_REVIEWER_PRIVATE_KEY（GitHub App「kakehashi-reviewer」の秘密鍵）
 
-name: AI review
+name: PR - AI review
 
 on:
   workflow_run:

@@ -21,7 +21,7 @@
 #   - 人間への確認は出さない。読み取りのコマンドと git には影響しない
 #   - 一度止めたコマンドは、会話ごとに一時フォルダへ記録する（${TMPDIR:-/tmp}/claude-check-before-post/）
 #   - ラベルの値は、コマンドの中に直接書いたものだけを調べる。ファイルから読ませた値は調べられない
-#   - 自動実装のワークフローは、ファイル名（ai-implement.yml）と表示名（AI implement from issue）で調べる。数字の ID で指定したものは調べられない
+#   - 自動実装のワークフローは、ファイル名（ai-implement.yml）と表示名（Issue - AI implement）で調べる。数字の ID で指定したものは調べられない
 
 input=$(cat)
 command=$(jq -r '.tool_input.command // empty' <<< "$input" 2> /dev/null) || exit 0
@@ -54,7 +54,7 @@ fi
 # gh workflow run はオプションを名前の前にも後にも書けるので、名前の位置は決めず、コマンドのどこかにあれば止める
 quote="[\"']?"
 if { grep -qE "${caller}workflow${repo}${space}run" <<< "$code" \
-  && grep -qE "(^|[\"'[:space:]=/])(ai-implement(\.yml)?|AI implement from issue)([\"'[:space:];&|)]|\$)" <<< "$command"; } \
+  && grep -qE "(^|[\"'[:space:]=/])(ai-implement(\.yml)?|Issue - AI implement)([\"'[:space:];&|)]|\$)" <<< "$command"; } \
   || { grep -qE "${caller}api([[:space:]]|\$)" <<< "$code" && grep -qF ai-implement.yml/dispatches <<< "$command"; }; then
   deny "自動実装（ai-implement.yml）は、人間が「Issue_Workflows実行依頼」ラベルを付けて始めます（CLAUDE.md）。手動で始めずに、依頼した人に頼んでください。"
 fi

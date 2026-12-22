@@ -17,7 +17,7 @@
 #   - AI が登録する Issue は対象外。内容を書き終えているので、登録するときに「Issue_確認待ち」を付ける
 #   - 実装は始まらない。始めるのは「Issue_Workflows実行依頼」ラベル（ai-implement.yml）
 
-name: Label new issue
+name: Issue - Label new
 
 on:
   issues:

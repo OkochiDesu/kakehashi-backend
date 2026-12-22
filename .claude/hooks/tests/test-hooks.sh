@@ -56,7 +56,7 @@ for command in \
   'gh workflow run -r main "ai-implement.yml"' \
   'gh workflow run --ref=main -f issue_number=5 ai-implement.yml' \
   'gh workflow run "ai-implement.yml" -f issue_number=5' \
-  "gh workflow run 'AI implement from issue' -f issue_number=5" \
+  "gh workflow run 'Issue - AI implement' -f issue_number=5" \
   'gh api --method POST "repos/o/r/actions/workflows/ai-implement.yml/dispatches" -f ref=main' \
   'gh api --method POST repos/o/r/actions/workflows/ai-implement.yml/dispatches -f ref=main'; do
   check "止める: $command" 止める "$(run check-before-post.sh "$command")"

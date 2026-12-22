@@ -61,11 +61,11 @@ number=$(get .number)
 # 次の2つは直さないが、指摘があれば人間に理由を知らせる。人間には、自動修正が動かなかったことが見えないため
 unsupported=""
 if [ "$(get .author.login)" != app/kakehashi-ai ]; then
-  unsupported="このPRは kakehashi-ai[bot] が作ったものではないため、指摘への自動の対応（AI fix）は行いません。自動で直すのは、AI が作った PR だけです。指摘への対応は、PR を作った人が行ってください。"
+  unsupported="このPRは kakehashi-ai[bot] が作ったものではないため、指摘への自動の対応（PR - AI fix）は行いません。自動で直すのは、AI が作った PR だけです。指摘への対応は、PR を作った人が行ってください。"
 else
   files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" | jq -r '.[] | .filename, .previous_filename // empty')
   if grep -qE '^(\.github|\.claude|\.githooks|\.devcontainer)/|(^|/)CLAUDE\.md$|^mise\.toml$' <<< "$files"; then
-    unsupported="このPRは設定（\`.github/\`、\`.claude/\`、\`.githooks/\`、\`.devcontainer/\`、\`CLAUDE.md\`、\`mise.toml\`）を変えるため、指摘への自動の対応（AI fix）は行いません。AI の動きを決めるファイルを、GitHub 上の AI に書き換えさせないためです。指摘への対応は、手元の Claude Code に頼んでください。"
+    unsupported="このPRは設定（\`.github/\`、\`.claude/\`、\`.githooks/\`、\`.devcontainer/\`、\`CLAUDE.md\`、\`mise.toml\`）を変えるため、指摘への自動の対応（PR - AI fix）は行いません。AI の動きを決めるファイルを、GitHub 上の AI に書き換えさせないためです。指摘への対応は、手元の Claude Code に頼んでください。"
   fi
 fi
 

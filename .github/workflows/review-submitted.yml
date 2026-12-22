@@ -13,10 +13,10 @@
 #     │ 成功したときだけ、ai-fix.yml が始まる
 #
 # 前提
-#   - ワークフローの名前「Review submitted」は、ai-fix.yml がきっかけに使う。変えるときは両方を直す
+#   - ワークフローの名前「PR - Review submitted (trigger only)」は、ai-fix.yml がきっかけに使う。変えるときは両方を直す
 #   - PR の中でこのファイルを書き換えられるので、ai-fix.yml はここの判定を信用せず、指摘した人と PR を確かめ直す
 
-name: Review submitted
+name: PR - Review submitted (trigger only)
 
 on:
   pull_request_review:
