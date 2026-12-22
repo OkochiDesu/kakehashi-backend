@@ -31,5 +31,7 @@ paths:
       - 'unexpected key "queue" for "concurrency" section'
       - 'missing input "app-id" which is required by action "actions/create-github-app-token@v3"'
       - 'input "client-id" is not defined in action "actions/create-github-app-token@v3"'
-      # ai-fix.yml と同じ理由
-      - 'input "restrict_untrusted_prs" is not defined in action "anthropics/claude-code-action@v1"'
+  .github/workflows/pr-conflict-scan.yml:
+    ignore:
+      # ai-implement.yml と同じ理由
+      - 'unexpected key "queue" for "concurrency" section'

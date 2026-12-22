@@ -1,19 +1,21 @@
-# PR が main と競合したら、AI が作った PR では Claude が main を取り込んで解消し、ほかの PR ではラベルで人間に知らせる。
+# PR conflict scan から解消を頼まれた PR に、Claude が main を取り込んで競合を解消し、kakehashi-ai が push する。
 #
 # 目的
 #   main が進むと、PR が競合してマージできなくなる。人間が気づいて手元で解消するまで、軽い変更でも止まったままになる。
 #   AI が作った PR は、人間がレビューする前に AI が解消し、人間はマージできる版だけを見ればよいようにする。
-#   AI に任せない PR（人間が作った PR、設定を変える PR）と、AI が解消できなかった PR は、ラベルで知らせる。
+#   競合を見つける処理（pr-conflict-scan.yml）とは、イベント（repository_dispatch）だけでつなぐ。
+#   claude-code-action は main への push をきっかけにした実行に対応していないが、repository_dispatch には対応している。
 #
 # 全体の流れ（図と設計の理由は .github/workflows/README.md）
 #
-#   きっかけ: main への push、PR の CI（ci.yml）の開始、または PR の番号を指定した手動の実行
+#   きっかけ: イベント ai-resolve-conflict（pr-conflict-scan.yml が PR ごとに送る）
 #     │
-#   [scan]     競合している PR を探し、解消させる PR を選ぶ。権限は PR と Issue への書き込み（ラベルとコメント）
+#   [prepare]  イベントの中身を確かめ、Claude を動かす列を決める。権限は読み取りだけ
 #     1. リポジトリ（main）を取得する
-#     2. 競合していない PR からラベルを外し、AI に任せない PR にはラベルを付けて知らせる … scripts/ai-resolve-conflict/scan-conflicts.sh
-#     │ 解消させる PR の一覧と、取り込む main の版
-#   [resolve]  PR ごとに、Claude が競合を解消する。権限は読み取りだけ
+#     2. イベントの中身を確かめ、列を決める … scripts/claude-concurrency/choose-concurrency-group.sh
+#        PR が閉じたか、イベントの版より進んでいれば、後のジョブを動かさずに終える
+#     │ PR の番号、版、ブランチ、取り込む main の版、列
+#   [resolve]  Claude が競合を解消する。権限は読み取りだけ
 #     1. PR の版を取得する
 #     2. main を取り込み、競合したファイルを調べる
 #     3. 文章の書き方の規約を、tech-writing スキルから読み込む
@@ -23,109 +25,108 @@
 #     7. 成果物にトークンが含まれていないか調べる
 #     8. publish ジョブに渡す
 #     │ 解消した結果のファイルだけを渡す
-#   [publish]  PR ごとに、GitHub に書き込む。Claude は動かさない。resolve が失敗しても動く
+#   [publish]  GitHub に書き込む。Claude は動かさない。resolve が失敗しても動く
 #     1. GitHub App「kakehashi-ai」のトークンを作る
 #     2. main を取得し、ファイルを受け取る
 #     3. main を取り込むコミットを push し、PR に知らせる … scripts/ai-resolve-conflict/apply-merge.sh
 #        解消できなかったときは、ラベル「PR_競合あり」を付け、理由を書く
 #
 # 前提
-#   - 解消するのは、kakehashi-ai[bot] が作り、設定（.github/ など）を変えず、今の版の CI を持ち主か kakehashi-ai[bot] が始めた PR だけ。
-#     Dependabot の PR は、Dependabot が自分で解消する
-#   - 解消できなかった PR は、ラベルが外れるまで自動ではやり直さない。やり直すときは、PR の番号を指定して手動で実行する
+#   - どの PR を解消させるかは、pr-conflict-scan.yml が決める。ここでは選び直さない。
+#     受け付けるのは、このリポジトリのワークフローが標準のトークンで送ったイベント（送った人が github-actions[bot]）だけ
+#   - イベントの名前（ai-resolve-conflict）と中身（pr、sha、branch、main）は、pr-conflict-scan.yml と同じにする
+#     （食い違いは scripts/pr-conflict-scan/tests/test-pr-conflict-scan.sh が見つける）
+#   - repository_dispatch は main の版のワークフローで動く
 #   - kakehashi-ai には workflows の権限がないので、取り込む main に .github/workflows/ の変更があると、push が拒否されることがある。
 #     そのときも、ラベルを付けて知らせる
-#   - ラベル「PR_競合あり」（LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
+#   - ラベル「PR_競合あり」（LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）。pr-conflict-scan.yml と同じ値にする
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
-#   - claude-code-action の PR の信用の確認（restrict_untrusted_prs）は止め、scan の確認だけで動かす（docs/adr/infra-0014-claude-trust-ai-prs.md）
-#   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。列は scan-conflicts.sh が決める
+#   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。列は prepare ジョブが決める
 
 name: AI resolve conflicts
 
 on:
-  push:
-    branches: [main]
-  # PR への push で競合が生まれたとき、競合が解消したときのため。workflow_run は main の版で動く
-  workflow_run:
-    workflows: [CI]
-    types: [requested]
-  # 解消できなかった PR を、やり直すとき
-  workflow_dispatch:
-    inputs:
-      pr_number:
-        description: "対象の PR の番号"
-        required: true
-        type: number
+  repository_dispatch:
+    types: [ai-resolve-conflict]
 
 # 権限はジョブごとに、必要な分だけ付ける
 permissions: {}
 
 env:
-  # 競合を AI が解消しないとき、解消できなかったときに、PR に付けるラベル
+  # 解消できなかったときに、PR に付けるラベル
   LABEL: PR_競合あり
 
-# 同じ PR を二重に解消しないように、1つずつ順番に動かす。
-# main への push ではすべての PR を調べるので、PR ごとには分けない
+# 同じ PR を二重に解消しないように、PR ごとに1つずつ順番に動かす。
+# 順番を待つ間に PR か main が進んでいれば、publish が古い版を push せずに止まる
 concurrency:
-  group: ai-resolve-conflict
+  group: ai-resolve-conflict-${{ github.event.client_payload.pr }}
   cancel-in-progress: false
   queue: max
 
 jobs:
-  scan:
-    if: >-
-      github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && github.triggering_actor == github.repository_owner) ||
-      (github.event_name == 'workflow_run' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
+  prepare:
+    if: github.event.sender.login == 'github-actions[bot]'
     runs-on: ubuntu-latest
-    # GitHub が競合を計算し終えるのを待つことがある
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
-      # 今の版の CI を始めた人を読む
-      actions: read
       contents: read
-      # ラベルの付け外しと、コメント
-      issues: write
-      pull-requests: write
+      # PR の今の版を読む
+      pull-requests: read
     outputs:
-      resolve: ${{ steps.scan.outputs.resolve }}
-      main: ${{ steps.scan.outputs.main }}
+      skip: ${{ steps.read.outputs.skip }}
+      pr: ${{ steps.read.outputs.pr }}
+      sha: ${{ steps.read.outputs.sha }}
+      branch: ${{ steps.read.outputs.branch }}
+      main: ${{ steps.read.outputs.main }}
+      lane: ${{ steps.read.outputs.lane }}
     steps:
-      # workflow_run でも、取り出すのは main の版
       - name: リポジトリを取得する
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - name: 競合している PR を探し、解消させる PR を選ぶ
-        id: scan
+      # 後のジョブは、この値で版を取り出し、push する。形の違う値で、別のものを指さないように確かめる
+      - name: イベントの中身を確かめ、列を決める
+        id: read
         env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          CLAUDE_MAX_PARALLEL: ${{ vars.CLAUDE_MAX_PARALLEL }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          PR_NUMBER: ${{ inputs.pr_number }}
-          MERGEABLE_TRIES: 6
-          MERGEABLE_WAIT: 10
-          CLAUDE_MAX_PARALLEL: ${{ vars.CLAUDE_MAX_PARALLEL }}
-        run: bash .github/scripts/ai-resolve-conflict/scan-conflicts.sh
+        run: |
+          if ! jq -e '(.pr | type) == "number" and .pr > 0 and (.pr | floor) == .pr
+            and (.sha | type) == "string" and (.sha | test("^[0-9a-f]{40}$"))
+            and (.main | type) == "string" and (.main | test("^[0-9a-f]{40}$"))
+            and (.branch | type) == "string" and (.branch | test("^[A-Za-z0-9._/-]+$"))' <<< "$PAYLOAD" > /dev/null; then
+            echo "::error::イベントの中身の形が違います。pr（番号）、sha と main（40文字の版）、branch（ブランチの名前）が要ります"
+            exit 1
+          fi
+          pr=$(jq -r .pr <<< "$PAYLOAD")
+          # 同じ PR への依頼は順番に動くので、待つ間に前の実行が push していることがある。
+          # 古い版のまま Claude を動かすと、publish で止まるだけで利用枠を使うので、ここで終える
+          now=$(gh pr view "$pr" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"')
+          if [ "$now" != "OPEN $(jq -r .sha <<< "$PAYLOAD")" ]; then
+            echo "::notice::#${pr} は閉じたか、依頼の後に新しい版が push されました（今: ${now}）。新しい版は、次の確認で調べ直します"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          lane=$(bash .github/scripts/claude-concurrency/choose-concurrency-group.sh "$pr")
+          {
+            echo "pr=$pr"
+            jq -r '"sha=\(.sha)", "branch=\(.branch)", "main=\(.main)"' <<< "$PAYLOAD"
+            echo "lane=$lane"
+          } >> "$GITHUB_OUTPUT"
 
   # Claude はこのジョブのトークンを読めるため、読み取り権限だけにする
   resolve:
-    needs: scan
-    if: needs.scan.outputs.resolve != '[]' && needs.scan.outputs.resolve != ''
-    strategy:
-      # 1つの PR で失敗しても、ほかの PR は解消する
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.scan.outputs.resolve) }}
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
     environment: ai-implement
     # Claude の利用枠を使い切らないよう、自動実装と合わせて、同時に動く数を CLAUDE_MAX_PARALLEL 件までにする
-    # （列は scan-conflicts.sh が scripts/claude-concurrency/choose-concurrency-group.sh で決める）
+    # （列は prepare ジョブが scripts/claude-concurrency/choose-concurrency-group.sh で決める）
     concurrency:
-      group: ${{ matrix.lane }}
+      group: ${{ needs.prepare.outputs.lane }}
       cancel-in-progress: false
       queue: max
     runs-on: ubuntu-latest
@@ -137,7 +138,7 @@ jobs:
       - name: PR の版を取得する
         uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.sha }}
+          ref: ${{ needs.prepare.outputs.sha }}
           # 共通の祖先を探して取り込むので、履歴をすべて取る
           fetch-depth: 0
           persist-credentials: false
@@ -145,7 +146,7 @@ jobs:
       - name: main を取り込み、競合したファイルを調べる
         id: merge
         env:
-          MAIN_SHA: ${{ needs.scan.outputs.main }}
+          MAIN_SHA: ${{ needs.prepare.outputs.main }}
         run: |
           git fetch -q --no-tags origin "$MAIN_SHA"
           # 競合すると終了コードが 0 以外になるので、結果は MERGE_HEAD と競合したファイルの一覧で確かめる
@@ -191,11 +192,9 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          # kakehashi-ai が始めた CI（自動実装が作った PR、自動修正の push）から動いたときも動かす
-          allowed_bots: kakehashi-ai
-          # PR の作成者の kakehashi-ai[bot] は App なので、action は PR を信用できないものとして扱い、./gradlew などとファイルの書き換えを拒否する。
-          # 信用してよい PR かは scan ジョブが確かめている。理由は docs/adr/infra-0014-claude-trust-ai-prs.md
-          restrict_untrusted_prs: "false"
+          # イベントは pr-conflict-scan.yml が標準のトークンで送るので、実行した人は github-actions[bot] になる。
+          # action は、人間か、ここに書いた bot が始めた実行でなければ止まる
+          allowed_bots: github-actions
           prompt: |
             あなたはこのリポジトリの開発者です。PR のブランチに main を取り込んだところ、競合が起きました。競合を解消してください。今のフォルダは、取り込みの途中の状態です。
 
@@ -247,7 +246,7 @@ jobs:
         env:
           RESULT: ${{ steps.claude.outputs.structured_output }}
           NONE: ${{ steps.merge.outputs.none }}
-          HEAD_SHA: ${{ matrix.sha }}
+          HEAD_SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           out="$RUNNER_TEMP/handoff"
           mkdir -p "$out"
@@ -326,7 +325,7 @@ jobs:
       - name: publish ジョブに渡す
         uses: actions/upload-artifact@v7
         with:
-          name: handoff-${{ matrix.pr }}
+          name: handoff-${{ needs.prepare.outputs.pr }}
           path: ${{ runner.temp }}/handoff
           if-no-files-found: error
           retention-days: 7
@@ -334,12 +333,8 @@ jobs:
   # push と投稿を行うジョブ。書き込み権限を持つので、Claude は動かさない。
   # resolve が失敗したときも、PR に知らせるために動く（成果物がないことを apply-merge.sh が見つける）
   publish:
-    needs: [scan, resolve]
-    if: ${{ !cancelled() && needs.scan.result == 'success' && needs.scan.outputs.resolve != '[]' && needs.scan.outputs.resolve != '' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.scan.outputs.resolve) }}
+    needs: [prepare, resolve]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.skip != 'true' }}
     environment: ai-publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -368,15 +363,15 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
-          name: handoff-${{ matrix.pr }}
+          name: handoff-${{ needs.prepare.outputs.pr }}
           path: ${{ runner.temp }}/handoff
 
       - name: main を取り込むコミットを push し、PR に知らせる
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ matrix.pr }}
-          HEAD_SHA: ${{ matrix.sha }}
-          HEAD_BRANCH: ${{ matrix.branch }}
-          MAIN_SHA: ${{ needs.scan.outputs.main }}
+          PR_NUMBER: ${{ needs.prepare.outputs.pr }}
+          HEAD_SHA: ${{ needs.prepare.outputs.sha }}
+          HEAD_BRANCH: ${{ needs.prepare.outputs.branch }}
+          MAIN_SHA: ${{ needs.prepare.outputs.main }}
         run: bash .github/scripts/ai-resolve-conflict/apply-merge.sh

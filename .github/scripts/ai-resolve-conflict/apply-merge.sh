@@ -16,7 +16,7 @@
 #          - 設定のファイルは、main の版と同じ（main から来た変更だけで、Claude は書き換えていない）
 #     4. PR の版と main の版を親にした、merge のコミットを作り、push する。拒否されたら、知らせて終わる
 #     5. ラベル LABEL を外し、解消した内容を PR のコメントに書く
-#   「知らせる」は、ラベル LABEL を付け、理由をコメントに書くこと。付いたラベルは、scan-conflicts.sh が自動でやり直さない目印にもなる
+#   「知らせる」は、ラベル LABEL を付け、理由をコメントに書くこと。付いたラベルは、pr-conflict-scan の scan-conflicts.sh が自動でやり直さない目印にもなる
 #   結果: 想定していない失敗（成果物の検査、変更を重ねられない、GitHub への書き込み）は終了コード 1。ほかは 0
 #
 # 使い方: bash .github/scripts/ai-resolve-conflict/apply-merge.sh
@@ -25,7 +25,7 @@
 #
 # 前提
 #   - 書き込みの権限を持つので、main から取り出したこのファイルだけを実行し、PR の版は作業フォルダに展開しない
-#   - 設定のファイルの一覧は、scan-conflicts.sh と ai-fix の apply-fix.sh と同じにする
+#   - 設定のファイルの一覧は、pr-conflict-scan の scan-conflicts.sh と ai-fix の apply-fix.sh と同じにする
 set -euo pipefail
 
 handoff="$RUNNER_TEMP/handoff"
@@ -42,7 +42,7 @@ give_up() { # give_up <理由> [終了コード]
   {
     printf 'main との競合を、AI が解消できませんでした。%s\n\n' "$1"
     printf '人間か手元の Claude Code が、main を取り込んで解消してください。解消すると、ラベル「%s」は自動で外れます。' "$LABEL"
-    printf 'AI にやり直させるときは、Actions の「AI resolve conflicts」の「Run workflow」で、PR の番号を指定してください。'
+    printf 'AI にやり直させるときは、Actions の「PR conflict scan」の「Run workflow」で、PR の番号を指定してください。'
     printf '\n\n[実行ログ](%s)\n' "$run_url"
   } > "$RUNNER_TEMP/give-up.md"
   gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/give-up.md"
