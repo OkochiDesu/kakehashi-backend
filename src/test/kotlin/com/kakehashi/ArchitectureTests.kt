@@ -18,15 +18,18 @@ class ArchitectureTests {
             .matching("com.kakehashi.(*)..")
             .should()
             .beFreeOfCycles()
+            // com.kakehashi の下にパッケージがまだないので、対象が空でも成功にする
             .allowEmptyShould(true)
 
     /** フィールドへの注入（フィールドの @Autowired など）を使わない。コンストラクタで受け取る */
     @ArchTest
     val noFieldInjection: ArchRule =
+        // 調べるのはフィールドで、今のコードにはフィールドがないので、対象が空でも成功にする
         GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true)
 
     /** System.out、System.err、println を使わない（println は inline 関数で、呼び出し側のクラスに System.out の参照が入るので、この規則で見つかる） */
     @ArchTest
     val noStandardStreams: ArchRule =
-        GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS.allowEmptyShould(true)
+        // 調べるのはクラスで、今もあるので、allowEmptyShould は付けない。パッケージの名前を間違えると、対象が空になって失敗する
+        GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS
 }

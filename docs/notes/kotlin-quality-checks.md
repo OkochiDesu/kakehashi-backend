@@ -48,7 +48,7 @@ Kotlin のコードの書き方を ktlint で、テストが通ったコード�
 ### 規則を足す方法
 
 1. `ArchitectureTests.kt` に、`@ArchTest val 規則の名前: ArchRule = ...` を足す。ArchUnit が用意している規則は `GeneralCodingRules` にある。自分で作るときは `noClasses()` や `classes()` から書く。
-2. 対象のクラスがまだない規則には、`.allowEmptyShould(true)` を付ける。付けないと、対象が0件のときにテストが失敗する。
+2. 調べる対象（クラス、フィールドなど）がまだない規則にだけ、`.allowEmptyShould(true)` を付ける。付けないと、対象が0件のときにテストが失敗する。対象があるのに付けると、パッケージの名前を間違えても失敗せず、気づけなくなる。
 3. 手元で、違反するコードを置いて `./gradlew test` が失敗することを確かめる。確かめたら、違反のコードを消す。
 4. この表に規則を書く。
 
