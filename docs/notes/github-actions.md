@@ -69,6 +69,15 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 
 分けるのは、Claude を動かすジョブから App の秘密鍵を使えないようにし、書き込むジョブにも自分の App の鍵だけを渡すためです。リポジトリ全体のシークレットには登録しません。どのブランチのワークフローからも読めてしまうためです。
 
+## Claude のモデル
+
+Claude が動くワークフローは、すべて Opus 5.6（`claude-opus-5-6`）を使います。書いてある場所は次の5つで、変えるときはすべて直します。
+
+- `ai-implement.yml`、`ai-review.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` の `--model`（`ai-review.yml` は、記録に使う `MODEL` も）
+- 自動実装のレビュー役 `.claude/agents/goldfish-review.md` の `model`
+
+`opus` のような短い名前は使いません。どの版になるかは、`claude-code-action` が入れる Claude Code の版で変わるためです（2026-12-22 には、`opus` で Opus 5.5 が使われた）。
+
 ## Claude の同時実行の数
 
 自動実装、自動修正、競合の解消で、Claude が同時に動く数の上限を、リポジトリの変数 `CLAUDE_MAX_PARALLEL` で変えられます。
