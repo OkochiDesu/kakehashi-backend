@@ -14,6 +14,7 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 ├── src/             アプリのソースコードとテスト（Kotlin）
 ├── docs/            開発のルール・TODO・設計判断の記録（ADR）・技術的な備忘録
 ├── CLAUDE.md        このリポジトリで作業する AI へのルール
+├── SECURITY.md      脆弱性を非公開で報告する窓口
 ├── build.gradle.kts Gradle のビルド設定（Spring Boot 4.2.1、Kotlin 2.4.21、Java 25）
 └── mise.toml        開発ツール（JDK）のバージョン定義
 ```
@@ -23,6 +24,8 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 - [.devcontainer/README.md](.devcontainer/README.md)
 - [.github/README.md](.github/README.md)
 - [docs/README.md](docs/README.md)
+
+脆弱性を見つけたときは、公開の Issue に書かず、[SECURITY.md](SECURITY.md) の手順で非公開に報告してください。
 
 ## 開発の流れ（HOOTL）：Issue から PR まで
 
