@@ -42,12 +42,14 @@ tasks.withType<Test> {
     useJUnitPlatform()
 }
 
+// ktlint の版。Dependabot は更新しないので、手で上げる（docs/TODO.md）。上げたら、下の useVersion の Kotlin の版も合わせる
 ktlint {
     version.set("1.8.0")
 }
 
 // Spring Boot の BOM が ktlint 内の Kotlin のバージョンを 2.4.21 に上書きし、ktlint が動かなくなる。
-// ktlint 用の設定だけ、ktlint が使う Kotlin のバージョンに戻す
+// ktlint 用の設定だけ、ktlint が使う Kotlin のバージョンに戻す。
+// 値は ktlint の ktlint-rule-engine の POM にある kotlin-compiler-embeddable の版（ktlint 1.8.0 は 2.2.21）
 configurations.matching { it.name.startsWith("ktlint") }.configureEach {
     resolutionStrategy.eachDependency {
         if (requested.group == "org.jetbrains.kotlin") {
