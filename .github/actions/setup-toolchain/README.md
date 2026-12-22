@@ -13,7 +13,7 @@ flowchart LR
 | ワークフロー | ジョブ | 使う目的 | `cache` |
 | --- | --- | --- | --- |
 | `toolchain-check.yml` | `actions-toolchain` | `mise.toml` の JDK が入ることを確かめる | `"true"`（既定） |
-| `ci.yml` | `check` | `./gradlew build` でビルドとテストを行う。`gradlew` がないうちは呼ばない | `"true"`（既定） |
+| `ci.yml` | `check` | `./gradlew build` でビルドとテストを行う | `"true"`（既定） |
 | `ai-implement.yml` | `implement` | Claude が `./gradlew build` で変更を確かめる | `"false"` |
 | `ai-fix.yml` | `fix` | Claude が `./gradlew build` で変更を確かめる | `"false"` |
 | `ai-resolve-conflict.yml` | `resolve` | Claude が `./gradlew build` で、競合を解消した結果を確かめる | `"false"` |

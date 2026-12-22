@@ -35,7 +35,7 @@ if [ -n "$crlf_files" ]; then
   echo "$crlf_files"
 fi
 
-# mise.toml（と mise.lock）に書かれたバージョンのツールを入れる
+# mise.toml に書かれたバージョンのツールを入れる
 ~/.local/bin/mise trust
 ~/.local/bin/mise install
 
