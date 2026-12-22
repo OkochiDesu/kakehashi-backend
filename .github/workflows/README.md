@@ -1,6 +1,6 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。13あります。
+GitHub Actions のワークフロー本体。14あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ GitHub Actions のワークフロー本体。13あります。
 | [toolchain-check.yml](toolchain-check.yml) | `mise.toml`/`.devcontainer/**` を変更するPR | 開発環境の定義が壊れていないか確認する |
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
+| [codeql-issues.yml](codeql-issues.yml) | 毎日9時30分（日本時間） / 手動実行 | CodeQL のアラートごとに Issue を作り、アラートが閉じたら Issue も閉じる |
 | [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の開始と終了（PR の作成と push では CI が始まる） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 
@@ -247,6 +248,29 @@ PR の本文の「## マージ前に人間がすること」に、チェック�
 - **終わった時刻で選び、26時間を調べる。** 作られた時刻で選ぶと、毎日の実行のときにまだ動いていた実行が、どの日にも数えられないためです。24時間より長くするのは、毎日の実行が遅れても、前の日に調べた範囲と重なるようにするためです。
 - **同じワークフローの失敗は、Issue を閉じるまで1つにまとめる。** 毎日同じ Issue が増えると、読まれなくなるためです。直したら Issue を閉じます。
 - **Claude は動かさない。** Claude の利用枠は使いません。作る Issue には、「Issue_Workflows実行依頼」ラベルを付けないよう書きます。自動実装は、このラベルでしか始まりません。
+
+## codeql-issues.yml
+
+```mermaid
+flowchart TD
+    T["毎日9時30分 / 手動実行"] --> A["CodeQL のアラートをすべて読む"]
+    A --> B{"開いているアラートに\nIssue があるか"}
+    B -- ない --> C["Issue を作り、「Issue_確認待ち」を付ける"]
+    B -- ある（閉じた Issue も含む） --> N["何もしない"]
+    A --> D{"開いている Issue の\nアラートが閉じたか"}
+    D -- 直った --> E["理由をコメントし、完了として閉じる"]
+    D -- 人間が閉じた --> F["閉じた理由をコメントし、対応しないとして閉じる"]
+    C --> H["持ち主が中身を確かめ、「Issue_Workflows実行依頼」を付ける"]
+    H --> I["ai-implement.yml が PR を作る"]
+```
+
+CodeQL のアラートごとに Issue を作ります。本文は Issue のフォーム（`ai-task.yml`）の見出しに合わせるので、持ち主がラベルを付ければ、そのまま自動実装が直します。決めたことと理由は [infra-0018](../../docs/adr/infra-0018-codeql-alert-issues.md) にあります。
+
+- **毎日調べる形にする。** アラートができたときのイベント（`code_scanning_alert`）は、GitHub Actions のきっかけにできないためです。アラートができてから Issue になるまで、最大で1日かかります。
+- **重大度にかかわらず、すべてのアラートを Issue にする。** 直さないアラートは、人間が Security タブで閉じれば、次の実行で Issue も閉じます。
+- **同じアラートの Issue は1つだけ作る。** 本文の最後の目印（`<!-- codeql-alert:番号 -->`）で、作った Issue を見分けます。人間が Issue を閉じた後も作り直しません。
+- **`.github/` のアラートは、手元で直すよう書く。** 自動実装は `.github/` を変えられないためです。
+- **Claude は動かさない。** 自動実装を始めるかは、持ち主がラベルで決めます。
 
 ## pr-ready.yml
 
