@@ -37,6 +37,7 @@
 #     そのときも、ラベルを付けて知らせる
 #   - ラベル「PR_競合あり」（LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
+#   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。列は scan-conflicts.sh が決める
 
 name: AI resolve conflicts
 
@@ -107,6 +108,7 @@ jobs:
           PR_NUMBER: ${{ inputs.pr_number }}
           MERGEABLE_TRIES: 6
           MERGEABLE_WAIT: 10
+          CLAUDE_MAX_PARALLEL: ${{ vars.CLAUDE_MAX_PARALLEL }}
         run: bash .github/scripts/ai-resolve-conflict/scan-conflicts.sh
 
   # Claude はこのジョブのトークンを読めるため、読み取り権限だけにする
@@ -119,9 +121,10 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.scan.outputs.resolve) }}
     environment: ai-implement
-    # Claude の利用枠を使い切らないよう、自動実装と合わせて、同時に動くのは1件だけにする
+    # Claude の利用枠を使い切らないよう、自動実装と合わせて、同時に動く数を CLAUDE_MAX_PARALLEL 件までにする
+    # （列は scan-conflicts.sh が scripts/shared/choose-claude-lane.sh で決める）
     concurrency:
-      group: ai-implement
+      group: ${{ matrix.lane }}
       cancel-in-progress: false
       queue: max
     runs-on: ubuntu-latest

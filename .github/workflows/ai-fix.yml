@@ -13,7 +13,8 @@
 #   [select]   直すか決める。権限は読み取りだけ
 #     1. リポジトリを取得する
 #     2. 返信していない指摘を集める。CI が失敗したときは、失敗したステップとログを集める … scripts/ai-fix/select-findings.sh
-#     3. 次のジョブに渡す
+#     3. Claude を動かす列を決める … scripts/shared/choose-claude-lane.sh
+#     4. 次のジョブに渡す
 #     │ 指摘のファイル、PR の番号と版。直さない PR では、PR に書く理由
 #   [notify-unsupported]  直さない PR に指摘が付いたときだけ、理由を PR のコメントに書く。権限は PR への書き込み。fix と同時に動くことはない
 #     1. 前に書いたコメントがあれば書き直し、なければ新しく書く
@@ -48,6 +49,7 @@
 #   - CI の失敗を直すのは、1つの PR で2回まで（MAX_CI_FIXES）。コードを直せば治るステップの一覧は select-findings.sh の fixable_steps
 #   - ラベル「PR_AI対応不可」（CI_LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
+#   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。指摘への対応どうしは、変数によらず1件ずつ動く
 
 name: AI fix
 
@@ -117,6 +119,7 @@ jobs:
       branch: ${{ steps.select.outputs.branch }}
       notice: ${{ steps.select.outputs.notice }}
       ci_notice: ${{ steps.select.outputs.ci_notice }}
+      lane: ${{ steps.lane.outputs.lane }}
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -136,6 +139,16 @@ jobs:
           CI_CONCLUSION: ${{ github.event.workflow_run.name == 'CI' && github.event.workflow_run.conclusion || '' }}
           MAX_CI_FIXES: 2
         run: bash .github/scripts/ai-fix/select-findings.sh
+
+      - name: Claude を動かす列を決める
+        id: lane
+        if: steps.select.outputs.go == 'true'
+        env:
+          CLAUDE_MAX_PARALLEL: ${{ vars.CLAUDE_MAX_PARALLEL }}
+          PR_NUMBER: ${{ steps.select.outputs.pr }}
+        run: |
+          lane=$(bash .github/scripts/shared/choose-claude-lane.sh "$PR_NUMBER")
+          echo "lane=$lane" >> "$GITHUB_OUTPUT"
 
       - name: 指摘を次のジョブに渡す
         if: steps.select.outputs.go == 'true'
@@ -222,9 +235,10 @@ jobs:
     needs: select
     if: needs.select.outputs.go == 'true'
     environment: ai-implement
-    # Claude の利用枠を使い切らないよう、自動実装と合わせて、同時に動くのは1件だけにする
+    # Claude の利用枠を使い切らないよう、自動実装と合わせて、同時に動く数を CLAUDE_MAX_PARALLEL 件までにする
+    # （決め方は scripts/shared/choose-claude-lane.sh）
     concurrency:
-      group: ai-implement
+      group: ${{ needs.select.outputs.lane }}
       cancel-in-progress: false
       queue: max
     runs-on: ubuntu-latest

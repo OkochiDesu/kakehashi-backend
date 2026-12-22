@@ -52,6 +52,15 @@
 | [apply-merge.sh](ai-resolve-conflict/apply-merge.sh) | `publish` | 解消した結果を検査し、`main` を取り込むコミットを push する。解消できなかったときは知らせる |
 | [test-ai-resolve-conflict.sh](ai-resolve-conflict/tests/test-ai-resolve-conflict.sh) | なし（CI と手元で実行する） | 上の2つと、`ai-implement.yml` と `ai-fix/` との食い違いを試す |
 
+## shared/
+
+複数のワークフローが使うスクリプトを置きます。
+
+| ファイル | 呼び出すところ | 内容 |
+| --- | --- | --- |
+| [choose-claude-lane.sh](shared/choose-claude-lane.sh) | `ai-implement.yml` の `start`、`ai-fix.yml` の `select`、`scan-conflicts.sh` | Issue か PR の番号と、リポジトリの変数 `CLAUDE_MAX_PARALLEL` から、Claude を動かすジョブの同時実行の列を決める |
+| [test-shared.sh](shared/tests/test-shared.sh) | なし（CI と手元で実行する） | 上のスクリプトと、3つのワークフローが列を使っているかを試す |
+
 ## ci/
 
 [ci.yml](../workflows/ci.yml) が使います。
@@ -109,6 +118,7 @@ bash .github/scripts/ai-implement/tests/test-ai-implement.sh
 bash .github/scripts/ai-review/tests/test-ai-review.sh
 bash .github/scripts/ai-fix/tests/test-ai-fix.sh
 bash .github/scripts/ci/tests/test-ci.sh
+bash .github/scripts/shared/tests/test-shared.sh
 bash .github/scripts/human-tasks/tests/test-human-tasks.sh
 bash .github/scripts/report-failures/tests/test-report-failures.sh
 bash .github/scripts/ci/check-docs.sh

@@ -1,6 +1,6 @@
 # GitHub Actions の仕組みと、トークンの守り方
 
-- 最後に確認した日: 2026-12-21
+- 最後に確認した日: 2026-12-22
 
 ## ワークフローと Action
 
@@ -66,6 +66,17 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 | `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY`（GitHub App `kakehashi-reviewer` の `.pem` の中身すべて） | PR に指摘を書く、`ai-review.yml` の `publish` |
 
 分けるのは、Claude を動かすジョブから App の秘密鍵を使えないようにし、書き込むジョブにも自分の App の鍵だけを渡すためです。リポジトリ全体のシークレットには登録しません。どのブランチのワークフローからも読めてしまうためです。
+
+## Claude の同時実行の数
+
+自動実装、自動修正、競合の解消で、Claude が同時に動く数の上限を、リポジトリの変数 `CLAUDE_MAX_PARALLEL` で変えられます（[infra-0012](../adr/infra-0012-claude-max-parallel.md)）。AI レビューは対象外です。
+
+- 変える場所: リポジトリの Settings > Secrets and variables > Actions の「Variables」タブ。シークレットではないので、「Secrets」タブには登録しません。
+- 値: 1以上の整数。未設定なら1（1件ずつ動く）です。それ以外の値にすると、Claude を動かす前に止まり、直し方が表示されます。
+- 効き方: Issue か PR の番号を値で割った余りで、列を分けます。同じ列は1件ずつ動くので、上限まで同時に動くとは限りません（例: 3にすると、#51 と #54 は同じ列）。
+- 変えた値は、その後に始まった実行から効きます。すでに順番待ちのジョブは、前の値で決めた列のまま動きます。
+
+コマンドで変えるときは、`gh variable set CLAUDE_MAX_PARALLEL --body 2` を実行します。値を確かめるときは `gh variable list` を、消して1に戻すときは `gh variable delete CLAUDE_MAX_PARALLEL` を実行します。
 
 ## 誰から、何で守るか
 
