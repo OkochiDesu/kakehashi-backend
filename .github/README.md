@@ -12,13 +12,18 @@ CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付ける�
 │   ├── pr-conflict-scan.yml     main と競合した PR を探す。AI が作った PR は ai-resolve-conflict.yml に解消を頼み、ほかは知らせる
 │   ├── ai-resolve-conflict.yml  解消を頼まれた PR の競合を Claude が解消する
 │   ├── ci.yml                   すべての PR で、スクリプト、ワークフロー、文書を検査する
+│   ├── human-tasks.yml          PR の本文の「マージ前に人間がすること」が終わるまで失敗する
+│   ├── pr-ready.yml             人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける
+│   ├── report-failures.yml      main で失敗したワークフローがあれば、毎日 Issue を作る
 │   ├── label-new-issue.yml      人間が登録した Issue を「Issue_作成中」にする
 │   ├── sync-labels.yml          GitHub のラベルを labels.yml の一覧に合わせる
 │   └── toolchain-check.yml      開発環境定義（mise/devcontainer）のCI
 ├── actionlint.yaml            ワークフローの検査で、対象から外すもの
 ├── labels.yml                 リポジトリのラベルの一覧（sync-labels.yml が GitHub に合わせる）
 ├── dependabot.yml             外部の Action と Gradle の依存関係の更新を月1回調べる設定
-├── actions/setup-toolchain/   ワークフローが共有する「JDKを入れる」処理
+├── followup-issue.md          自動実装が後で対応すべきことを Issue にするときの形式
+├── pull_request_template.md   PR の本文のひな形
+├── actions/setup-toolchain/   ワークフローが共有する「JDKを入れる」処理（composite action）
 ├── scripts/                   ワークフローが呼び出すシェルスクリプト（ワークフローごとにフォルダを分ける）
 └── ISSUE_TEMPLATE/ai-task.yml  AI に作業を頼むときのIssueフォーム
 ```
@@ -26,7 +31,7 @@ CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付ける�
 詳しくはサブフォルダの README を参照してください。
 
 - [workflows/README.md](workflows/README.md)
-- [actions/README.md](actions/README.md)
+- [actions/setup-toolchain/README.md](actions/setup-toolchain/README.md)
 - [scripts/README.md](scripts/README.md)
 - [ISSUE_TEMPLATE/README.md](ISSUE_TEMPLATE/README.md)
 
