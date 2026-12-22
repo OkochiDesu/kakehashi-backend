@@ -20,7 +20,7 @@
 #   - 一覧は、Action が GitHub の API で、このワークフローの版から読む。リポジトリの取得はいらない
 #   - コードの中のラベルの名前が一覧にあるかは、scripts/sync-labels/tests/test-sync-labels.sh が CI で調べる
 
-name: Sync labels
+name: Main - Sync labels
 
 on:
   push:

@@ -16,9 +16,9 @@
 #
 # 前提
 #   - ジョブの名前「human-tasks」は、main の保護で成功を必須にする。変えると、どの PR もマージできなくなる
-#   - ワークフローの名前「Human tasks」は、ほかのワークフローのきっかけに使わない。成功で AI レビューが動き直さないようにするため
+#   - ワークフローの名前「PR - Human tasks」は、ほかのワークフローのきっかけに使わない。成功で AI レビューが動き直さないようにするため
 
-name: Human tasks
+name: PR - Human tasks
 
 on:
   pull_request:

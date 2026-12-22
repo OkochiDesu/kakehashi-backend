@@ -1,4 +1,4 @@
-# PR conflict scan から解消を頼まれた PR に、Claude が main を取り込んで競合を解消し、kakehashi-ai が push する。
+# PR - Conflict scan から解消を頼まれた PR に、Claude が main を取り込んで競合を解消し、kakehashi-ai が push する。
 #
 # 目的
 #   main が進むと、PR が競合してマージできなくなる。人間が気づいて手元で解消するまで、軽い変更でも止まったままになる。
@@ -43,7 +43,7 @@
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
 #   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。列は prepare ジョブが決める
 
-name: AI resolve conflicts
+name: PR - Conflict resolve (AI)
 
 on:
   repository_dispatch:

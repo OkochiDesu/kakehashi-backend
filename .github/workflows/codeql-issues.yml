@@ -18,7 +18,7 @@
 #   - 作った Issue は公開される。アラートの場所と種類を書くことは、持ち主が決めた（docs/adr/infra-0018-codeql-alert-issues.md）
 #   - 公開のリポジトリで60日間 push がないと、GitHub が毎日の実行を止める。そのときは Actions の画面で有効にし直す
 
-name: CodeQL issues
+name: Daily - CodeQL issues
 
 on:
   schedule:

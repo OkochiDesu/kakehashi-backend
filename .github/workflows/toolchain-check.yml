@@ -21,7 +21,7 @@
 # 前提
 #   - 手元の環境が壊れた状態で main に入るのを防ぐためのもの。Kotlin のコードは調べない
 
-name: Toolchain check
+name: PR - Toolchain check
 
 on:
   pull_request:

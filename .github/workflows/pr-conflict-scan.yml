@@ -1,4 +1,4 @@
-# PR が main と競合しているか調べ、AI が作った PR は AI resolve conflicts に解消を頼み、ほかの PR はラベルで人間に知らせる。
+# PR が main と競合しているか調べ、AI が作った PR は PR - Conflict resolve (AI) に解消を頼み、ほかの PR はラベルで人間に知らせる。
 #
 # 目的
 #   main が進むと、PR が競合してマージできなくなる。人間が気づいて手元で解消するまで、軽い変更でも止まったままになる。
@@ -24,9 +24,9 @@
 #   - イベントの名前（ai-resolve-conflict）と中身（pr、sha、branch、main）は、ai-resolve-conflict.yml と同じにする
 #     （食い違いは test-pr-conflict-scan.sh が見つける）
 #   - ラベル「PR_競合あり」（LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）。ai-resolve-conflict.yml と同じ値にする
-#   - 名前（PR conflict scan）を変えるときは、pr-ready.yml の workflow_run の一覧も直す
+#   - 名前（PR - Conflict scan）を変えるときは、pr-ready.yml の workflow_run の一覧も直す
 
-name: PR conflict scan
+name: PR - Conflict scan
 
 on:
   push:

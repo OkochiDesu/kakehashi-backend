@@ -52,12 +52,12 @@
 #   - claude-code-action の PR の信用の確認（restrict_untrusted_prs）は止め、select の確認だけで動かす（docs/adr/infra-0014-claude-trust-ai-prs.md）
 #   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。指摘への対応どうしは、変数によらず1件ずつ動く
 
-name: AI fix
+name: PR - AI fix
 
 on:
   workflow_run:
     # CI は、失敗したら直し、成功したらラベルを外すために使う
-    workflows: [Review submitted, CI]
+    workflows: [PR - Review submitted (trigger only), CI]
     types: [completed]
   # PR の会話欄のコメント。このイベントは main の版で動くので、review-submitted.yml のように中継しない
   issue_comment:
@@ -550,5 +550,5 @@ jobs:
             gh pr comment "$PR_NUMBER" --body "CI の失敗の自動の修正に失敗しました。やり直すときは、実行ログの「Re-run all jobs」を押すか、手元の Claude Code に頼んでください。「Run workflow」では、CI の失敗は直りません。実行ログ: $run_url"
             gh pr edit "$PR_NUMBER" --add-label "$CI_LABEL"
           else
-            gh pr comment "$PR_NUMBER" --body "指摘への自動の対応に失敗しました。やり直すときは、Actions の「AI fix」の「Run workflow」で PR の番号を指定するか、手元の Claude Code に頼んでください。実行ログ: $run_url"
+            gh pr comment "$PR_NUMBER" --body "指摘への自動の対応に失敗しました。やり直すときは、Actions の「PR - AI fix」の「Run workflow」で PR の番号を指定するか、手元の Claude Code に頼んでください。実行ログ: $run_url"
           fi

@@ -92,7 +92,7 @@ jq -n --slurpfile review "$review" --rawfile lines "$lines" --arg sha "$HEAD_SHA
         + (if $manual then
             "手動の実行のため、自動のレビューの回数には数えません。\n\($marker)"
           elif $round >= $max then
-            "自動のレビューは、この PR ではこれで終わりです。もう一度見てほしいときは、Actions の「AI review」の「Run workflow」で PR の番号を指定してください。"
+            "自動のレビューは、この PR ではこれで終わりです。もう一度見てほしいときは、Actions の「PR - AI review」の「Run workflow」で PR の番号を指定してください。"
           else "" end)
       )
     }' > "$RUNNER_TEMP/payload.json"
