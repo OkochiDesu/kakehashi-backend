@@ -65,7 +65,7 @@ def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | uni
        {region: "app", label: ($b | rtrimstr(".kt")),
         group: ([$extra.architecture.layers[] | select(.packages | any(. as $k | $p | gsub("/"; ".") | contains("." + $k + "."))) | .name] | first // "動くもの")}
      elif $p | test("^src/test/.+\\.kt$") then {region: "app", group: "確かめるもの", label: ($b | rtrimstr(".kt"))}
-     elif $p | test("^docs/(rules|notes)/") and $b != "README.md" then {region: "docs", label: ($f.text | markdown.label)}
+     elif $p | test("^docs/(rules|notes|workflows)/") and $b != "README.md" then {region: "docs", label: ($f.text | markdown.label)}
      elif $p == "docs/TODO.md" or $p == "SECURITY.md" or $p == "README.md" then {region: "docs", label: ($p | base)}
      else empty end)
   + {id: $p, path: $p}

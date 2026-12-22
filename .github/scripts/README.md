@@ -20,7 +20,7 @@
 | [read-issue.sh](ai-implement/read-issue.sh) | `implement`（Claude が動く前） | Issue を読み込む。回答欄が空なら止める |
 | [create-pr.sh](ai-implement/create-pr.sh) | `publish` | 変更を検査し、コミットして PR を作る |
 | [create-followup-issues.sh](ai-implement/create-followup-issues.sh) | `publish`（`create-pr.sh` から） | Claude の報告から確認用の Issue を作る |
-| [test-ai-implement.sh](ai-implement/tests/test-ai-implement.sh) | なし（手元で実行する） | 上の5つと、成果物の検査を試す |
+| [test-ai-implement.sh](ai-implement/tests/test-ai-implement.sh) | なし（CI と手元で実行する） | 上の5つと、成果物の検査を試す |
 
 ## ai-review/
 
@@ -139,17 +139,11 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 
 ## 試し方
 
-PR を作ると、CI がすべての試験を実行します。手元で試すときは、次のように実行します。`gh` を偽のコマンドに置き換えるので、GitHub には何も書き込みません。数秒で終わります。
+PR を作ると、CI がすべての試験を実行します。手元で試すときは、次のように実行します。1つだけ試すときは、そのファイルを `bash` で実行します。`gh` を偽のコマンドに置き換えるので、GitHub には何も書き込みません。1分ほどで終わります。
 
 ```bash
-bash .github/scripts/ai-implement/tests/test-ai-implement.sh
-bash .github/scripts/ai-review/tests/test-ai-review.sh
-bash .github/scripts/ai-fix/tests/test-ai-fix.sh
-bash .github/scripts/ci/tests/test-ci.sh
-bash .github/scripts/claude-concurrency/tests/test-claude-concurrency.sh
-bash .github/scripts/human-tasks/tests/test-human-tasks.sh
-bash .github/scripts/report-failures/tests/test-report-failures.sh
-bash .github/scripts/codeql-issues/tests/test-codeql-issues.sh
-bash .github/scripts/project-map/tests/test-project-map.sh
+for test in .github/scripts/*/tests/test-*.sh .claude/hooks/tests/test-*.sh; do
+  bash "$test" || echo "失敗: $test"
+done
 bash .github/scripts/ci/check-docs.sh
 ```

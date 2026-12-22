@@ -15,7 +15,7 @@ Docker が動いている状態で、次のコマンドを実行します。
 
 - テストは `src/test/kotlin/com/kakehashi/PostgresConnectionTests.kt` にあります。PostgreSQL のコンテナを起動し、JDBC で `SELECT 1` を実行します。
 - 初めて動かすときは、`postgres:17-alpine` のイメージを取得するため、時間がかかります。
-- 手元の devcontainer には docker-in-docker が入っているので、追加の設定は要りません。devcontainer 内での実行は未確認です（マージの前に確かめる）。
+- 手元の devcontainer には docker-in-docker が入っているので、追加の設定は要りません（2026-12-22 に、接続のテストが成功することを確認）。
 
 ## Docker が動いていないときのエラーと対処
 

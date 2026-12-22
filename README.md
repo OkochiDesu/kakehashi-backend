@@ -74,15 +74,15 @@ flowchart TD
 | 自分の指摘が直った | 確かめて「Resolve conversation」を押す |
 | 確認用の Issue（「要確認:」）ができた | 対応するなら、回答欄にチェックを付けて「Issue_Workflows実行依頼」ラベルを付ける。対応しないなら閉じる |
 
-設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）を変える PR の指摘は、自動では直しません。そのときは理由を PR のコメントで知らせるので、手元の Claude Code に頼みます。PR の会話欄に持ち主が書いたコメントにも、自動で答えます。質問や連絡（お礼など）にも返信が付き、そのたびに Claude の利用枠を使います（条件の詳細: [.github/workflows/README.md](.github/workflows/README.md)）。
+設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）を変える PR の指摘は、自動では直しません。そのときは理由を PR のコメントで知らせるので、手元の Claude Code に頼みます。PR の会話欄に持ち主が書いたコメントにも、自動で答えます。質問や連絡（お礼など）にも返信が付き、そのたびに Claude の利用枠を使います（条件の詳細: [自動修正の説明](docs/workflows/ai-fix.md)）。
 
 影響の小さい PR を AI がマージする仕組みは、まだありません（[docs/TODO.md](docs/TODO.md)）。
 
 ### Claude の権限と、従うルール
 
-- Claude Code を動かすジョブには読み取り専用のトークンだけを渡し、`git commit` / `git push` / `gh` コマンドの実行も禁止しています。コミット・push・PR 作成・Issue 操作は、すべて別ジョブのスクリプトが行います（詳細: [.github/workflows/README.md](.github/workflows/README.md)）。
+- Claude Code を動かすジョブには読み取り専用のトークンだけを渡し、`git commit` / `git push` / `gh` コマンドの実行も禁止しています。コミット・push・PR 作成・Issue 操作は、すべて別ジョブのスクリプトが行います（詳細: [自動実装の説明](docs/workflows/ai-implement.md)）。
 - PR を出す前に、変更を作った経緯を知らない別の Claude が変更を確かめます（最大2往復）。結果は PR の「別の Claude によるレビュー」に書かれます。
-- 手元の Claude Code が作った PR と、後から直した PR は、CI が成功した後に Claude がレビューし、`kakehashi-reviewer[bot]` の名前で指摘を書きます。1つの PR で2回までで、承認はしません（詳細: [.github/workflows/README.md](.github/workflows/README.md)）。
+- 手元の Claude Code が作った PR と、後から直した PR は、CI が成功した後に Claude がレビューし、`kakehashi-reviewer[bot]` の名前で指摘を書きます。1つの PR で2回までで、承認はしません（詳細: [AI レビューの説明](docs/workflows/ai-review.md)）。
 - 自動実装の Claude は、`main` にある [CLAUDE.md](CLAUDE.md) に従います。マージ前の変更は反映されません。手元の Claude Code は、開いているブランチの CLAUDE.md に従います。
 
 ## Issue の使い方
@@ -99,7 +99,7 @@ flowchart TD
 | 頼む内容 | Issue | 理由と、代わりの方法 |
 | --- | --- | --- |
 | 文書の追加や修正 | できる | — |
-| コードの追加や修正 | できる。ただし結果は未検証 | ビルドとテストを行う CI がまだない。PR で人間が確かめる |
+| コードの追加や修正 | できる | PR を作る前に Claude が、作った後に CI が、ビルドとテストを確かめる |
 | 方針が決まっていないこと | できる | 選択肢を確認用の Issue に出してもらい、決めてから実装する |
 | `.github/` の変更 | できない | Claude が自分への制限を変えられないように、公開前に止める。手元の Claude Code に頼む |
 | `.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml` の変更 | 頼まない | 止める仕組みはないが、Claude の動きや開発環境が変わる。手元の Claude Code に頼む |
@@ -156,7 +156,7 @@ stateDiagram-v2
 
 ### PR の状態
 
-PR の状態は、次の3つのラベルで表します。どちらも自動で付け外しされます。ラベルがない間は、ふつうは CI か AI（レビューや修正）が作業しているので、人間は待ちます。ただし、次の PR では AI が直さないので、待っても付きません。
+PR の状態は、次の3つのラベルで表します。どれも自動で付け外しされます。ラベルがない間は、ふつうは CI か AI（レビューや修正）が作業しているので、人間は待ちます。ただし、次の PR では AI が直さないので、待っても付きません。
 
 - **設定を変える PR**: AI レビューの指摘を、AI は直しません（PR に「自動の対応（PR - AI fix）は行いません」のコメントが付きます）。手元の Claude Code に、指摘への対応を頼みます。
 - **人間が作った PR、設定を変える PR で CI が失敗した**: AI は直さず、「PR_AI対応不可」も付けません。手元で直します。

@@ -71,7 +71,7 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 
 ## Claude の同時実行の数
 
-自動実装、自動修正、競合の解消で、Claude が同時に動く数の上限を、リポジトリの変数 `CLAUDE_MAX_PARALLEL` で変えられます（[infra-0012](../adr/infra-0012-claude-max-parallel.md)）。
+自動実装、自動修正、競合の解消で、Claude が同時に動く数の上限を、リポジトリの変数 `CLAUDE_MAX_PARALLEL` で変えられます。
 
 - 変える場所: リポジトリの Settings > Secrets and variables > Actions の「Variables」タブ。シークレットではないので、「Secrets」タブには登録しません。
 - 値: 1以上の整数。未設定なら1（1件ずつ動く）です。それ以外の値にすると、Claude を動かす前に止まり、直し方が表示されます。

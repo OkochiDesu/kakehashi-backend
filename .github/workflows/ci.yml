@@ -15,14 +15,13 @@
 #     4. シェルスクリプトの書き方を調べる … shellcheck
 #     5. スクリプトの試験を行う           … scripts/ の各フォルダと .claude/hooks/ の tests/test-*.sh
 #     6. 文書のリンク切れと、目次への載せ忘れを調べる … scripts/ci/check-docs.sh
-#     7. gradlew があれば、JDK を入れ、Gradle でビルドとテストを行う … actions/setup-toolchain/action.yml
+#     7. JDK を入れ、Gradle でビルドとテストを行う … actions/setup-toolchain/action.yml
 #
 # 前提
 #   - ジョブの名前「check」は、main の保護で成功を必須にしている。変えると、どの PR もマージできなくなる
 #   - ワークフローの名前「CI」は、ai-review.yml と ai-fix.yml がきっかけと条件に使う。変えるときは3つとも直す
 #   - ステップの名前「文書のリンク切れと、目次への載せ忘れを調べる」と「Gradle でビルドとテストを行う」は、
 #     scripts/ai-fix/select-findings.sh の fixable_steps（AI が直す失敗）が使う。変えるときは両方を直す（食い違いは test-ai-fix.sh が見つける）
-#   - アプリの雛形ができるまでは、gradlew がないので、7は飛ばす
 
 name: CI
 
@@ -90,10 +89,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash .github/scripts/ci/check-docs.sh
 
-      # アプリの雛形ができるまでは gradlew がないので、飛ばす
       - name: JDK を入れる
         id: toolchain
-        if: ${{ !cancelled() && hashFiles('gradlew') != '' }}
+        if: ${{ !cancelled() }}
         uses: ./.github/actions/setup-toolchain
 
       - name: Gradle でビルドとテストを行う

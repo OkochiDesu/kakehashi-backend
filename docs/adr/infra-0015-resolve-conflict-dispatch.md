@@ -41,7 +41,7 @@
 - `repository_dispatch` を送れるのは、リポジトリに書き込める人と App です（持ち主、`kakehashi-ai`、ワークフローの標準のトークン）。解消する側は、送った人が `github-actions[bot]` のイベントだけを受け付けます。Claude が動くジョブのトークンは読み取りだけなので、Claude はイベントを送れません。
 - claude-code-action は、`repository_dispatch` では、PR の信用の確認（`restrict_untrusted_prs`）と、実行した人の書き込み権限の確認をしません（`src/entrypoints/run.ts`）。PR を選ぶ確認（AI が作った PR か、設定を変えないか、今の版を誰が push したか）は、今までどおり探す側のスクリプトが行います。
 - 実行した人が `github-actions[bot]` になるので、claude-code-action の `allowed_bots` を `kakehashi-ai` から `github-actions` に変えます。
-- 解消できなかった PR をやり直す手動の実行は、「AI resolve conflicts」から「PR conflict scan」に移ります。
+- 解消できなかった PR をやり直す手動の実行は、「PR - Conflict resolve (AI)」から「PR - Conflict scan」に移ります。
 - GitHub 上で、イベントを送って解消する側が動くことは、マージした後でないと確かめられません（未確認）。
 
 ## 見直す条件
