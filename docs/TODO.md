@@ -59,3 +59,6 @@ AI に任せる範囲を広げてよいかを、感覚ではなく記録と数�
 - [ ] 設定とビジネスロジックが混ざった PR を CI で見つける
   - 分けるには PR を作り直す必要があるため、自動で直す対象に含めるのは、ビルド・テストの修正が安定してからにする
 - [ ] `mise` 本体のバージョンや Claude Code インストーラ（`curl | sh`）のバージョン固定
+- [ ] ktlint の版（`build.gradle.kts` の `version.set`）と、ktlint のために戻した Kotlin の版（`useVersion`）の更新に気づけるようにする（理由は [impl-0001](adr/impl-0001-ktlint-kover.md)）
+  - どちらも文字列で書いているので、Dependabot は更新の PR を作らない
+  - 戻す Kotlin の版は、ktlint の `ktlint-rule-engine` の POM にある `kotlin-compiler-embeddable` の版に合わせる
