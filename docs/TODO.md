@@ -13,8 +13,6 @@
 
 ## Kotlin プロジェクト本体
 
-Gradle の雛形と CI のビルドは動いている（2026-12-22 に確認）。
-
 - [ ] DB を使うテストを、手元と CI の両方で動かせるようにする
   - [ADR infra-0003](adr/infra-0003-testcontainers.md) で、Testcontainers を使うと決めた。使う DB の種類は未定
   - devcontainer と GitHub Actions の `ubuntu-latest` で、DB のコンテナが起動することを確認する（未確認）
