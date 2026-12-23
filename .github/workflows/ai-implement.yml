@@ -246,12 +246,73 @@ jobs:
             | {
             workflow: "ai-implement",
             finished_at: (now | todate),
+            run_id: (env.GITHUB_RUN_ID | tonumber),
+            version: env.GITHUB_SHA,
             turns: ($result.num_turns | tonumber),
             cost_usd: ($result.total_cost_usd | tonumber),
             duration_ms: ($result.duration_ms | tonumber),
             models: [$result.modelUsage // {} | keys[] | select(test("^claude-[a-z]+-[0-9]{1,2}(-[0-9]{1,8}){0,2}$"))],
             tools: $tools
           }' "$EXECUTION_FILE" > "$RUNNER_TEMP/usage.json"
+
+      # 文章も Langfuse で読めるように、プロンプト、返答、コマンドの全文を足す。ファイルを読んだ結果と、コマンドの出力は入れない。
+      # 成果物は誰でも取れるので、暗号化する。ここに置くのは閉めるための証明書だけで、開ける鍵は record-metrics.yml の send ジョブだけが使える
+      - name: やり取りの文章を暗号化して、使用量のファイルに足す
+        if: ${{ !cancelled() && steps.usage.outcome == 'success' && vars.TRANSCRIPT_CERTIFICATE != '' }}
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          CERTIFICATE: ${{ vars.TRANSCRIPT_CERTIFICATE }}
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          JOB_TOKEN: ${{ github.token }}
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          prompt="$RUNNER_TEMP/claude-prompts/claude-prompt.txt"
+          [ -f "$prompt" ] || prompt=/dev/null
+          # inputs は、上の tools と同じ順に並べる
+          jq --rawfile prompt "$prompt" '
+            [.[] | select(.type == "assistant") | . as $message | .message.content[]? | objects
+              | . + {at: $message.timestamp, subagent: ($message.parent_tool_use_id != null)}] as $blocks
+            | (map(select(.type == "result")) | last) as $result
+            | {
+                prompt: $prompt[:100000],
+                output: (if $result.structured_output then ($result.structured_output | tojson) else ($result.result // "" | tostring) end)[:20000],
+                inputs: [$blocks[] | select(.type == "tool_use" and (.id | type) == "string") | .input | if type == "object" then
+                    with_entries(select((.key | IN("command", "file_path", "path", "pattern", "prompt", "skill")) and (.value | type) == "string") | .value |= .[:5000])
+                  else {} end][:300],
+                replies: [$blocks[] | select(.type == "text" and (.text | type) == "string") | {at, subagent, text: .text[:20000]}][:300]
+              }' "$EXECUTION_FILE" > "$work/transcript.json"
+
+          # 秘密の値が混ざっていれば、文章は残さない。下の「トークンが含まれていないか調べる」と同じ方法で調べる
+          if [ -z "$CLAUDE_TOKEN" ] || [ -z "$JOB_TOKEN" ]; then
+            echo "::warning::トークンが空で調べられないため、文章は残しません"
+            exit 0
+          fi
+          for token in "$CLAUDE_TOKEN" "$JOB_TOKEN"; do
+            printf '%s\n' "$token"
+            printf '%s' "$token" | base64 -w0
+            echo
+          done > "$work/patterns"
+          for option in tokens shapes; do
+            status=0
+            if [ "$option" = tokens ]; then
+              grep -qa -F -f "$work/patterns" "$work/transcript.json" || status=$?
+            else
+              grep -qaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$work/transcript.json" || status=$?
+            fi
+            # 見つからなかったとき（終了コードが 1）だけ先へ進む
+            if [ "$status" -ne 1 ]; then
+              echo "::warning::トークンや秘密鍵のような文字列があるか、調べられなかったため、文章は残しません"
+              exit 0
+            fi
+          done
+
+          printf '%s\n' "$CERTIFICATE" > "$work/certificate.pem"
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$work/transcript.json" -out "$work/transcript.cms" "$work/certificate.pem"
+          base64 -w0 "$work/transcript.cms" > "$work/transcript.txt"
+          jq --rawfile transcript "$work/transcript.txt" '. + {transcript: $transcript}' "$RUNNER_TEMP/usage.json" > "$work/usage.json"
+          mv "$work/usage.json" "$RUNNER_TEMP/usage.json"
 
       # 毎日の記録（record-metrics.yml）が、名前の番号で PR と結び付ける
       - name: 使用量のファイルを残す

@@ -27,7 +27,7 @@
 | [infra-0019](infra-0019-project-map-pages.md) | 構成の地図は、マージのたびにファイルの中身から作り直し、GitHub Pages に公開する | 承認 |
 | [infra-0020](infra-0020-ai-config-changes.md) | 設定の変更も GitHub Actions の Claude に任せ、Claude への制限を決めるファイルだけを人間側に残す | 承認 |
 | [infra-0021](infra-0021-record-metrics.md) | AI の作業の評価は、Claude のジョブから切り離したジョブで、数字だけを Langfuse に送る | 置き換え |
-| [infra-0022](infra-0022-record-tool-usage.md) | AI の作業の評価では、数字に加えて Claude が使った道具の名前と結果も、別のジョブから Langfuse に送る | 承認 |
+| [infra-0022](infra-0022-record-tool-usage.md) | AI の作業の評価では、数字に加えて Claude が使った道具と、暗号化して渡したやり取りの文章も、別のジョブから Langfuse に送る | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 | [impl-0002](impl-0002-archunit.md) | コードの構造の規則を ArchUnit のテストで確かめる | 承認 |
 

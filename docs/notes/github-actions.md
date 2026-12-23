@@ -64,13 +64,31 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 | `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かすジョブ（`ai-implement.yml` の `implement`、`ai-review.yml` の `review`、`ai-fix.yml` の `fix`、`ai-resolve-conflict.yml` の `resolve`） |
 | `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App `kakehashi-ai` の `.pem` の中身すべて） | push、PR の作成、返信をする、`ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` の `publish` |
 | `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY`（GitHub App `kakehashi-reviewer` の `.pem` の中身すべて） | PR に指摘を書く、`ai-review.yml` の `publish` |
-| `langfuse` | `LANGFUSE_SECRET_KEY`（Langfuse のプロジェクトの API キーのうち、`sk-lf-` で始まる秘密の鍵） | 評価の数字を送る、`record-metrics.yml` の `send` |
+| `langfuse` | `LANGFUSE_SECRET_KEY`（Langfuse のプロジェクトの API キーのうち、`sk-lf-` で始まる秘密の鍵）、`TRANSCRIPT_PRIVATE_KEY`（下の「やり取りの文章を開く鍵」） | 評価の数字と、やり取りの文章を送る、`record-metrics.yml` の `send` |
 
 `langfuse` には、変数（Environment variables）`LANGFUSE_PROJECT_ID` も登録します。Langfuse の画面の URL の `/project/` の後ろにある、プロジェクトの ID です。
 
 ほかに `github-pages` があります。Settings > Pages の「Source」を「GitHub Actions」にすると GitHub が作るもので、`project-map.yml` の `deploy` ジョブが使います。シークレットは登録しません。
 
 分けるのは、Claude を動かすジョブから App の秘密鍵を使えないようにし、書き込むジョブにも自分の App の鍵だけを渡すためです。リポジトリ全体のシークレットには登録しません。どのブランチのワークフローからも読めてしまうためです。
+
+### やり取りの文章を開く鍵
+
+Claude とのやり取りの文章は、公開される成果物を通るので、暗号化して渡します。閉めるための証明書は誰に見られてもよく、開ける鍵は `langfuse` だけに置きます。
+
+次のコマンドを自分の端末で実行すると、2つを作って GitHub に登録し、手元の鍵を消します。
+
+```bash
+dir=$(mktemp -d)
+openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=kakehashi-transcript" \
+  -keyout "$dir/private.pem" -out "$dir/certificate.pem"
+gh secret set TRANSCRIPT_PRIVATE_KEY --env langfuse --repo OkochiDesu/kakehashi-backend < "$dir/private.pem"
+gh variable set TRANSCRIPT_CERTIFICATE --repo OkochiDesu/kakehashi-backend < "$dir/certificate.pem"
+rm -r "$dir"
+```
+
+- 証明書はリポジトリの変数に登録します。登録しなければ、文章は残さず、数字と道具だけを記録します。
+- 鍵をなくしたときや漏れたときは、同じコマンドで作り直します。作り直す前の文章は、まだ送っていなければ読めなくなります。
 
 ## Claude のモデル
 
