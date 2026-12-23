@@ -22,7 +22,7 @@
 #     4. Claude がレビューする。使えるのはファイルを読む道具だけ
 #     5. 結果にトークンが含まれていないか調べ、ファイルにする
 #     │ レビューの結果と差分のファイルだけを渡す
-#   [publish]  PR に指摘を書く。Claude は動かさない。同じ PR では1つずつ動く。権限は PR への書き込み
+#   [publish]  PR に指摘を書く。Claude は動かさない。権限は PR への書き込み
 #     1. GitHub App「kakehashi-reviewer」のトークンを作る
 #     2. 指摘をコメントとして書く。承認はしない         … scripts/ai-review/post-review.sh
 #     │
@@ -300,11 +300,6 @@ jobs:
 
   publish:
     needs: [select, review]
-    # 自動と手動のレビューは、同じ PR でも同時に動く。投稿が重なると、送信する前の下書きを互いに消してしまうので、PR ごとに1つずつ動かす
-    concurrency:
-      group: ai-review-publish-${{ needs.select.outputs.pr }}
-      cancel-in-progress: false
-      queue: max
     environment: ai-review
     runs-on: ubuntu-latest
     timeout-minutes: 5
