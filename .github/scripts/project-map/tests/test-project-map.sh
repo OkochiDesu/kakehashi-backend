@@ -154,6 +154,19 @@ for add in '{}' '{"lane":"human"}' '{"lane":"auto"}' '{"lane":"claude"}'; do
   check "担当（lane）が正しいか、なければ、地図を作る: $add" 0 "$status"
 done
 
+parallel() { # parallel <1つ目の手順に足す項目> <2つ目の手順に足す項目>
+  jq -nc --argjson a "$1" --argjson b "$2" '[{title: "枝分かれ", steps: [{at: "build.gradle.kts", text: "1"} + $a, {at: "build.gradle.kts", text: "2"} + $b]}]'
+}
+extra "$undecided" '[]' '[]' "$(parallel '{"lane":"human"}' '{"lane":"claude","parallel":true}')"
+if build parallel; then status=0; else status=1; fi
+check "担当が違えば、前の手順と同じ列に置ける（parallel）" 0 "$status"
+extra "$undecided" '[]' '[]' "$(parallel '{}' '{"parallel":true}')"
+if build parallel; then status=0; else status=1; fi
+check "同じ列の手順の担当が同じなら、失敗して流れの題名と直すファイルを出す" "1 1" "$status $(grep -c "枝分かれ.*docs/map/extra.json" "$work/out")"
+extra "$undecided" '[]' '[]' "$(parallel '{"parallel":true}' '{}')"
+if build parallel; then status=0; else status=1; fi
+check "最初の手順に parallel があれば、失敗する" 1 "$status"
+
 if [ "$failures" -gt 0 ]; then
   echo "${failures} 件が期待と違います"
   exit 1

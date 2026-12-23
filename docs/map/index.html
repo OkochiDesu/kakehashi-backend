@@ -117,6 +117,7 @@ footer { padding: 20px 16px 40px; color: var(--soft); font-size: 13px; text-alig
   #lanes { display: block; } #lanes svg, .lane { display: none; }
   .step { margin: 0 0 18px; padding: 12px 14px; border-width: 0 0 0 6px; border-radius: 0; background: var(--tint); font-size: 15px; }
   .step:not(:last-child)::after { content: ""; position: absolute; left: 20px; bottom: -14px; border: 7px solid transparent; border-top: 9px solid var(--soft); border-bottom: 0; }
+  .step.or { margin-bottom: 40px; } .step.or:not(:last-child)::after { content: "または"; bottom: -32px; border: 0; color: var(--soft); font-size: 13px; }
   .step .who { display: block; color: var(--who); font-size: 13px; font-weight: 700; }
   .step button { min-height: 32px; font-size: 14px; }
   #parts { grid-template-columns: 230px minmax(0, 1fr); gap: 0 20px; }
@@ -185,22 +186,25 @@ else {
   function showRoute(r) {
     [...$('routes').children].forEach((b, i) => b.setAttribute('aria-pressed', data.routes[i] === r));
     const steps = el('ol'); steps.id = 'steps';
+    let col = 1;
     r.steps.forEach((s, i) => {
-      const lane = laneOf(s), li = el('li', 'step ' + lane);
-      li.style.gridArea = `${names.indexOf(lane) + 1} / ${i + 2}`;
+      // parallel の手順は、前の手順と同じ列に置く。どちらからでも次の手順に進む
+      if (!s.parallel) col++;
+      const lane = laneOf(s), li = el('li', 'step ' + lane + (r.steps[i + 1]?.parallel ? ' or' : ''));
+      li.style.gridArea = `${names.indexOf(lane) + 1} / ${col}`;
       add(steps, add(li, el('span', 'who', lanes[lane]), el('div', '', s.text), button('', soft(byId.get(s.at).label), () => select(s.at, true))));
     });
-    $('lanes').style.setProperty('--n', r.steps.length);
+    $('lanes').style.setProperty('--n', col - 1);
     $('lanes').replaceChildren(...names.map((n, i) => { const d = add(el('div', 'lane ' + n), el('span', '', lanes[n])); d.style.gridRow = i + 1; return d; }), svg, steps);
     draw();
   }
   // 同じ段ならまっすぐ、違う段なら次の列の真上か真下まで進んでから曲がる
   function draw() {
     const base = $('lanes').getBoundingClientRect();
-    const box = [...document.querySelectorAll('.step')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top, x: (r.left + r.right) / 2 - base.left, y: (r.top + r.bottom) / 2 - base.top, row: e.style.gridRowStart }; });
+    const box = [...document.querySelectorAll('.step')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top, x: (r.left + r.right) / 2 - base.left, y: (r.top + r.bottom) / 2 - base.top, row: e.style.gridRowStart, col: +e.style.gridColumnStart }; });
     svg.innerHTML = '<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>';
-    box.slice(1).forEach((q, i) => {
-      const p = box[i], path = document.createElementNS(NS, 'path'), dir = q.y > p.y ? 1 : -1, c = 16;
+    box.flatMap(p => box.filter(q => q.col === p.col + 1).map(q => [p, q])).forEach(([p, q]) => {
+      const path = document.createElementNS(NS, 'path'), dir = q.y > p.y ? 1 : -1, c = 16;
       path.setAttribute('d', p.row === q.row ? `M${p.r} ${p.y}H${q.l - 1}` : `M${p.r} ${p.y}H${q.x - c}Q${q.x} ${p.y} ${q.x} ${p.y + c * dir}V${dir > 0 ? q.t - 1 : q.b + 1}`);
       path.setAttribute('style', 'fill:none;stroke:var(--ink);stroke-width:2.5'); path.setAttribute('marker-end', 'url(#tip)'); svg.append(path);
     });
