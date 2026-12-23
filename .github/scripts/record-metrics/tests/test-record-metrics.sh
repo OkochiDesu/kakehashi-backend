@@ -173,8 +173,20 @@ check "道具の回数を送り、道具の記録がない古い使用量では�
 jq '.usage[1].tools = []' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"
 send; check "道具を使わなかったときは、0回と送る" '["0","0","0"]' "$(tool_counts ai-fix)"
 
+# 0番目の Bash の後に、1番目の Agent が別の Claude を呼び出し、その Claude が2番目の Read を使った記録
+cp "$work/out/7.json" "$work/7-flat.json"
+jq '.usage[0].tools = [
+  {name: "Bash", command: "gradlew", agent: null, subagent: false, parent: null, status: "ok", started_at: null, ended_at: null},
+  {name: "Agent", command: null, agent: "goldfish-review", subagent: false, parent: null, status: "ok", started_at: null, ended_at: null},
+  {name: "Read", command: null, agent: null, subagent: true, parent: 1, status: "ok", started_at: null, ended_at: null}]' "$work/7-flat.json" > "$work/out/7.json"
+send; check "別の Claude の道具を、呼び出した道具の下に並べ、呼び出した Claude の種類を出す" \
+  '[["ai-implement","PR #7"],["Bash: gradlew","ai-implement"],["Agent: goldfish-review","ai-implement"],["Read","Agent: goldfish-review"]]' \
+  "$(span '(map({key: .spanId, value: .name}) | from_entries) as $names | [.[1:5][] | [.name, $names[.parentSpanId]]]')"
+check "別の Claude の呼び出しを、道具と分ける" '["tool","agent","tool"]' "$(span '[.[2:5][].attributes[] | select(.key == "langfuse.observation.type").value.stringValue]')"
+cp "$work/7-flat.json" "$work/out/7.json"
+
 openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=test -keyout "$work/private.pem" -out "$work/certificate.pem" 2> /dev/null
-echo '{"prompt":"秘密の依頼","output":"秘密の結果","inputs":[{"command":"./gradlew build"},{}],"replies":[{"at":"2026-01-01T00:59:35Z","subagent":false,"text":"秘密の返答"},{"at":"x","subagent":true,"text":"時刻なし"}]}' > "$work/transcript.json"
+echo '{"prompt":"秘密の依頼","output":"秘密の結果","inputs":[{"command":"./gradlew build"},{}],"answers":[null,"秘密の回答"],"replies":[{"at":"2026-01-01T00:59:35Z","subagent":false,"text":"秘密の返答"},{"at":"x","subagent":true,"text":"時刻なし"}]}' > "$work/transcript.json"
 openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$work/transcript.json" -out "$work/transcript.cms" "$work/certificate.pem"
 base64 -w0 "$work/transcript.cms" > "$work/transcript.txt"
 jq --rawfile t "$work/transcript.txt" '.usage[0] += {transcript: $t, version: "0123abc", run_id: 123}' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"
@@ -182,6 +194,7 @@ attribute() { span "[.[] | select(.name == \"$1\").attributes[] | select(.key ==
 TRANSCRIPT_PRIVATE_KEY=$(cat "$work/private.pem") send
 check "文章を開き、プロンプト、結果、コマンド、返答を送る" '0 "秘密の依頼" "秘密の結果" "{\"command\":\"./gradlew build\"}" "秘密の返答|時刻なし"' \
   "$? $(attribute ai-implement observation.input) $(attribute ai-implement observation.output) $(attribute "Bash: gradlew" observation.input) $(attribute 返答 observation.output)"
+check "別の Claude が返した文章を、呼び出した道具の結果として送る" "\"秘密の回答\"" "$(attribute Read observation.output)"
 check "指示の版と、実行ログ、PR、Issue へのリンクを送る" '"0123abc" "https://github.com/o/r/actions/runs/123" "https://github.com/o/r/pull/7" "https://github.com/o/r/issues/5"' \
   "$(attribute ai-implement version) $(attribute ai-implement observation.metadata.run_url) $(attribute ai-implement trace.metadata.pr_url) $(attribute ai-implement trace.metadata.issue_url)"
 check "番号が重ならない" true "$(span '(map(.spanId) | unique | length) == length and all(.[]; .spanId | test("^[0-9a-f]{16}$"))')"
@@ -207,6 +220,16 @@ SCORE_CODE=207 send; check "点数の一部だけ受け付けられたときも�
 LANGFUSE_SECRET_KEY="" send; check "鍵がなければ、登録する場所を知らせて失敗する" "1/1" "$?/$(grep -c 'Environment「langfuse」' "$work/log")"
 
 echo "--- 4つのワークフローの使用量"
+# 別の Claude を呼び出した記録。a が呼び出し、呼び出された Claude が b を使う
+jq -n '[
+  {type: "assistant", parent_tool_use_id: null, message: {content: [
+    {type: "tool_use", id: "x", name: "Bash", input: {command: "git status"}},
+    {type: "tool_use", id: "a", name: "Agent", input: {subagent_type: "goldfish-review", prompt: "秘密の頼み"}},
+    {type: "tool_use", id: "n", name: "Agent", input: {subagent_type: "秘密の種類"}}]}},
+  {type: "assistant", parent_tool_use_id: "a", message: {content: [{type: "tool_use", id: "b", name: "Read", input: {}}, {type: "text", text: "途中"}]}},
+  {type: "user", parent_tool_use_id: "a", message: {content: [{type: "tool_result", tool_use_id: "b", content: "ファイルの中身"}]}},
+  {type: "user", message: {content: [{type: "tool_result", tool_use_id: "a", content: [{type: "text", text: "指摘なし"}]}]}},
+  {type: "result", num_turns: 1, total_cost_usd: 0.1, duration_ms: 1000, result: "終わり"}]' > "$work/nested.json"
 jq -n '
   def use($id; $name; $input): {type: "tool_use", id: $id, name: $name, input: $input};
   def result($id; $error): {type: "tool_result", tool_use_id: $id, is_error: $error, content: "秘密"};
@@ -248,6 +271,14 @@ for name in ai-implement ai-review ai-fix ai-resolve-conflict; do
     encrypt "$work/leak.json"
     check "$name は、秘密の値が混ざっていれば文章を残さず、使用量は残す" "null 3" "$(jq -r '"\(.transcript) \(.turns)"' "$work/usage.json")"
   done
+  EXECUTION_FILE="$work/nested.json" bash -eo pipefail "$work/usage.sh"
+  check "$name は、別の Claude の種類と、呼び出した道具の番号を書く" '[["Bash",null,null],["Agent","goldfish-review",null],["Agent","other",null],["Read",null,1]]' \
+    "$(jq -c '[.tools[] | [.name, .agent, .parent]]' "$work/usage.json")"
+  check "$name は、呼び出しの番号の元の文字列と、別の Claude への頼みを、暗号化せずに書かない" "0 0" \
+    "$(jq '[.tools[] | select(has("id") or has("caller"))] | length' "$work/usage.json") $(grep -c 秘密 "$work/usage.json")"
+  encrypt "$work/nested.json"
+  check "$name は、別の Claude が返した文章だけを、道具の結果から残す" '[null,"指摘なし","",null] 1 0' \
+    "$(jq -c .answers "$work/opened.json") $(jq '.replies[0].parent' "$work/opened.json") $(grep -c ファイルの中身 "$work/opened.json")"
   check "$name は、集める側が探す名前で残す" 1 "$(grep -cE '^          name: usage-(pr|issue)-\$\{\{' "$workflows/$name.yml")"
 done
 

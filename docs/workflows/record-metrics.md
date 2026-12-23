@@ -41,11 +41,14 @@ flowchart TD
 | --- | --- |
 | `name` | 道具の名前。`Read`、`Edit`、`Bash` など |
 | `command` | `Bash` のときだけ、コマンドの最初の1語。`git`、`gradlew` など |
+| `agent` | `Agent` のときだけ、呼び出した別の Claude の種類。`goldfish-review` など |
 | `subagent` | レビュー役など、呼び出された別の Claude が使ったか |
+| `parent` | 別の Claude が使ったとき、その Claude を呼び出した道具の番号（`tools` の何番目か。0 から） |
 | `status` | `ok`、`error`（失敗）、`denied`（許可されなかった）、`unknown`（結果が残っていない） |
 | `started_at`、`ended_at` | 使い始めと終わりの時刻 |
 
 - 名前とコマンドは、ワークフローに書いた一覧にあるものだけを残し、ほかは `other` にします。引数、ファイルの名前と中身、返答は、ここには残しません（次の「やり取りの文章の記録」）。
+- Langfuse では、別の Claude が使った道具と返答が、その Claude を呼び出した「Agent: goldfish-review」のような区間の下に並びます。`parent` がない古い記録は、ワークフローの名前の区間に直接並びます。
 - 1回の実行につき、最初の300回までを残します。
 - `tools` がない記録は、この項目を足す前のものです。Langfuse にも、道具の回数を 0 とは送りません。
 
@@ -58,6 +61,7 @@ Claude とのやり取りを、Langfuse でだけ読めます。GitHub には、
 | プロンプト | ワークフローの名前の区間の Input |
 | 最後の返答 | ワークフローの名前の区間の Output |
 | 途中の返答 | 「返答」の区間の Output |
+| 別の Claude が返した文章 | 「Agent」の区間の Output |
 | コマンドの全文、読み書きしたファイルの名前、検索の言葉、別の Claude への指示 | 道具の区間の Input |
 
 - ファイルの中身と、コマンドの出力は残しません。量が多く、秘密の値が混ざりやすいためです。
