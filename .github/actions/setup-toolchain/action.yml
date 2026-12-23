@@ -1,10 +1,18 @@
 name: Setup toolchain
-description: mise.toml に書かれたバージョンの JDK を入れる。devcontainer と同じ定義を使う
+description: mise.toml に書かれたバージョンの JDK を入れ、main で保存した Gradle 本体とライブラリを取り出す。JDK は devcontainer と同じ定義を使う
 
 inputs:
   cache:
     description: 入れた JDK をキャッシュに保存し、次から使うか。Claude が動くジョブでは "false" にする（Claude が書き換えた JDK を、ほかのワークフローが使わないようにするため）
     default: "true"
+
+outputs:
+  gradle-cache-key:
+    description: 今の Gradle の設定に対応するキャッシュの名前。gradle-cache.yml が保存に使う
+    value: ${{ steps.gradle.outputs.cache-primary-key }}
+  gradle-cache-hit:
+    description: 今の Gradle の設定と同じキャッシュがあったら "true"
+    value: ${{ steps.gradle.outputs.cache-hit }}
 
 runs:
   using: composite
@@ -16,3 +24,14 @@ runs:
       shell: bash
       run: |
         java -version 2>&1 | head -1
+    # 毎回ダウンロードすると、配布元（Maven Central）が「アクセスが多すぎる」（429）と断り、ビルドが失敗することがある。
+    # 保存は gradle-cache.yml だけが行う。Gradle の設定を変えた PR では、近いキャッシュを使い、足りない分だけをダウンロードする
+    - name: Gradle 本体とライブラリを、キャッシュから取り出す
+      id: gradle
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-${{ runner.os }}-${{ hashFiles('*.gradle.kts', 'gradle/**') }}
+        restore-keys: gradle-${{ runner.os }}-

@@ -12,7 +12,7 @@
 - [ ] CodeQL のアラートから Issue を作る仕組み（`codeql-issues.yml`、[infra-0018](adr/infra-0018-codeql-alert-issues.md)）を、GitHub 上で確認する
   - アラートができると Issue が1件でき、「Issue_確認待ち」が付くこと。その Issue に「Issue_Workflows実行依頼」を付けると、自動実装が PR を作れること
   - アラートが閉じると、Issue も閉じること。「完了」で閉じた Issue のアラートが開いたままなら、開き直すこと
-- [ ] CI の失敗を AI が直す仕組み（`ai-fix.yml`、[infra-0008](adr/infra-0008-ai-fix-ci-failure.md)）を、実際に CI が失敗した PR で動かし、直して push すること、上限とラベルが働くことを確認する
+- [ ] CI の失敗を AI が直す仕組み（`ai-fix.yml`、[infra-0008](adr/infra-0008-ai-fix-ci-failure.md)）を、実際に CI が失敗した PR で動かし、直して push すること、上限が働くことを確認する。Claude を始められなかったときに「PR_AI対応不可」が付くことは、#122 で確認済み
 - [ ] 「PR_確認待ち」ラベル（`pr-ready.yml`、[infra-0009](adr/infra-0009-pr-ready-label.md)）が、実際の PR で、CI と AI レビューと指摘への返信が終わった後に付き、push で外れることを確認する
   - 下書きを解除したとき、CI、AI レビュー、ラベルの順に動くこと
   - Dependabot の PR にも、AI レビューを待たずに付くこと（Dependabot が始めた CI の後の `workflow_run` で、ラベルを書き込めることを含む）
