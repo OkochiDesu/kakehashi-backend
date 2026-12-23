@@ -1,0 +1,187 @@
+{
+  "pr": 107,
+  "issue": null,
+  "made_by": "local",
+  "started_at": "2026-12-23T06:54:03Z",
+  "created_at": "2026-12-23T06:54:03Z",
+  "merged_at": "2026-12-23T07:57:24Z",
+  "human_findings": 0,
+  "human_questions": 0,
+  "ai_findings": 0,
+  "first_ci_passed": true,
+  "judged_human_review_needed": true,
+  "fix_pushes": 0,
+  "ai_questions": 0,
+  "manual_commits": 0,
+  "usage": [
+    {
+      "workflow": "ai-review",
+      "finished_at": "2026-12-23T06:57:56Z",
+      "run_id": 51270790787,
+      "version": "980acc77139b505add9e61abfb4df761ee64a29f",
+      "turns": 20,
+      "cost_usd": 0.4019104,
+      "duration_ms": 39833,
+      "models": [
+        "claude-haiku-5-5",
+        "claude-opus-5-6"
+      ],
+      "tools": [
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:17.528Z",
+          "ended_at": "2026-12-23T06:57:17.538Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:18.019Z",
+          "ended_at": "2026-12-23T06:57:18.025Z"
+        },
+        {
+          "name": "Glob",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:18.329Z",
+          "ended_at": "2026-12-23T06:57:18.338Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:18.712Z",
+          "ended_at": "2026-12-23T06:57:18.718Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:19.959Z",
+          "ended_at": "2026-12-23T06:57:19.970Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:20.533Z",
+          "ended_at": "2026-12-23T06:57:20.540Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:21.275Z",
+          "ended_at": "2026-12-23T06:57:21.281Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:21.872Z",
+          "ended_at": "2026-12-23T06:57:21.879Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:22.351Z",
+          "ended_at": "2026-12-23T06:57:22.357Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:22.919Z",
+          "ended_at": "2026-12-23T06:57:22.925Z"
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:24.032Z",
+          "ended_at": "2026-12-23T06:57:24.044Z"
+        },
+        {
+          "name": "Glob",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:24.264Z",
+          "ended_at": "2026-12-23T06:57:24.272Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:45.482Z",
+          "ended_at": "2026-12-23T06:57:45.490Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:46.055Z",
+          "ended_at": "2026-12-23T06:57:46.062Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:46.581Z",
+          "ended_at": "2026-12-23T06:57:46.589Z"
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:47.156Z",
+          "ended_at": "2026-12-23T06:57:47.164Z"
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:48.104Z",
+          "ended_at": "2026-12-23T06:57:48.115Z"
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:49.071Z",
+          "ended_at": "2026-12-23T06:57:49.083Z"
+        },
+        {
+          "name": "StructuredOutput",
+          "command": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-23T06:57:56.199Z",
+          "ended_at": "2026-12-23T06:57:56.202Z"
+        }
+      ]
+    }
+  ],
+  "hours": 1.1,
+  "cost_usd": 0.4019104
+}
