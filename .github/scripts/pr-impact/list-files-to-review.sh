@@ -2,25 +2,22 @@
 # PR が変えたファイルのうち、人間が確かめる必要があるものを出す。
 #
 # 目的
-#   影響の小さい PR は、将来、人間が見ずにマージする。どのファイルなら任せてよいかを1か所で決め、
-#   AI レビューを動かすか（select-pr.sh）、ラベルを付けるか（update-pr-ready.sh、update-impact-label.sh）の判断が食い違わないようにする。
+#   影響の小さい PR は、人間が見ずにマージする。どのファイルなら任せてよいかを1か所で決め、
+#   AI レビューを動かすか（select-pr.sh）、ラベルを付けるか（update-pr-ready.sh）、マージしてよいか（check-review-needed.sh）の判断が食い違わないようにする。
 #
 # 全体の流れ
 #
 #   きっかけ: 上の3つのスクリプト
 #     1. PR が変えたファイルを読む
-#     2. 次の2つ以外を選ぶ
-#          - 文書の追加と変更（docs/ の .md、README.md、SECURITY.md）。
-#            AI が従うルール（docs/rules/）と設計判断（docs/adr/）は除く
-#          - テストの追加（src/test/ の新しい .kt）。今あるテストの変更は、確かめる内容が弱くなることがあるので除く
-#   結果: 人間が確かめるファイルのパスを、1行に1つずつ書く。1つもなければ何も書かない。読み取れなければ終了コード 1
+#     2. 影響レベルが中か大のものを選ぶ                   … files-to-review.jq
+#   結果: 人間が確かめるファイルを、1行に1つずつ「<レベル> <パス>」の形で書く。1つもなければ何も書かない。読み取れなければ終了コード 1
 #
 # 使い方: bash .github/scripts/pr-impact/list-files-to-review.sh <PR の番号>
 # 使う環境変数: GH_TOKEN、GH_REPO
 #
 # 前提
 #   - 消したファイルと、名前を変えたファイルは、種類によらず人間が確かめる
-#   - 理由は docs/adr/infra-0023-pr-impact.md
+#   - レベルの分け方は docs/workflows/pr-impact.md、理由は docs/adr/infra-0026-auto-merge.md
 set -euo pipefail
 
 files=$(gh api --paginate "repos/${GH_REPO}/pulls/$1/files?per_page=100" | jq -s '[add[]? | {filename, status}]')

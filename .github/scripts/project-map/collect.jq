@@ -127,7 +127,8 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
 | ($workflows | map(.yaml | tostring | found("secrets\\.([A-Z_]+)")) | add // [] | unique) as $secrets
 | ([$files[].text | scan("PostgreSQLContainer\\(\"([^\"]+)")[0]] | unique) as $databases
 | ([$extra.nodes[] | if .id == "main-rule" and $ruleset then
-        ([$ruleset.rules[] | select(.type == "pull_request") | .parameters] | first) as $pr
+        ([$ruleset.rules[] | select(.type == "pull_request") | .parameters]
+          | {required_approving_review_count: (map(.required_approving_review_count) | max), required_review_thread_resolution: any(.[]; .required_review_thread_resolution)}) as $pr
         | .facts = [["必須の検査", ([$ruleset.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | join("、"))],
                     ["必要な承認", "\($pr.required_approving_review_count // 0)人"],
                     ["指摘の解決", (if $pr.required_review_thread_resolution then "すべて解決するまでマージできない" else "求めない" end)]]

@@ -31,6 +31,7 @@
 | [infra-0023](infra-0023-pr-impact.md) | 人間の確認が要るかどうかを、変えたファイルの種類と AI レビューの結果で判定し、ラベルで残す | 承認 |
 | [infra-0024](infra-0024-review-accuracy.md) | AI レビューの指示やモデルを変えるときは、答えの分かっている過去の PR をレビューさせて比べる | 承認 |
 | [infra-0025](infra-0025-daily-improve.md) | 毎日1回、AI が直すところを1つ選び、人間のラベルなしで PR まで作る | 承認 |
+| [infra-0026](infra-0026-auto-merge.md) | 影響の小さい PR は、マージ専用の GitHub App が、人間の承認なしでマージする | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 | [impl-0002](impl-0002-archunit.md) | コードの構造の規則を ArchUnit のテストで確かめる | 承認 |
 

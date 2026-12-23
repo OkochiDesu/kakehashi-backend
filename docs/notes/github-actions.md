@@ -47,7 +47,7 @@ uses: <作者>/<リポジトリの名前>@<40桁のコミット ID> # v4.0.0
 
 ## main の保護
 
-Settings > Rules > Rulesets の「main の保護」で設定しています。
+Settings > Rules > Rulesets で設定しています。自動マージの[準備](../workflows/auto-merge.md#準備)をすると、「main の保護」と「人間の承認」の2つに分かれます。
 
 - PR を通さない変更、強制 push、削除を禁止する
 - マージには、1人の承認、すべての指摘の解決、CI（`ci.yml` の `check` ジョブ）と、人間の作業の検査（`human-tasks.yml` の `human-tasks` ジョブ）の成功が必要
@@ -55,9 +55,11 @@ Settings > Rules > Rulesets の「main の保護」で設定しています。
 
 Claude の PR は bot が作るので、この例外を使わず、承認してからマージします。
 
+影響の小さい PR だけは、マージ専用の App `kakehashi-merger` が承認なしでマージします。飛ばせるのは「人間の承認」だけで、CI の成功と指摘の解決は飛ばせません。
+
 ## Environment の作り方
 
-リポジトリの Settings > Environments で、次の4つを作ります。どれも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
+リポジトリの Settings > Environments で、次の5つを作ります。どれも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
 
 | Environment | シークレット | 使うジョブ |
 | --- | --- | --- |
@@ -65,8 +67,9 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 | `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App `kakehashi-ai` の `.pem` の中身すべて） | push、PR の作成、返信をする、`ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` の `publish` |
 | `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY`（GitHub App `kakehashi-reviewer` の `.pem` の中身すべて） | PR に指摘を書く、`ai-review.yml` の `publish` |
 | `langfuse` | `LANGFUSE_SECRET_KEY`（Langfuse のプロジェクトの API キーのうち、`sk-lf-` で始まる秘密の鍵）、`TRANSCRIPT_PRIVATE_KEY`（下の「やり取りの文章を開く鍵」） | 評価の数字と、やり取りの文章を送る、`record-metrics.yml` の `send` |
+| `auto-merge` | `KAKEHASHI_MERGER_PRIVATE_KEY`（GitHub App `kakehashi-merger` の `.pem` の中身すべて） | 影響の小さい PR をマージする、`pr-ready.yml` の `merge` |
 
-`langfuse` には、変数（Environment variables）`LANGFUSE_PROJECT_ID` も登録します。Langfuse の画面の URL の `/project/` の後ろにある、プロジェクトの ID です。
+`langfuse` には、変数（Environment variables）`LANGFUSE_PROJECT_ID` も登録します。Langfuse の画面の URL の `/project/` の後ろにある、プロジェクトの ID です。`auto-merge` には、変数 `KAKEHASHI_MERGER_CLIENT_ID`（App の Client ID）を登録します。
 
 ほかに `github-pages` があります。Settings > Pages の「Source」を「GitHub Actions」にすると GitHub が作るもので、`project-map.yml` の `deploy` ジョブが使います。シークレットは登録しません。
 
