@@ -84,7 +84,7 @@ h2 { font-size: 24px; line-height: 1.35; }
 dt { color: var(--soft); }
 .impact { margin-top: 16px; font-weight: 700; }
 
-/* つながりの図。左から、きっかけ、呼び出し元、選んだ部品、使うもの */
+/* つながりの図。左から、きっかけ、呼び出し元、選んだ部品、使っているもの */
 #deps { position: relative; display: flex; gap: 36px; margin-top: 6px; padding: 16px; border-radius: 6px; background: var(--ground); overflow-x: auto; }
 #deps svg { position: absolute; left: 0; top: 0; pointer-events: none; }
 #deps path { fill: none; stroke: var(--soft); stroke-width: 1.5; opacity: .6; }
@@ -117,6 +117,7 @@ footer { padding: 20px 16px 40px; color: var(--soft); font-size: 13px; text-alig
   #lanes { display: block; } #lanes svg, .lane { display: none; }
   .step { margin: 0 0 18px; padding: 12px 14px; border-width: 0 0 0 6px; border-radius: 0; background: var(--tint); font-size: 15px; }
   .step:not(:last-child)::after { content: ""; position: absolute; left: 20px; bottom: -14px; border: 7px solid transparent; border-top: 9px solid var(--soft); border-bottom: 0; }
+  .step.or { margin-bottom: 40px; } .step.or:not(:last-child)::after { content: "または"; bottom: -32px; border: 0; color: var(--soft); font-size: 13px; }
   .step .who { display: block; color: var(--who); font-size: 13px; font-weight: 700; }
   .step button { min-height: 32px; font-size: 14px; }
   #parts { grid-template-columns: 230px minmax(0, 1fr); gap: 0 20px; }
@@ -138,8 +139,8 @@ footer { padding: 20px 16px 40px; color: var(--soft); font-size: 13px; text-alig
 <body>
 <header>
   <h1>kakehashi-backend の地図</h1>
-  <p class="lead">人間が頼み、GitHub の自動処理と Claude が作業を進め、最後に人間が確かめてマージします。</p>
-  <p class="lead">部品を直すときは、<a href="#parts">部品のつながり</a>で、どこから呼ばれているかを確かめられます。</p>
+  <p class="lead">人間が作業を依頼すると、GitHub の自動処理と Claude が実装とレビューを進めます。最後に人間が確認してマージします。</p>
+  <p class="lead">部品を直すときは、<a href="#parts">部品のつながり</a>で、どこから呼ばれているかを確認できます。</p>
 </header>
 <main>
   <section id="flow" aria-label="仕事の流れ">
@@ -185,22 +186,25 @@ else {
   function showRoute(r) {
     [...$('routes').children].forEach((b, i) => b.setAttribute('aria-pressed', data.routes[i] === r));
     const steps = el('ol'); steps.id = 'steps';
+    let col = 1;
     r.steps.forEach((s, i) => {
-      const lane = laneOf(s), li = el('li', 'step ' + lane);
-      li.style.gridArea = `${names.indexOf(lane) + 1} / ${i + 2}`;
+      // parallel の手順は、前の手順と同じ列に置く。どちらからでも次の手順に進む
+      if (!s.parallel) col++;
+      const lane = laneOf(s), li = el('li', 'step ' + lane + (r.steps[i + 1]?.parallel ? ' or' : ''));
+      li.style.gridArea = `${names.indexOf(lane) + 1} / ${col}`;
       add(steps, add(li, el('span', 'who', lanes[lane]), el('div', '', s.text), button('', soft(byId.get(s.at).label), () => select(s.at, true))));
     });
-    $('lanes').style.setProperty('--n', r.steps.length);
+    $('lanes').style.setProperty('--n', col - 1);
     $('lanes').replaceChildren(...names.map((n, i) => { const d = add(el('div', 'lane ' + n), el('span', '', lanes[n])); d.style.gridRow = i + 1; return d; }), svg, steps);
     draw();
   }
   // 同じ段ならまっすぐ、違う段なら次の列の真上か真下まで進んでから曲がる
   function draw() {
     const base = $('lanes').getBoundingClientRect();
-    const box = [...document.querySelectorAll('.step')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top, x: (r.left + r.right) / 2 - base.left, y: (r.top + r.bottom) / 2 - base.top, row: e.style.gridRowStart }; });
+    const box = [...document.querySelectorAll('.step')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top, x: (r.left + r.right) / 2 - base.left, y: (r.top + r.bottom) / 2 - base.top, row: e.style.gridRowStart, col: +e.style.gridColumnStart }; });
     svg.innerHTML = '<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>';
-    box.slice(1).forEach((q, i) => {
-      const p = box[i], path = document.createElementNS(NS, 'path'), dir = q.y > p.y ? 1 : -1, c = 16;
+    box.flatMap(p => box.filter(q => q.col === p.col + 1).map(q => [p, q])).forEach(([p, q]) => {
+      const path = document.createElementNS(NS, 'path'), dir = q.y > p.y ? 1 : -1, c = 16;
       path.setAttribute('d', p.row === q.row ? `M${p.r} ${p.y}H${q.l - 1}` : `M${p.r} ${p.y}H${q.x - c}Q${q.x} ${p.y} ${q.x} ${p.y + c * dir}V${dir > 0 ? q.t - 1 : q.b + 1}`);
       path.setAttribute('style', 'fill:none;stroke:var(--ink);stroke-width:2.5'); path.setAttribute('marker-end', 'url(#tip)'); svg.append(path);
     });
@@ -210,11 +214,11 @@ else {
 
   // 2. 部品の一覧。決まった並びにない区画の中のグループも、後ろに並べる
   const regions = {
-    app: 'アプリケーション', 'wf-ai': 'Claude が動くワークフロー', github: 'GitHub の設定ときっかけ', 'wf-check': 'PR を検査するワークフロー',
-    'wf-state': '状態をそろえる・知らせるワークフロー', scripts: 'ワークフローが呼ぶシェル', claude: 'Claude Code の設定', env: '開発環境', docs: '文書'
+    app: 'アプリケーション', 'wf-ai': 'Claude が動くワークフロー', github: 'GitHub の設定とイベント', 'wf-check': 'PR を検査するワークフロー',
+    'wf-state': '状態の更新・通知・記録のワークフロー', scripts: 'ワークフローが呼ぶスクリプト', claude: 'Claude Code の設定', env: '開発環境', docs: '文書'
   };
-  const groups = { github: ['人間', 'きっかけ', '守り', '鍵と名前', 'ひな形と一覧'], claude: ['動く場所', '決まり', '道具'],
-    app: ['設計', ...data.layers, '動くもの', '確かめるもの', '組み立て'] };
+  const groups = { github: ['人間', 'イベント', '保護と検査', '鍵・変数・bot', 'テンプレートと定義'], claude: ['実行場所', 'ルールと設定', 'スキル・hook など'],
+    app: ['設計', ...data.layers, 'アプリ本体', 'テスト', 'ビルド'] };
   const parts = new Map(); let current = null;
   function list(nodes, detail) {
     return add(el('ul'), ...nodes.map(n => {
@@ -282,7 +286,7 @@ else {
     const sort = (keys, near, other) => { const rank = k => { const at = wires.filter(w => w[near] === k).map(w => columns.flatMap(c => c.keys).indexOf(w[other])).filter(i => i >= 0); return at.reduce((a, b) => a + b, 0) / (at.length || 1); }; return keys.map(k => [rank(k), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); };
     for (let n = 1, k; (k = level(before, n)).length; n++) columns.unshift({ title: n === 1 ? '呼び出し元' : 'その呼び出し元', keys: sort(k, 'a', 'b') });
     if (start.size) columns.unshift({ title: 'きっかけ', keys: sort([...start].map(k => 'start ' + k), 'a', 'b') });
-    for (let n = 1, k; (k = level(after, n)).length; n++) columns.push({ title: n === 1 ? '使うもの、動かすもの' : 'その先で使うもの', keys: sort(k, 'b', 'a') });
+    for (let n = 1, k; (k = level(after, n)).length; n++) columns.push({ title: n === 1 ? '使っているもの' : 'その先で使っているもの', keys: sort(k, 'b', 'a') });
     return { columns, wires, flows: [...before.keys()].filter(isFlow) };
   }
   let redraw = () => {};
@@ -326,13 +330,13 @@ else {
     const refs = n.refs || [], from = new Set(callers.map(e => byId.get(e.from).path)), own = n.tests || [];
     const tested = [...new Set([...own, ...refs.filter(r => r.kind === 'test').map(r => r.path)])];
     const others = refs.filter(r => r.kind !== 'test' && !(r.kind === 'code' && from.has(r.path)));
-    const left = add(el('div'), ...uses(isFlow(n.id) ? 'これを動かすもの' : '呼び出している場所', callers, 'from'),
-      ...section('一緒に確かめる試験', tested.map(t => add(el('li'), file(t, t.split('/').pop()), own.includes(t) ? '' : el('span', 'note', '（名前が出てくる）')))));
+    const left = add(el('div'), ...uses(isFlow(n.id) ? '起動のきっかけ' : '呼び出している場所', callers, 'from'),
+      ...section('関連するテスト', tested.map(t => add(el('li'), file(t, t.split('/').pop()), own.includes(t) ? '' : el('span', 'note', '（名前が出てくる）')))));
     if (others.length) {
       const more = add(el('details'), el('summary', '', `${others.length}行を見る`), ...others.map(quote)); more.open = others.length <= 6;
       add(left, el('h3', '', 'ほかに名前が書かれている場所'), el('p', 'note', 'コメントや文書です。「変えるときは一緒に直す」と書いてあることがあります。'), more);
     }
-    const right = add(el('div'), ...uses('これが使うもの、動かすもの', outOf(n.id), 'to'));
+    const right = add(el('div'), ...uses('使っているもの', outOf(n.id), 'to'));
     if (n.facts?.length) add(right, add(el('dl'), ...n.facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', v)])));
     for (const s of n.sections || []) {
       const box = el('div', s.title === '目的' ? '' : 'steps');

@@ -60,9 +60,10 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   check "このリポジトリの地図を作れる" 0 0
   w=.github/workflows s=.github/scripts
   check "ワークフローから、呼び出すシェルへ、ジョブの名前付きで矢印を引く" select "$(edge "$real" $w/ai-fix.yml $s/ai-fix/select-findings.sh)"
-  check "workflow_run を、ワークフローの間の矢印にする" "動いたことを知らせる" "$(edge "$real" $w/ci.yml $w/ai-review.yml)"
-  check "repository_dispatch を、ワークフローの間の矢印にする" "頼む" "$(edge "$real" $w/pr-conflict-scan.yml $w/ai-resolve-conflict.yml)"
-  check "マージに必須の検査へ、main の保護から矢印を引く" "成功を求める" "$(edge "$real" main-rule $w/ci.yml)"
+  check "workflow_run を、ワークフローの間の矢印にする" "実行後に起動" "$(edge "$real" $w/ci.yml $w/ai-review.yml)"
+  check "開始時に動く workflow_run（types が requested だけ）は、ラベルを分ける" "開始時に起動" "$(edge "$real" $w/ci.yml $w/pr-conflict-scan.yml)"
+  check "repository_dispatch を、ワークフローの間の矢印にする" "依頼" "$(edge "$real" $w/pr-conflict-scan.yml $w/ai-resolve-conflict.yml)"
+  check "マージに必須の検査へ、main の保護から矢印を引く" "成功が必須" "$(edge "$real" main-rule $w/ci.yml)"
   check "同じフォルダのシェルを、名前だけで呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/ai-implement/confirm-start.sh $s/ai-implement/set-status.sh)"
   check "ほかのフォルダのシェルを呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/codeql-issues/sync-issues.sh $s/ai-implement/set-status.sh)"
   check "sh ではない道具（awk、jq）にも、矢印を引く" "使う 使う" "$(edge "$real" .claude/hooks/require-gh-ai.sh .claude/hooks/strip-text.awk) $(edge "$real" $s/project-map/build-map.sh $s/project-map/collect.jq)"
@@ -152,6 +153,19 @@ for add in '{}' '{"lane":"human"}' '{"lane":"auto"}' '{"lane":"claude"}'; do
   if build lane; then status=0; else status=1; fi
   check "担当（lane）が正しいか、なければ、地図を作る: $add" 0 "$status"
 done
+
+parallel() { # parallel <1つ目の手順に足す項目> <2つ目の手順に足す項目>
+  jq -nc --argjson a "$1" --argjson b "$2" '[{title: "枝分かれ", steps: [{at: "build.gradle.kts", text: "1"} + $a, {at: "build.gradle.kts", text: "2"} + $b]}]'
+}
+extra "$undecided" '[]' '[]' "$(parallel '{"lane":"human"}' '{"lane":"claude","parallel":true}')"
+if build parallel; then status=0; else status=1; fi
+check "担当が違えば、前の手順と同じ列に置ける（parallel）" 0 "$status"
+extra "$undecided" '[]' '[]' "$(parallel '{}' '{"parallel":true}')"
+if build parallel; then status=0; else status=1; fi
+check "同じ列の手順の担当が同じなら、失敗して流れの題名と直すファイルを出す" "1 1" "$status $(grep -c "枝分かれ.*docs/map/extra.json" "$work/out")"
+extra "$undecided" '[]' '[]' "$(parallel '{"parallel":true}' '{}')"
+if build parallel; then status=0; else status=1; fi
+check "最初の手順に parallel があれば、失敗する" 1 "$status"
 
 if [ "$failures" -gt 0 ]; then
   echo "${failures} 件が期待と違います"
