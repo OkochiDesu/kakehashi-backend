@@ -17,6 +17,8 @@
 # 前提
 #   - 一時フォルダの中だけで動き、GitHub には何も書き込まない
 set -u
+# 「指摘 | post」の post をサブシェルで動かさない。サブシェルでは、check が数えた失敗が消え、最後に成功で終わってしまうため
+shopt -s lastpipe
 
 scripts=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
@@ -33,7 +35,9 @@ check() { # check <説明> <期待> <実際>
   if [ "$2" = "$3" ]; then echo "OK  $1"; else echo "NG  $1（期待: $2、実際: $3）"; failures=$((failures + 1)); fi
 }
 
-# 偽の gh。$WORK のファイルを応答として返し、書き込みの内容は $WORK/posted.json に残す
+# 偽の gh。$WORK のファイルを応答として返す。
+# レビューの書き込みは、下書きを posted.json、ファイル全体へのコメントを threads.jsonl、送信を submitted.jsonl、順番を calls に残す。
+# FAIL に draft、thread、thread-null、submit のどれかを入れると、その書き込みに失敗する
 cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
@@ -41,7 +45,18 @@ case "$*" in
   "pr view"*--jq*) jq -r .headRefOid "$WORK/pr.json" ;;
   "pr view"*) cat "$WORK/pr.json" ;;
   "issue view"*) echo '{"number":5,"title":"依頼","body":"依頼の本文"}' ;;
-  "api --method POST"*) while [ "$1" != --input ]; do shift; done; cp "$2" "$WORK/posted.json" ;;
+  "api --method POST repos/o/r/pulls/7/reviews --input "*)
+    echo draft >> "$WORK/calls"; [ "$FAIL" != draft ] || exit 1
+    cp "$6" "$WORK/posted.json"; echo '{"id":31,"node_id":"PRR_31"}' ;;
+  "api graphql --input "*)
+    echo thread >> "$WORK/calls"; [ "$FAIL" != thread ] || exit 1
+    if [ "$FAIL" = thread-null ]; then echo '{"data":{"addPullRequestReviewThread":{"thread":null}}}'; exit; fi
+    jq -c . "$4" >> "$WORK/threads.jsonl"; echo '{"data":{"addPullRequestReviewThread":{"thread":{"id":"PRRT_1"}}}}' ;;
+  "api --method POST repos/o/r/pulls/7/reviews/31/events --input "*)
+    echo submit >> "$WORK/calls"; [ "$FAIL" != submit ] || exit 1
+    jq -c . "$6" >> "$WORK/submitted.jsonl" ;;
+  "api --method DELETE repos/o/r/pulls/7/reviews/"*) echo "delete:${4##*/}" >> "$WORK/calls" ;;
+  *"/pulls/7/files?"*) echo '[{"filename":"日本語.txt"},{"filename":"image.png"},{"filename":"new.txt","status":"renamed","previous_filename":"old.txt","patch":"@@ -5,2 +5,2 @@\n e\n-f\n+F"}]' ;;
   *"/reviews?"*) cat "$WORK/reviews.json" ;;
   *"/issues/7/comments?"*) if [ -f "$WORK/issue-comments.json" ]; then cat "$WORK/issue-comments.json"; else echo "[]"; fi ;;
   *"/comments?"*) cat "$WORK/comments.json" ;;
@@ -131,24 +146,54 @@ HEAD_SHA="$second" bash "$scripts/collect-pr.sh" > /dev/null 2>&1
 check "前の版が残っていなくても続ける" "0/なし" "$?/$([ -e .ai/review/since-last-review.diff ] && echo あり || echo なし)"
 
 echo "--- コメントを書く"
-finding() { # finding <行> [問題] [影響の種類]
-  jq -n --argjson line "$1" --arg body "${2:-本文}" --arg impact "${3:-主な機能の停止}" \
-    '{path: "日本語.txt", line: $line, impact: $impact, title: "題\($line)", problem: $body, scenario: "場面", fix: "直す", targets: ["a.txt: 変える", "b.txt: 試す"], done: ["0 になる"]}'
+finding() { # finding <行> [問題] [影響の種類] [ファイル]
+  jq -n --argjson line "$1" --arg body "${2:-本文}" --arg impact "${3:-主な機能の停止}" --arg path "${4:-日本語.txt}" \
+    '{path: $path, line: $line, impact: $impact, title: "題\($line)", problem: $body, scenario: "場面", fix: "直す", targets: ["a.txt: 変える", "b.txt: 試す"], done: ["0 になる"]}'
 }
 post() { # post <説明> <期待する終了コード> : 標準入力の指摘を書き込む
   jq -s '{summary: "まとめ", findings: .}' > "$work/tmp/handoff/review.json"
-  rm -f "$work/posted.json"
+  rm -f "$work/posted.json" "$work/threads.jsonl" "$work/submitted.jsonl" "$work/calls"
   local round="${ROUND:-1}"
-  HEAD_SHA=new ROUND="$round" TOTAL="${TOTAL:-$round}" MANUAL="${MANUAL:-false}" bash "$scripts/post-review.sh" > "$work/out" 2>&1
+  HEAD_SHA=new ROUND="$round" TOTAL="${TOTAL:-$round}" MANUAL="${MANUAL:-false}" FAIL="${FAIL:-}" bash "$scripts/post-review.sh" > "$work/out" 2>&1
   check "$1" "$2" "$?"
 }
 posted() { jq -r "$1" "$work/posted.json" 2> /dev/null || echo なし; }
-pr
-{ finding 2; finding 3; finding 99; } | post "差分にある行とない行が混ざっていても書き込む" 0
+threads() { if [ -e "$work/threads.jsonl" ]; then jq -rs "$1" "$work/threads.jsonl"; else echo なし; fi; }
+submitted() { if [ -e "$work/submitted.jsonl" ]; then jq -rs "$1" "$work/submitted.jsonl"; else echo なし; fi; }
+calls() { paste -sd' ' "$work/calls"; }
+pr; reviews
+{ finding 2; finding 3; finding 99; finding 5 本文 主な機能の停止 image.png; finding 7 本文 主な機能の停止 other.txt; } | post "差分にある行とない行が混ざっていても書き込む" 0
 check "差分にある行だけを、行へのコメントにする" "2,3" "$(posted '[.comments[].line] | map(tostring) | join(",")')"
-check "差分にない行への指摘は、本文に書く" true "$(posted '.body | contains("日本語.txt:99")')"
-check "承認ではなく、コメントとして書く" "COMMENT/new" "$(posted '.event + "/" + .commit_id')"
+check "変更したファイルの差分にない行への指摘は、ファイル全体へのコメントにし、行番号を書く" '日本語.txt/`日本語.txt:99`,image.png/`image.png:5`' "$(threads 'map(.variables | .path + "/" + (.body | split("\n")[0])) | join(",")')"
+check "ファイル全体へのコメントを、作った下書きに足す" "2/PRR_31" "$(threads '"\(map(select(.query | contains("subjectType: FILE"))) | length)/\(map(.variables.review) | unique | join(","))"')"
+check "ファイル全体へのコメントにも、重大度と問題を書く" true "$(threads '.[0].variables.body | contains("### High（高）: 題99") and contains("**問題**\n\n本文")')"
+check "変更していないファイルへの指摘だけを、本文に書く" '1/`other.txt:7`' "$(posted '.body | split("### 差分にない行への指摘\n\n") | "\(length - 1)/\(.[1])"' | head -n 1)"
+check "ほかの指摘は、本文に書き写さない" false "$(posted '.body | contains("日本語.txt:") or contains("image.png:")')"
+check "まとめの件数には、すべての場所の指摘を数える" "## AI レビュー（1回目）: 指摘 5件" "$(posted '.body | split("\n")[0]')"
+check "event のない下書きを作り、コメントを足してから、1回だけ送信する" "null/new/draft thread thread submit" "$(posted '"\(.event)/\(.commit_id)"')/$(calls)"
+check "承認ではなく、コメントとして、下書きと同じ本文で送信する" "COMMENT/true" "$(submitted '.[0].event')/$([ "$(submitted '.[0].body')" = "$(posted .body)" ] && echo true || echo false)"
 check "1回目には、終わりの案内を書かない" false "$(posted '.body | contains("これで終わりです")')"
+finding 99 | post "変更したファイルの、差分にない行への指摘だけでも書き込む" 0
+check "本文に「差分にない行への指摘」の見出しを出さない" "false/draft thread submit" "$(posted '.body | contains("### 差分にない行への指摘")')/$(calls)"
+finding 2 | post "差分にある行への指摘だけでも書き込む" 0
+check "行へのコメントだけを書き、1回だけ送信する" "1/false/draft submit" "$(posted '"\(.comments | length)/\(.body | contains("### 差分にない行への指摘"))"')/$(calls)"
+for step in thread thread-null submit; do
+  finding 99 | FAIL=$step post "書き込みに失敗したら止める（$step）" 1
+  check "下書きを削除し、送信しない（$step）" "なし/delete:31" "$(submitted length)/$(tail -n 1 "$work/calls")"
+done
+finding 99 | FAIL=draft post "下書きを作れなければ止める" 1
+check "下書きがなければ、何も削除しない" draft "$(calls)"
+cp "$work/tmp/handoff/changes.diff" "$work/changes.bak"
+# collect-pr.sh の差分では、名前を変えたファイルは、すべての行が追加になる
+printf 'diff --git a/new.txt b/new.txt\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,6 @@\n+a\n+b\n+c\n+d\n+e\n+F\n' >> "$work/tmp/handoff/changes.diff"
+{ finding 2; finding 1 本文 主な機能の停止 new.txt; finding 6 本文 主な機能の停止 new.txt; finding 1 本文 主な機能の停止 old.txt; } | post "名前を変えたファイルへの指摘も書き込む" 0
+check "GitHub の差分にある行だけを、行へのコメントにする" "日本語.txt:2,new.txt:6" "$(posted '[.comments[] | "\(.path):\(.line)"] | join(",")')"
+check "変えていない行への指摘はファイル全体へのコメントにし、前の名前への指摘は本文に書く" "new.txt/true" "$(threads 'map(.variables.path) | join(",")')/$(posted '.body | contains("`old.txt:1`")')"
+mv "$work/changes.bak" "$work/tmp/handoff/changes.diff"
+jq '. + [{id: 30, state: "PENDING", user: {login: "kakehashi-reviewer[bot]"}}]' "$work/reviews.json" > "$work/r.json" && mv "$work/r.json" "$work/reviews.json"
+finding 2 | post "前の実行の下書きが残っていても書き込む" 0
+check "残っていた下書きだけを、先に削除する" "delete:30 draft submit" "$(calls)"
+reviews
 { finding 3 x ルール違反; finding 2 x 条件付きの誤動作; finding 3 x 確認のすり抜け; } | post "重大度が混ざっていても書き込む" 0
 check "重大度の高い順に並べ、見出しに書く" "### High（高）: 題3,### Medium（中）: 題2,### Low（低）: 題3" "$(posted '[.comments[].body | split("\n")[0]] | join(",")')"
 check "まとめに、重大度ごとの件数を書く" "| High（高） | 1 | 題3 |,| Medium（中） | 1 | 題2 |,| Low（低） | 1 | 題3 |" "$(posted .body | grep -E '^\| (High|Medium|Low)' | paste -sd,)"
@@ -161,17 +206,19 @@ missing=$(while IFS= read -r impact; do grep -qF "| $impact |" "$scripts/../../.
 check "説明の表にも、すべての種類がある" "" "$missing"
 : | ROUND=2 TOTAL=3 post "指摘がなくても書き込む" 0
 check "自動のレビューの見出しにも、手動を含めた通しの番号を書く" "## AI レビュー（3回目）: 指摘なし" "$(posted '.body | split("\n")[0]')"
+check "指摘がなければ、コメントを付けずに、1回だけ送信する" "0/draft submit" "$(posted '.comments | length')/$(calls)"
 check "指摘なしと、自動レビューの終わりを知らせる" true "$(posted '.body | contains("指摘なし") and contains("これで終わりです")')"
 : | ROUND=2 TOTAL=3 MANUAL=true post "手動の実行の結果を書き込む" 0
 check "通しの番号と、手動の実行と分かる見出しと MANUAL_MARKER を書き、終わりの案内は書かない" "## AI レビュー（3回目、手動の実行）: 指摘なし/true/false" "$(posted '(.body | split("\n")[0]) + "/" + (.body | contains(env.MANUAL_MARKER) | tostring) + "/" + (.body | contains("これで終わりです") | tostring)')"
 for i in $(seq 12); do finding 2 "$i"; done | post "12件" 0
+check "指摘が何件でも、送信は1回だけにする" "draft submit" "$(calls)"
 check "10件で止め、残りがあることを知らせる" "10/true" "$(posted '(.comments | length | tostring) + "/" + (.body | contains("10件を超えた") | tostring)')"
 finding 2 '@someone が actions/checkout@v7 を使う' | post "@ を含む指摘" 0
 check "人への通知だけを止め、版の書き方は変えない" "true/true" "$(posted '.comments[0].body | (contains("@someone") | not | tostring) + "/" + (contains("checkout@v7") | tostring)')"
 finding 2 "$fake_token" | post "トークンの形があれば止める" 1
-check "止めたときは、何も書き込まない" なし "$([ -e "$work/posted.json" ] && echo あり || echo なし)"
+check "止めたときは、何も書き込まない" なし "$([ -e "$work/calls" ] && echo あり || echo なし)"
 pr '.headRefOid = "newer"'; finding 2 | post "新しい push があれば、書かずに終わる" 0
-check "古い版の指摘は書き込まない" なし "$([ -e "$work/posted.json" ] && echo あり || echo なし)"
+check "古い版の指摘は書き込まない" なし "$([ -e "$work/calls" ] && echo あり || echo なし)"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi

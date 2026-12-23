@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | [select-pr.sh](ai-review/select-pr.sh) | `select` | 対象の PR と、レビューする必要があるかを調べる |
 | [collect-pr.sh](ai-review/collect-pr.sh) | `review`（Claude が動く前） | 差分、依頼、前の指摘をファイルにまとめる |
-| [post-review.sh](ai-review/post-review.sh) | `publish` | 指摘を、差分の行へのコメントとして書く。承認はしない |
+| [post-review.sh](ai-review/post-review.sh) | `publish` | 指摘を、差分の行か、ファイル全体へのコメントとして書く。変更していないファイルへの指摘は、レビューの本文に書く。承認はしない |
 | [test-ai-review.sh](ai-review/tests/test-ai-review.sh) | なし（CI と手元で実行する） | 上の3つを試す |
 
 ## ai-fix/
