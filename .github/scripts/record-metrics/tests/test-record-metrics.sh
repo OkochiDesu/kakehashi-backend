@@ -36,8 +36,9 @@ cat > "$work/bin/gh" <<'GH'
 case "$*" in
   "api graphql"*) echo "$*" > "$WORK/search"; jq -c '{data: {search: {nodes: .}}}' "$WORK/prs.json" ;;
   *"/ci.yml/runs?"*) cat "$WORK/ci.json" ;;
+  *"/attempts/1 "*) echo "$*" >> "$WORK/attempts"; echo failure ;;
   *"/artifacts?name=usage-pr-7&"*) echo 71 ;;
-  *"/artifacts?name=usage-issue-5&"*) echo 51 ;;
+  *"/artifacts?name=usage-issue-5&"*) [ -e "$WORK/51.zip" ] && echo 51 || true ;;
   *"/artifacts?name="*) ;;
   *"/artifacts/71/zip") cat "$WORK/71.zip" ;;
   *"/artifacts/51/zip") cat "$WORK/51.zip" ;;
@@ -101,8 +102,8 @@ jq -n '
       ([c("kakehashi-reviewer"; "AI の指摘2"), c("kakehashi-ai"; "対応しました（abc1234）。"), c("owner"; "ありがとう")] | thread)]}}]
   | . + [.[0] | .number = 8 | .headRefName = "docs/x" | .closingIssuesReferences.nodes = [] | (.commits, .reviews, .comments, .reviewThreads).nodes = []]' > "$work/prs.json"
 # 中止した実行と、PR を作る前の実行は数えない
-echo '{"workflow_runs":[{"created_at":"2026-01-01T02:09:00Z","conclusion":"success"},{"created_at":"2026-01-01T02:05:00Z","conclusion":"failure"},
-  {"created_at":"2026-01-01T02:01:00Z","conclusion":"cancelled"},{"created_at":"2025-12-01T00:00:00Z","conclusion":"success"}]}' > "$work/ci.json"
+echo '{"workflow_runs":[{"run_attempt":1,"created_at":"2026-01-01T02:09:00Z","conclusion":"success"},{"run_attempt":1,"created_at":"2026-01-01T02:05:00Z","conclusion":"failure"},
+  {"run_attempt":1,"created_at":"2026-01-01T02:01:00Z","conclusion":"cancelled"},{"run_attempt":1,"created_at":"2025-12-01T00:00:00Z","conclusion":"success"}]}' > "$work/ci.json"
 collect() { rm -rf "$work/out"; DAYS="${1:-3}" RESEND="${2:-false}" OUT="$work/out" bash "$scripts/collect-metrics.sh" > "$work/log" 2>&1; }
 value() { jq -c "$1" "$work/out/7.json"; }
 collect; check "マージされた PR を数える" "0/count=2" "$?/$(tail -n 1 "$GITHUB_OUTPUT")"
@@ -118,6 +119,11 @@ check "自動実装は、Issue の登録からの時間を出す" '["auto",5,4.5
 check "Issue と PR の使用量を合わせる" '["ai-implement","ai-fix",1.75]' "$(value '[.usage[].workflow, .cost_usd]')"
 check "手元の PR は、作成からの時間を出し、使用量がなければ空にする" '["local",null,2.5,null]' "$(jq -c '[.made_by, .issue, .hours, .cost_usd]' "$work/out/8.json")"
 check "文章を書かない" 0 "$(grep -cE '秘密の文章|自動修正|本文の指摘' "$work/out/7.json")"
+check "やり直していない CI では、1回目の結果を読みに行かない" なし "$([ -e "$work/attempts" ] && echo あり || echo なし)"
+cp "$work/ci.json" "$work/ci-original.json"
+echo '{"workflow_runs":[{"id":9,"run_attempt":2,"created_at":"2026-01-01T02:05:00Z","conclusion":"success"}]}' > "$work/ci.json"
+collect; check "やり直して成功した CI は、1回目の結果を使う" false "$(value .first_ci_passed)"
+mv "$work/ci-original.json" "$work/ci.json"
 collect x; check "日数が数字でなければ止める" 1 "$?"
 
 echo "--- metrics ブランチに残す"
@@ -126,8 +132,12 @@ saved() { git -C "$work/origin.git" show "metrics:prs/$1.json" | jq -c "$2"; }
 collect; save; check "ブランチがなければ作る" "0/1/prs/7.json prs/8.json" "$?/$(git -C "$work/origin.git" rev-list --count metrics)/$(git -C "$work/origin.git" ls-tree -r --name-only metrics | paste -sd' ')"
 collect; check "記録済みの PR は数えない" count=0 "$(tail -n 1 "$GITHUB_OUTPUT")"
 collect 3 true; save; check "変わっていなければ、コミットを増やさない" "0/1" "$?/$(git -C "$work/origin.git" rev-list --count metrics)"
-jq '.usage = [] | .cost_usd = null | .human_findings = 9' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"; rm "$work/out/8.json"
-save; check "使用量が消えた後に数え直しても、前の使用量とほかの PR を残す" "9 1.75 2 local" "$(saved 7 .human_findings) $(saved 7 .cost_usd) $(git -C "$work/origin.git" rev-list --count metrics) $(saved 8 .made_by | tr -d '"')"
+check "記録済みの使用量と同じ成果物を、二重に数えない" "2/1.75" "$(value '.usage | length')/$(value .cost_usd)"
+mv "$work/51.zip" "$work/51-gone"
+collect 3 true; check "成果物が一部だけ消えても、送る使用量は減らない" "2/1.75" "$(value '.usage | length')/$(value .cost_usd)"
+jq '.human_findings = 9' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"; rm "$work/out/8.json"
+save; mv "$work/51-gone" "$work/51.zip"
+check "数え直しても、前の使用量とほかの PR を残す" "9 1.75 2 local" "$(saved 7 .human_findings) $(saved 7 .cost_usd) $(git -C "$work/origin.git" rev-list --count metrics) $(saved 8 .made_by | tr -d '"')"
 check "作業フォルダと main には触らない" "/1" "$(git status --short)/$(git -C "$work/origin.git" rev-list --count main)"
 touch "$work/out/x.json"; save; check "番号ではないファイルがあれば止める" 1 "$?"
 

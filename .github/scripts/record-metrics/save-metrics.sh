@@ -40,13 +40,7 @@ fi
 for file in "$source"/*.json; do
   name=$(basename "$file")
   [[ "$name" =~ ^[0-9]+\.json$ ]] || { echo "::error::PR の番号ではないファイルがあります: $name"; exit 1; }
-  # 使用量を前に記録していて、成果物が消えた後に数え直したときは、前の使用量を残す
-  if [ "$(jq '.usage | length' "$file")" = 0 ] && old=$(git show ":prs/$name" 2> /dev/null); then
-    jq --argjson old "$old" '.usage = $old.usage | .cost_usd = $old.cost_usd' "$file" > "$work/file"
-  else
-    cp "$file" "$work/file"
-  fi
-  git update-index --add --cacheinfo "100644,$(git hash-object -w "$work/file"),prs/$name"
+  git update-index --add --cacheinfo "100644,$(git hash-object -w "$file"),prs/$name"
 done
 
 tree=$(git write-tree)

@@ -10,7 +10,8 @@
 #   きっかけ: record-metrics.yml の collect ジョブ。毎日1回と、手動の実行
 #     1. 直近の DAYS 日にマージされた、kakehashi-ai[bot] の PR を集める
 #     2. metrics ブランチに記録済みの PR を除く。RESEND が true なら除かない
-#     3. PR ごとに、最初の CI の結果と、Claude を動かしたジョブの使用量を読む
+#     3. PR ごとに、最初の CI の結果と、Claude を動かしたジョブの使用量を読む。
+#        成果物が消えた使用量は、metrics ブランチに記録済みのものを使う
 #     4. 数えて、1つの JSON にする … summarize-pr.jq
 #   結果: OUT に <PR の番号>.json ができる。ステップの出力に count（件数）を書く。
 #         番号、数字、時刻、決まった語だけを書き、PR、Issue、コメントの文章は書かない
@@ -31,11 +32,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # 記録済みの番号。ブランチがまだないときだけ、空とみなす（終了コード 2）
+saved=""
 status=0
 git ls-remote --exit-code --heads origin metrics > /dev/null || status=$?
 if [ "$status" = 0 ]; then
   git fetch -q --depth=1 origin metrics
-  git ls-tree --name-only FETCH_HEAD prs/ | sed -E 's#^prs/([0-9]+)\.json$#\1#' > "$work/recorded"
+  saved=$(git rev-parse FETCH_HEAD)
+  git ls-tree --name-only "$saved" prs/ | sed -E 's#^prs/([0-9]+)\.json$#\1#' > "$work/recorded"
 elif [ "$status" = 2 ]; then
   : > "$work/recorded"
 else
@@ -78,11 +81,23 @@ while IFS= read -r pr; do
   if grep -qxF "$number" "$work/recorded"; then continue; fi
   branch=$(jq -r '.headRefName | @uri' <<< "$pr")
   gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?event=pull_request&branch=$branch&per_page=100" > "$work/ci.json"
+  # 一覧の conclusion は、やり直すと最後の結果に変わる。最初の結果を数えたいので、1回目のものに戻す
+  jq -r '.workflow_runs[] | select(.run_attempt > 1) | .id' "$work/ci.json" > "$work/rerun"
+  while IFS= read -r id; do
+    first=$(gh api "repos/$GH_REPO/actions/runs/$id/attempts/1" --jq .conclusion)
+    jq --argjson id "$id" --arg first "$first" '(.workflow_runs[] | select(.id == $id)).conclusion = $first' "$work/ci.json" > "$work/ci-first.json"
+    mv "$work/ci-first.json" "$work/ci.json"
+  done < "$work/rerun"
   usage "usage-pr-$number" > "$work/usage"
   # 自動実装は、PR ができる前に動くので、Issue の番号で残っている
   issue=$(jq -r '.headRefName | capture("^ai/issue-(?<n>[0-9]+)-").n // empty' <<< "$pr")
   if [ -n "$issue" ]; then usage "usage-issue-$issue" >> "$work/usage"; fi
-  jq -f "$here/summarize-pr.jq" --slurpfile ci "$work/ci.json" --slurpfile usage "$work/usage" \
+  # 成果物は30日で1つずつ消えるので、記録済みの使用量と合わせ、重なりを除く
+  if [ -n "$saved" ] && git cat-file -e "$saved:prs/$number.json" 2> /dev/null; then
+    git show "$saved:prs/$number.json" | jq -c '.usage[]' >> "$work/usage"
+  fi
+  jq -s 'unique_by([.finished_at, .workflow])[]' "$work/usage" > "$work/usage-all"
+  jq -f "$here/summarize-pr.jq" --slurpfile ci "$work/ci.json" --slurpfile usage "$work/usage-all" \
     --arg owner "${GITHUB_REPOSITORY_OWNER}" <<< "$pr" > "$OUT/$number.json"
   count=$((count + 1))
 done < "$work/prs"

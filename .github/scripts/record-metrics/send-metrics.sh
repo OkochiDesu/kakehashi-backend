@@ -9,11 +9,11 @@
 #
 #   きっかけ: record-metrics.yml の send ジョブ。collect ジョブの成果物を受け取った後
 #     1. 1つの PR を、1つのトレース（ひと続きの記録）にして送る。Claude が動いた分は、その中に並べる … build-trace.jq
-#     2. 4つの項目を、そのトレースの点数（score）として送る … build-scores.jq
+#     2. 数えられた項目を、そのトレースの点数（score）として送る … build-scores.jq
 #   結果: 1件でも受け付けられなければ、終了コード 1 にする。同じ PR は同じ番号で送るので、やり直しても点数は増えない
 #
 # 使い方: bash .github/scripts/record-metrics/send-metrics.sh <数えたファイルのフォルダ>
-# 使う環境変数: LANGFUSE_BASE_URL、LANGFUSE_PROJECT_ID、LANGFUSE_SECRET_KEY、GH_REPO と、GitHub Actions が用意する RUNNER_TEMP
+# 使う環境変数: LANGFUSE_BASE_URL、LANGFUSE_PROJECT_ID、LANGFUSE_SECRET_KEY、GH_REPO
 #
 # 前提
 #   - 送るのは、番号、数字、時刻、決まった語だけ。PR、Issue、コメントの文章は送らない
