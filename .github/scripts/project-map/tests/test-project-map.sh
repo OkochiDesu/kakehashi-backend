@@ -8,7 +8,7 @@
 # 全体の流れ
 #
 #   きっかけ: ci.yml の check ジョブ、または手元での実行
-#     1. このリポジトリの地図を作り、作れることと、主な矢印があることを確かめる
+#     1. このリポジトリの地図を作り、作れることと、呼び出し元の矢印と行番号が、実際のファイルと合うことを確かめる
 #     2. 小さなリポジトリを一時フォルダに作り、アーキテクチャの層、クラスの import、食い違いの検出を試す
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
@@ -63,6 +63,27 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   check "workflow_run を、ワークフローの間の矢印にする" "動いたことを知らせる" "$(edge "$real" $w/ci.yml $w/ai-review.yml)"
   check "repository_dispatch を、ワークフローの間の矢印にする" "頼む" "$(edge "$real" $w/pr-conflict-scan.yml $w/ai-resolve-conflict.yml)"
   check "マージに必須の検査へ、main の保護から矢印を引く" "成功を求める" "$(edge "$real" main-rule $w/ci.yml)"
+  check "同じフォルダのシェルを、名前だけで呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/ai-implement/confirm-start.sh $s/ai-implement/set-status.sh)"
+  check "ほかのフォルダのシェルを呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/codeql-issues/sync-issues.sh $s/ai-implement/set-status.sh)"
+  check "sh ではない道具（awk、jq）にも、矢印を引く" "使う 使う" "$(edge "$real" .claude/hooks/require-gh-ai.sh .claude/hooks/strip-text.awk) $(edge "$real" $s/project-map/build-map.sh $s/project-map/collect.jq)"
+  check "シェルと hook には、すべて呼び出し元がある（ないときは、つながりの読み取り漏れか、使われていないファイル）" "" \
+    "$(map "$real" '[.edges[].to] as $called | [.nodes[] | .id | select(test("^\\.github/(scripts|actions)/|^\\.claude/(hooks|scripts)/")) | select(. as $id | $called | index($id) | not)] | join(",")')"
+  line=$(grep -n '^ *run: bash .github/scripts/ai-fix/select-findings.sh' "$root/$w/ai-fix.yml" | cut -d: -f1)
+  check "呼び出している行の番号を出す" "$line" "$(map "$real" ".nodes[] | select(.id == \"$s/ai-fix/select-findings.sh\") | .refs[] | select(.kind == \"code\" and .path == \"$w/ai-fix.yml\") | .line")"
+  check "試験、コメント、文書の中の名前を、呼び出しと分ける" "comment,doc,test" \
+    "$(map "$real" "[.nodes[] | select(.id == \"$s/ai-fix/select-findings.sh\") | .refs[].kind | select(. != \"code\")] | unique | join(\",\")")"
+  check "名前の一部が同じだけのファイル（gh-ai.sh と require-gh-ai.sh）を、混ぜない" "" \
+    "$(map "$real" '[.nodes[] | select(.id == ".claude/scripts/gh-ai.sh") | .refs[] | select(.path == ".claude/settings.json")] | map(.text) | join(",")')"
+  refs() { # refs <部品> <名前が書かれているファイル> : 書かれている行の番号を出す
+    map "$real" "[.nodes[] | select(.id == \"$1\") | .refs[] | select(.path == \"$2\") | .line] | join(\",\")"
+  }
+  line_of() { grep -nF "$1" "$root/$2" | cut -d: -f1 | paste -sd, -; } # line_of <文字列> <ファイル>
+  t=$s/config-files/tests/test-config-files.sh
+  check ".claude/rules/ の名前が書かれた行を、docs/rules/ の同じ名前の文書に出さない" "/$(line_of .claude/rules/workflow.md $t)" \
+    "$(refs docs/rules/workflow.md $t)/$(refs .claude/rules/workflow.md $t)"
+  check "docs/rules/ の名前が書かれた行を、.claude/rules/ の同じ名前の文書に出さない" "/$(line_of ../rules/shell-script.md docs/map/README.md)" \
+    "$(refs .claude/rules/shell-script.md docs/map/README.md)/$(refs docs/rules/shell-script.md docs/map/README.md)"
+  check ".claude/rules/ の文書から、同じ名前の docs/rules/ の文書へ、矢印を引く" 使う "$(edge "$real" .claude/rules/shell-script.md docs/rules/shell-script.md)"
   check "すべてのワークフローを載せる" "$(cd "$root" && git ls-files "$w/*.yml" | wc -l)" "$(map "$real" '[.nodes[] | select(.region | startswith("wf-"))] | length')"
   check "ワークフローとシェルには、すべて説明がある" "" \
     "$(map "$real" '[.nodes[] | select((.region | startswith("wf-") or . == "scripts") and ((.summary // "") == "")) | .id] | join(",")')"

@@ -38,7 +38,7 @@ git ls-files -- .github .claude .devcontainer .githooks docs src build.gradle.kt
         .github/workflows/*.yml)
           yq -o=json '.' "$path" > "$work/yaml.json"
           jq -n --arg path "$path" --rawfile text "$path" --slurpfile yaml "$work/yaml.json" '{path: $path, text: $text, yaml: $yaml[0]}' ;;
-        *.md | *.yml | *.yaml | *.json | *.sh | *.kt | *.kts | *.toml | *.properties | .githooks/* | */Dockerfile)
+        *.md | *.yml | *.yaml | *.json | *.sh | *.jq | *.awk | *.kt | *.kts | *.toml | *.properties | .githooks/* | */Dockerfile)
           jq -n --arg path "$path" --rawfile text "$path" '{path: $path, text: $text}' ;;
       esac
     done | jq -s . > "$work/files.json"

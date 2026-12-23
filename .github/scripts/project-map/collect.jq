@@ -33,6 +33,17 @@ def triggers: .on | if type == "string" then {(.): null} elif type == "array" th
 def aslist: if . == null then [] elif type == "array" then . else [.] end;
 def environment_name: .environment | if type == "object" then .name else . end;
 def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | unique;
+# 部品の名前として探す文字列。同じ名前のファイルがあるものは、フォルダの名前も付ける。探せないものは null
+def token:
+  if endswith("/action.yml") then split("/") | .[-3:-1] | join("/")
+  elif test("README\\.md$|\\.kt$") then null
+  # docs/rules/ に同じ名前の文書があるので、パス全体で探す
+  elif startswith(".claude/rules/") then .
+  elif test("^\\.github/(scripts|workflows)/|^\\.claude/(hooks|scripts)/") then base
+  else split("/") | .[-2:] | join("/") end;
+# ほかの名前の一部（gh-ai.sh と require-gh-ai.sh など）には当てはめない。docs/rules/ の文書（rules/ で始まる）を探すときは、.claude/rules/ の名前にも当てはめない
+def mentions($token): contains($token) and test("(^|[^A-Za-z0-9_-])" + (if $token | startswith("rules/") then "(?<!\\.claude/)" else "" end) + ($token | gsub("\\."; "\\.")) + "($|[^A-Za-z0-9_-])");
+def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
 
 . as $files
 | $extra_file[0] as $extra | $ruleset_file[0] as $ruleset
@@ -51,12 +62,12 @@ def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | uni
        | {region: (if $s | contains("anthropics/claude-code-action") then "wf-ai"
                    elif (.yaml | triggers | has("pull_request") and (has("push") | not)) then "wf-check" else "wf-state" end),
           label: ($b | rtrimstr(".yml")), name: .yaml.name}
-     elif $p | test("^\\.github/scripts/[^/]+/[^/]+\\.sh$") then {region: "scripts", label: ($b | rtrimstr(".sh")), folder: ($p | split("/")[2])}
+     elif $p | test("^\\.github/scripts/[^/]+/[^/]+\\.(sh|jq)$") then {region: "scripts", label: ($b | rtrimstr(".sh")), folder: ($p | split("/")[2])}
      elif $p | test("^\\.github/actions/.+/action\\.yml$") then {region: "scripts", label: ($p | split("/")[-2]), folder: "actions"}
      elif $p | test("^\\.github/(labels\\.yml|dependabot\\.yml|followup-issue\\.md|pull_request_template\\.md|ISSUE_TEMPLATE/.+\\.yml)$") then {region: "github", group: "ひな形と一覧", label: $b}
      elif $p == "CLAUDE.md" or $p == ".claude/settings.json" then {region: "claude", group: "決まり", label: $b}
      elif $p | test("^\\.claude/rules/") then {region: "claude", group: "決まり", label: "rules/\($b | rtrimstr(".md"))"}
-     elif $p | test("^\\.claude/(hooks|scripts)/[^/]+\\.sh$") then {region: "claude", group: "道具", label: ($b | rtrimstr(".sh"))}
+     elif $p | test("^\\.claude/(hooks|scripts)/[^/]+\\.(sh|awk)$") then {region: "claude", group: "道具", label: ($b | rtrimstr(".sh"))}
      elif $p | test("^\\.claude/(agents/.+\\.md|skills/.+/SKILL\\.md)$") then {region: "claude", group: "道具", label: ($f.text | markdown.label)}
      elif $p | test("^(\\.devcontainer/(Dockerfile|devcontainer\\.json|.+\\.sh)|\\.githooks/.+|mise\\.toml)$") then {region: "env", label: $b}
      elif $p == "build.gradle.kts" then {region: "app", group: "組み立て", label: $b}
@@ -95,6 +106,19 @@ def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | uni
     else . end
   ] as $file_nodes
 
+# 部品の名前が書かれている行。直すときに見る場所として、呼び出し元の行（code）、試験（test）、コメント（comment）、文書（doc）に分ける。
+# ADR は「関係する設計判断」に出すので除く。このファイルは、部品を分けるために名前を並べているだけなので除く
+| ([$files[] | select(.path | test("^docs/adr/|/references/|/collect\\.jq$") | not) | . as $f
+    | [$file_nodes[] | (.path | token) as $token | select($token and .path != $f.path and ($f.text | contains($token))) | {id, token: $token}] as $targets
+    | select($targets != []) | (.text | lines) as $all | range(0; $all | length) as $i | $all[$i] | select(length < 2000) | . as $line
+    | $targets[] | select(.token as $t | $line | mentions($t))
+    | {id, path: $f.path, line: ($i + 1),
+       kind: (if $f.path | test("/tests/|^src/test/") then "test" elif $f.path | endswith(".md") then "doc" elif $line | comment_line then "comment" else "code" end),
+       text: ($line | sub("^[\\s#/*]+"; "") | .[:160])}
+    # 先頭の「全体の流れ」で、呼び出すファイルを示すだけの行は、呼び出し元と同じ内容なので除く
+    | select((.kind == "comment" and (.text | contains(" … "))) | not)]
+   | group_by(.id) | map({key: .[0].id, value: map(del(.id))}) | from_entries) as $refs
+
 # 2. ファイルではない点。イベント、鍵の置き場所、変数、App は、ワークフローで使われているものだけを出す
 | ($workflows | map(.yaml | triggers | keys[]) | unique - ["workflow_run", "repository_dispatch"]) as $events
 | ([$workflows[].yaml.jobs[] | {env: environment_name, secrets: (tostring | found("secrets\\.([A-Z_]+)"))} | select(.env)] | group_by(.env)
@@ -122,7 +146,7 @@ def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | uni
    + [{id: "script-tests", region: "scripts", label: "スクリプトの試験", folder: "tests/", path: ".github/scripts/README.md", summary: "スクリプトごとの試験。\($tests | length)本。CI がすべて動かす。", tests: $tests}]
   ) as $other_nodes
 
-| ($file_nodes + $other_nodes) as $nodes
+| ([$file_nodes[] | . + {refs: ($refs[.id] // [])}] + $other_nodes) as $nodes
 | ($nodes | map(.id)) as $ids
 
 # 3. 矢印
@@ -147,11 +171,11 @@ def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | uni
           ($s | found("secrets\\.([A-Z_]+)")[] | $extra.apps[.] // empty | {from: $p, to: .id, label: $job}),
           (select($job as $j | $ruleset and ([$ruleset.rules[] | .parameters.required_status_checks? // [] | .[].context] | index($j))) | {from: "main-rule", to: $p, label: "成功を求める"}))]
   # スクリプトと Claude の設定が、コメント以外で触れているファイル
-  + [$file_nodes[] | select(.region == "scripts" or .region == "claude" or .region == "env") | select(.id != "CLAUDE.md") | . as $n
+  + [$file_nodes[] | select(.region == "scripts" or .region == "claude" or .region == "env") | select(.id != "CLAUDE.md" and (.id | endswith("/collect.jq") | not)) | . as $n
       | ($text[$n.path] | if $n.path | endswith(".md") then . else [lines[] | select(test("^\\s*#") | not)] | join("\n") end) as $body
       | $file_nodes[] | select(.id != $n.id and .region != "app" and .region != "docs" or (.path | startswith("docs/rules/")))
-      | (.path | split("/") | .[-2:] | join("/")) as $tail
-      | select(.id != $n.id and ($tail | contains("/")) and ($body | contains($tail))) | {from: $n.id, to: .id, label: "使う"}]
+      | (.path | token) as $token
+      | select(.id != $n.id and $token and ($token | contains("/") or test("\\.(sh|jq|awk)$")) and ($body | mentions($token))) | {from: $n.id, to: .id, label: "使う"}]
   # アプリの中
   + [$file_nodes[] | select(.region == "app" and .id != "build.gradle.kts")
       | {from: "build.gradle.kts", to: .id, label: (if .group == "確かめるもの" then "テストを動かす" else "組み立てる" end)}]
