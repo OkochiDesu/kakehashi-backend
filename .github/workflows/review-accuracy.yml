@@ -109,7 +109,7 @@ jobs:
             1. [PR - Review accuracy](${{ github.server_url }}/${{ github.repository }}/actions/workflows/review-accuracy.yml) の「Run workflow」を開く
             2. ブランチは `main` のまま、PR の番号に `${{ github.event.pull_request.number }}` を入れて実行する
 
-            結果は、この PR のコメントに表で書かれます。Claude の利用枠を、API の料金に換算して約10ドル分（見込み）使います。
+            結果は、この PR のコメントに表で書かれます。Claude の利用枠を、API の料金に換算して約8ドル分使います。
 
   prepare:
     if: github.event_name == 'workflow_dispatch' && github.triggering_actor == github.repository_owner

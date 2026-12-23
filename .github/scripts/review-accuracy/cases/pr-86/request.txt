@@ -1,0 +1,17 @@
+# PR: 起動だけを確かめる KakehashiApplicationTests を消し、HealthEndpointTests にまとめる
+
+## 目的
+
+同じことを確かめるテストが2つあるので、1つにします。
+
+## 変更内容
+
+- `KakehashiApplicationTests` を消します。中身は「アプリが起動できること」だけを確かめる空のテストです。`HealthEndpointTests` も同じ `@SpringBootTest` でアプリを起動し、そのうえで `/actuator/health` の応答を確かめているので、起動できなくなれば失敗します。
+- `docs/map/extra.json` から、消したテストの説明を消します。残すと、構成の地図の試験が失敗します。
+
+## 確認したこと
+
+- `./gradlew build` と `test-project-map.sh` が成功
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
