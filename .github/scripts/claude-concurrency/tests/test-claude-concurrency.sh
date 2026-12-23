@@ -36,7 +36,7 @@ message=$(CLAUDE_MAX_PARALLEL=x bash "$lane" 1 2>&1 > /dev/null)
 check "誤りのときは、直し方を書く" あり "$(grep -q "1以上の整数にしてください" <<< "$message" && echo あり || echo なし)"
 
 # Claude を動かすジョブがすべて列を使い、変数を渡していること。どれかが古いグループのままだと、上限を超えて動く
-for f in ai-implement ai-fix ai-resolve-conflict; do
+for f in ai-implement ai-fix ai-resolve-conflict daily-improve; do
   yml="$root/.github/workflows/$f.yml"
   check "$f.yml が CLAUDE_MAX_PARALLEL を渡す" 1 "$(grep -c 'CLAUDE_MAX_PARALLEL: ${{ vars.CLAUDE_MAX_PARALLEL }}' "$yml")"
   check "$f.yml に、古いグループ ai-implement が残っていない" 0 "$(grep -c 'group: ai-implement$' "$yml")"

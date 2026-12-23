@@ -11,8 +11,9 @@
 #     2. トークンや秘密鍵の形の文字列があれば止める
 #     3. 変えるファイルが、文書の追加と変更か、テストの追加だけかを確かめる … pr-impact/files-to-review.jq
 #     4. 書かれた「追加」「変更」が、今のファイルの有無と合うかを確かめる
-#     5. Issue を作り、自動実装を始める
-#   結果: 2から4で当てはまらなければ、Issue を作らずに終了コード 1。自動実装を始められなければ、Issue を残して終了コード 1
+#     5. 前の改善の Issue が開いていないか、もう一度確かめる（このジョブだけを再実行すると、select ジョブの確認を通らないため）
+#     6. Issue を作り、自動実装を始める
+#   結果: 2から5で当てはまらなければ、Issue を作らずに終了コード 1。自動実装を始められなければ、Issue を残して終了コード 1
 #
 # 使い方: bash .github/scripts/daily-improve/create-issue.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、LABEL、PROPOSAL（Claude の答えの JSON）と、GitHub Actions が用意する GITHUB_*
@@ -41,7 +42,7 @@ fi
 
 outside=$(jq -r '[.changes[] | {filename: .path, status}]' <<< "$PROPOSAL" | jq -rf "$(dirname "$0")/../pr-impact/files-to-review.jq")
 # TODO は人間が決めた予定なので、毎日の改善では変えない
-outside+=$'\n'$(jq -r '.changes[].path | select(. == "docs/TODO.md" or test("(^|/)\\.\\.?(/|$)|[\\p{Cc}`]"))' <<< "$PROPOSAL")
+outside+=$'\n'$(jq -r '.changes[].path | select(. == "docs/TODO.md" or test("//|(^|/)\\.\\.?(/|$)|[\\p{Cc}`]"))' <<< "$PROPOSAL")
 if [ -n "${outside//[[:space:]]/}" ]; then
   echo "::error::頼んでよい範囲の外のファイルが含まれているため、中止しました: $(tr '\n' ' ' <<< "$outside")"
   exit 1
@@ -52,6 +53,13 @@ while IFS=$'\t' read -r status path; do
     exit 1
   fi
 done < <(jq -r '.changes[] | [.status, .path] | @tsv' <<< "$PROPOSAL")
+
+open=$(gh issue list --state open --label "$LABEL" --limit 100 --json author,url \
+  | jq -r '[.[] | select(.author.login == "app/github-actions") | .url] | join("、")')
+if [ -n "$open" ]; then
+  echo "::error::前の改善の Issue が開いているため、新しく作りませんでした: ${open}。まだ実装が始まっていなければ、その Issue に「Issue_Workflows実行依頼」を付けると始まります"
+  exit 1
+fi
 
 title="[AI] $(jq -r '.title | gsub("[\r\n]"; " ")' <<< "$PROPOSAL")"
 body=$(jq -r '

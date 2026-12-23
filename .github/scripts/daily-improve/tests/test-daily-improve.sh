@@ -20,7 +20,8 @@ workflows="$scripts/../../workflows"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/repo/docs/notes" "$work/repo/src/test/kotlin"
-touch "$work/repo/README.md" "$work/repo/docs/TODO.md" "$work/repo/docs/notes/a.md" "$work/repo/src/test/kotlin/A.kt"
+mkdir -p "$work/repo/docs/adr"
+touch "$work/repo/README.md" "$work/repo/docs/adr/x.md" "$work/repo/docs/TODO.md" "$work/repo/docs/notes/a.md" "$work/repo/src/test/kotlin/A.kt"
 export WORK="$work" GH_REPO=o/r LABEL=Issue_毎日の改善 GITHUB_REPOSITORY_OWNER=o GITHUB_OUTPUT="$work/output"
 # 検査で見つかるべき文字列。このファイル自体が検査に掛からないように、分けて書く
 fake_token="ghp""_aaaaaaaaaaaaaaaaaaaaaaaa"
@@ -54,6 +55,7 @@ check "閉じた改善を、対応済みと見送りに分けて渡す" "0 go=tr
   "$({ issue CLOSED COMPLETED app/github-actions A; issue CLOSED NOT_PLANNED app/github-actions B; } | day)"
 
 echo "--- Issue を作る"
+echo "[]" > "$work/issues.json"
 proposal() { # proposal [変える項目（jq の式）]
   jq -n '{found: true, reason: "r", title: "手順を直す", goal: "困る", changes: [{path: "README.md", status: "modified", what: "直す"}], acceptance: ["直っている"]}' | jq "${1:-.}"
 }
@@ -70,14 +72,19 @@ check "新しいテストは頼める" "0 1 1" "$(change src/test/kotlin/B.kt ad
 check "今あるテストの変更は頼めない" "1 0 0" "$(change src/test/kotlin/A.kt modified)"
 check "今あるテストを「追加」と書いても頼めない" "1 0 0" "$(change src/test/kotlin/A.kt added)"
 check "ない文書の「変更」は頼めない" "1 0 0" "$(change docs/notes/c.md modified)"
-for path in docs/rules/x.md docs/adr/x.md docs/TODO.md .github/x.md src/main/kotlin/A.kt CLAUDE.md docs/../CLAUDE.md docs/../.github/x.md; do
+for path in docs/rules/x.md docs/adr/x.md docs/TODO.md .github/x.md src/main/kotlin/A.kt CLAUDE.md docs/../CLAUDE.md docs/../.github/x.md docs//rules/x.md docs//adr/y.md; do
   check "範囲の外は頼めない: $path" "1 0 0" "$(change "$path" added)"
 done
+check "/ を重ねても、今ある設計判断の変更は頼めない" "1 0 0" "$(change docs//adr/x.md modified)"
+check "/ を重ねても、TODO の変更は頼めない" "1 0 0" "$(change docs//TODO.md modified)"
 check "範囲の中と外が混ざれば頼めない" "1 0 0" "$(create '.changes += [{path: "mise.toml", status: "modified", what: "w"}]')"
 check "変えるファイルがなければ頼めない" "1 0 0" "$(create '.changes = []')"
 check "題名が空なら頼めない" "1 0 0" "$(create '.title = " "')"
 check "トークンの形があれば、公開しない" "1 0 0" "$(create ".goal = \"$fake_token\"")"
 check "自動実装を始められなければ、Issue を残して失敗する" "1 1 0" "$(FAIL_RUN=1 create)"
+issue OPEN "" app/github-actions A | jq -s 'map(.url = "https://example.com/5")' > "$work/issues.json"
+check "前の改善の Issue が開いていれば、ジョブを再実行しても2件目を作らない" "1 0 0" "$(create)"
+check "開いている Issue と、始め方を知らせる" 1 "$(grep -c 'https://example.com/5。.*Issue_Workflows実行依頼' "$work/out")"
 
 echo "--- ワークフローとの食い違い"
 check "ラベルの名前がそろっている" "1/1" "$(grep -cE "^  LABEL: $LABEL\$" "$workflows/daily-improve.yml")/$(grep -cE "^ +DAILY_LABEL: $LABEL\$" "$workflows/ai-implement.yml")"

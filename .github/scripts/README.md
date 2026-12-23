@@ -78,7 +78,7 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 
 | ファイル | 呼び出すところ | 内容 |
 | --- | --- | --- |
-| [choose-concurrency-group.sh](claude-concurrency/choose-concurrency-group.sh) | `ai-implement.yml` の `start`、`ai-fix.yml` の `select`、`ai-resolve-conflict.yml` の `prepare` | Issue か PR の番号と、リポジトリの変数 `CLAUDE_MAX_PARALLEL` から、Claude を動かすジョブの同時実行の列を決める |
+| [choose-concurrency-group.sh](claude-concurrency/choose-concurrency-group.sh) | `ai-implement.yml` の `start`、`ai-fix.yml` の `select`、`ai-resolve-conflict.yml` の `prepare`、`daily-improve.yml` の `select` | Issue か PR か実行の番号と、リポジトリの変数 `CLAUDE_MAX_PARALLEL` から、Claude を動かすジョブの同時実行の列を決める |
 | [test-claude-concurrency.sh](claude-concurrency/tests/test-claude-concurrency.sh) | なし（CI と手元で実行する） | 上のスクリプトと、3つのワークフローが列を使っているかを試す |
 
 ## config-files/
