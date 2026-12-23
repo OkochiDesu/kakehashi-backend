@@ -8,10 +8,13 @@
 #
 #   きっかけ: review-accuracy.yml の report ジョブ
 #     1. 前の実行を新しい順に見て、結果の成果物を読む
-#     2. main で測ったものか、マージされた PR で測ったもののうち、問題と回数が今と同じで、すべて測れているものを選ぶ
+#     2. main で測ったものか、マージされた PR で測ったもののうち、次をすべて満たすものを選ぶ
+#          - 問題、回数、採点の方法が今と同じ
+#          - 測ったときの AI レビューの設定が、今の main と同じ
+#          - すべて測れている
 #   結果: 見つかれば <出力先> に書く。なければ何も書かず、終了コード 0
 #
-# 使い方: bash .github/scripts/review-accuracy/find-baseline.sh <問題の一覧の値> <出力先>
+# 使い方: bash .github/scripts/review-accuracy/find-baseline.sh <問題の一覧の値> <main の設定の値> <出力先>
 # 使う環境変数: GH_TOKEN、GH_REPO、GITHUB_RUN_ID
 #
 # 前提
@@ -26,7 +29,7 @@ for run in $runs; do
   rm -rf "$work/result"
   # 期限が切れて消えた結果は、飛ばして次を見る
   gh run download "$run" --name accuracy-result --dir "$work/result" 2> /dev/null || continue
-  jq -e --arg cases "$1" '.cases_id == $cases and .missing == 0' "$work/result/result.json" > /dev/null || continue
+  jq -e --arg cases "$1" --arg config "$2" '.cases_id == $cases and .config_id == $config and .missing == 0' "$work/result/result.json" > /dev/null || continue
   pr=$(jq -r '.pr // empty' "$work/result/result.json")
   if [ -n "$pr" ]; then
     [[ "$pr" =~ ^[1-9][0-9]*$ ]] || continue
@@ -34,7 +37,7 @@ for run in $runs; do
     merged=$(gh pr view "$pr" --json state,headRefOid --jq 'if .state == "MERGED" then .headRefOid else "" end')
     [ "$merged" = "$(jq -r .sha "$work/result/result.json")" ] || continue
   fi
-  cp "$work/result/result.json" "$2"
+  cp "$work/result/result.json" "$3"
   echo "比べる相手: 実行 $run"
   exit 0
 done

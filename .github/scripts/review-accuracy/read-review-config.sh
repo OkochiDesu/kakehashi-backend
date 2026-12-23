@@ -11,7 +11,8 @@
 #     1. ai-review.yml の「id: claude」のステップから、prompt と claude_args を取り出す
 #     2. 指示の中の ${{ steps.writing.outputs.rules }} を、tech-writing スキルの「必ず守ること」に置き換える
 #     3. claude_args から、モデル、effort、やり取りの上限、返す形（JSON スキーマ）を取り出し、使ってよい値か確かめる
-#   結果: 出力先に prompt.txt、model、effort、max_turns、schema を書く。読み取れなければ終了コード 1
+#     4. 設定が同じかを比べるための値を、上のすべてから計算する
+#   結果: 出力先に prompt.txt、model、effort、max_turns、schema、id（4の値）を書く。読み取れなければ終了コード 1
 #
 # 使い方: bash .github/scripts/review-accuracy/read-review-config.sh <読み取るリポジトリのフォルダ> <出力先のフォルダ>
 #
@@ -72,3 +73,4 @@ printf '%s\n' "$model" > "$out/model"
 printf '%s\n' "$effort" > "$out/effort"
 printf '%s\n' "$max_turns" > "$out/max_turns"
 printf '%s\n' "$schema" > "$out/schema"
+(cd "$out" && cat prompt.txt model effort max_turns schema) | sha256sum | cut -c1-16 > "$out/id"

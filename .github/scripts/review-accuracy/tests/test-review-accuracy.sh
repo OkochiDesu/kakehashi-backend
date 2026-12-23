@@ -43,7 +43,11 @@ check "指示の最初から最後の行までを読む" "1 1" "$(head -n 1 "$wo
 check "文章の規約を、指示の中に入れる" "1 0" "$(grep -cF -- "$(awk '/^## 必ず守ること/ { on = 1 } on && /^- / { print; exit }' "$root/.claude/skills/tech-writing/SKILL.md")" "$work/config/prompt.txt") $(grep -cF "\${{" "$work/config/prompt.txt")"
 check "モデルを読む" "$(grep -oE -- '--model [^ ]+' "$yml" | cut -d' ' -f2)" "$(cat "$work/config/model")"
 check "返す形は JSON" '"object"' "$(value .type "$work/config/schema")"
-sed -i 's/--model .*/--model claude-opus-5-6 --tools Bash/' "$yml"
+before=$(cat "$work/config/id"); read_config > /dev/null
+check "設定が同じなら、設定の値も同じ" "$before" "$(cat "$work/config/id")"
+sed -i "s/^            ## 影響の種類/            ## 種類/" "$yml"; read_config > /dev/null
+check "指示を変えると、設定の値が変わる" 1 "$([ "$before" != "$(cat "$work/config/id")" ] && echo 1)"
+reset; sed -i 's/--model .*/--model claude-opus-5-6 --tools Bash/' "$yml"
 check "モデルの後ろに引数を足した版は止める" 1 "$(read_config)"
 reset; sed -i "s/--json-schema '/--json-schema '{}' --tools 'Bash/" "$yml"
 check "返す形の中に引用符を足した版は止める" 1 "$(read_config)"
@@ -126,6 +130,19 @@ target() { # target <PR の番号> [ブランチ]
 }
 check "番号がなければ main を試す" mainsha "$(target '')"
 check "回数の一覧と、問題の一覧を出す" "[1,2] $(find "$scripts/cases" -name case.json | wc -l)" "$(sed -n 's/^runs=//p' "$work/output") $(sed -n 's/^cases=//p' "$work/output" | jq length)"
+# 採点の方法を変えた写しで、問題の一覧の値を比べる
+cases_id() { # cases_id <sed の式>
+  rm -rf "$work/judge"; mkdir -p "$work/judge/scripts" "$work/judge/workflows"
+  cp -R "$scripts" "$work/judge/scripts/review-accuracy"
+  sed "$1" "$root/.github/workflows/review-accuracy.yml" > "$work/judge/workflows/review-accuracy.yml"
+  : > "$work/output"
+  PR_NUMBER="" RUNS=2 GITHUB_REF=refs/heads/main GITHUB_OUTPUT="$work/output" bash "$work/judge/scripts/review-accuracy/select-target.sh" > /dev/null 2>&1
+  sed -n "s/^cases_id=//p" "$work/output"
+}
+same=$(cases_id "")
+check "採点に関係ない変更では、問題の一覧の値は変わらない" "$same" "$(cases_id "s/retention-days: 90/retention-days: 80/")"
+check "採点のモデルを変えると、問題の一覧の値が変わる" 1 "$([ -n "$same" ] && [ "$same" != "$(cases_id "s/--model claude-opus-5-6/--model claude-opus-6/")" ] && echo 1)"
+check "採点の指示を変えると、問題の一覧の値が変わる" 1 "$([ "$same" != "$(cases_id "s/## 同じ問題とみなす条件/## 条件/")" ] && echo 1)"
 check "番号があれば PR の最新の版を試す" prsha "$(target 7)"
 check "fork の PR は試さない" 失敗 "$(FORK=true target 7)"
 check "main 以外のブランチからは測らない" 失敗 "$(target '' other)"
@@ -133,21 +150,22 @@ check "数字ではない番号は止める" 失敗 "$(target '7;x')"
 
 # --- 比べる相手 ---
 mkdir "$work/runs"
-result() { # result <実行> <PR> <問題の一覧の値> <測れなかった数> [版]
-  jq -n --argjson pr "$2" --arg cases "$3" --argjson missing "$4" --arg sha "${5:-prsha}" '{pr: $pr, cases_id: $cases, missing: $missing, sha: $sha}' > "$work/runs/$1.json"
+result() { # result <実行> <PR> <問題の一覧の値> <測れなかった数> [版] [設定の値]
+  jq -n --argjson pr "$2" --arg cases "$3" --argjson missing "$4" --arg sha "${5:-prsha}" --arg config "${6:-m}" '{pr: $pr, config_id: $config, cases_id: $cases, missing: $missing, sha: $sha}' > "$work/runs/$1.json"
 }
-baseline() { rm -f "$work/baseline"; bash "$scripts/find-baseline.sh" c "$work/baseline" 2>&1 | grep -oE '実行 [0-9]+|ありません'; }
+baseline() { rm -f "$work/baseline"; bash "$scripts/find-baseline.sh" c m "$work/baseline" 2>&1 | grep -oE '実行 [0-9]+|ありません'; }
 result 99 null c 0; result 3 null c 0; result 2 null c 0
 check "自分ではない、一番新しい結果と比べる" "実行 3" "$(baseline)"
 result 3 null other 0; check "問題が違う結果とは比べない" "実行 2" "$(baseline)"
 result 3 null c 1; check "測れなかった回がある結果とは比べない" "実行 2" "$(baseline)"
+result 3 null c 0 prsha old; check "今の main と違う設定で測った結果とは比べない" "実行 2" "$(baseline)"
 result 3 7 c 0; check "マージされた PR の結果と比べる" "実行 3" "$(baseline)"
 check "マージしていない PR の結果とは比べない" "実行 2" "$(STATE=OPEN baseline)"
 result 3 7 c 0 old; check "測った後に変わった PR の結果とは比べない" "実行 2" "$(baseline)"
 rm "$work"/runs/*; check "結果がなければ、なしと書いて成功する" "ありません" "$(baseline)"
 
 # --- 表 ---
-export CASES_ID=c RUNS=2 TARGET_SHA=0123456789 RUN_URL=https://example.com/1
+export CASES_ID=c CONFIG_ID=m RUNS=2 TARGET_SHA=0123456789 RUN_URL=https://example.com/1
 total=$(jq -s '[.[].expected | length] | add' "$scripts"/cases/*/case.json)
 scores() { # scores <見つけるか（true か false）> <問題のない差分への指摘の数>
   rm -rf "$work/scores"; mkdir "$work/scores"
@@ -164,6 +182,7 @@ rm -f "$work/before.json"
 scores true 0
 check "比べる相手がなくても表を作る" "0 1" "$(report '') $(grep -c '比べる相手（`main` の結果）がありません' "$work/report/report.md")"
 check "見つけた回数を、問題と回数の合計で数える" 1 "$(grep -cF "| なし | $((total * 2)) / $((total * 2))（100%） |" "$work/report/report.md")"
+check "次に比べるための、問題と設定の値を残す" '["c","m"]' "$(value '[.cases_id, .config_id]' "$work/report/result.json")"
 check "main を測った結果には、PR の番号がない" "null 0" "$(value .pr "$work/report/result.json") $(value .missing "$work/report/result.json")"
 cp "$work/report/result.json" "$work/before.json"
 scores false 1; rm "$work/scores/pr-23-2.json"

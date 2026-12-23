@@ -14,6 +14,8 @@
 #   きっかけ2: リポジトリの持ち主の手動の実行（PR の番号を指定。空なら main を測る）
 #     │
 #   [prepare]  試す版と、問題の一覧を決める。権限は読み取りだけ
+#     1. 試す版と、問題の一覧を決める                       … scripts/review-accuracy/select-target.sh
+#     2. 試す版と main の、AI レビューの設定の値を計算する  … scripts/review-accuracy/read-review-config.sh
 #     │ 試す版、問題の一覧
 #   [review]   問題ごと、回ごとに動く。権限は読み取りだけ
 #     1. main、試す版、問題の PR の当時の版を取得する
@@ -49,10 +51,11 @@ on:
 # 権限はジョブごとに、必要な分だけ付ける
 permissions: {}
 
-# 測るのは1つずつ。途中で止めると、使った利用枠が無駄になる
+# 測るのは1つずつ。動いている測定も、順番待ちの測定も取り消さない（queue: max がないと、待てるのは1つだけになる）
 concurrency:
   group: review-accuracy-${{ github.event.pull_request.number || 'measure' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
+  queue: max
 
 env:
   # 1問の回数。同じ問題でも結果は毎回変わるので、繰り返して合わせて数える
@@ -120,6 +123,8 @@ jobs:
       cases: ${{ steps.target.outputs.cases }}
       cases_id: ${{ steps.target.outputs.cases_id }}
       runs: ${{ steps.target.outputs.runs }}
+      config_id: ${{ steps.config.outputs.target }}
+      main_config_id: ${{ steps.config.outputs.main }}
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -133,6 +138,23 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pr_number }}
         run: bash .github/scripts/review-accuracy/select-target.sh
+
+      - name: 試す版を target/ に取得する
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          path: target
+          persist-credentials: false
+
+      # 今の main と違う指示で測った古い結果を、比べる相手にしないため
+      - name: AI レビューの設定の値を、試す版と main で計算する
+        id: config
+        run: |
+          read_config=.github/scripts/review-accuracy/read-review-config.sh
+          bash "$read_config" target "$RUNNER_TEMP/target"
+          bash "$read_config" . "$RUNNER_TEMP/main"
+          echo "target=$(cat "$RUNNER_TEMP/target/id")" >> "$GITHUB_OUTPUT"
+          echo "main=$(cat "$RUNNER_TEMP/main/id")" >> "$GITHUB_OUTPUT"
 
   review:
     needs: prepare
@@ -318,12 +340,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           CASES_ID: ${{ needs.prepare.outputs.cases_id }}
-        run: bash .github/scripts/review-accuracy/find-baseline.sh "$CASES_ID" "$RUNNER_TEMP/baseline.json"
+          MAIN_CONFIG_ID: ${{ needs.prepare.outputs.main_config_id }}
+        run: bash .github/scripts/review-accuracy/find-baseline.sh "$CASES_ID" "$MAIN_CONFIG_ID" "$RUNNER_TEMP/baseline.json"
 
       - name: 点数をまとめる
         id: report
         env:
           CASES_ID: ${{ needs.prepare.outputs.cases_id }}
+          CONFIG_ID: ${{ needs.prepare.outputs.config_id }}
           TARGET_SHA: ${{ needs.prepare.outputs.sha }}
           PR_NUMBER: ${{ inputs.pr_number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

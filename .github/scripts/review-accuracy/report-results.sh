@@ -12,7 +12,7 @@
 #   結果: 出力先に result.json（次の比較に使う）と report.md（PR に書く文章）を書く。1つも測れていなければ終了コード 1
 #
 # 使い方: bash .github/scripts/review-accuracy/report-results.sh <点数のフォルダ> <比べる相手の result.json> <出力先のフォルダ>
-# 使う環境変数: CASES_ID（問題の一覧の値）、RUNS（1問の回数）、TARGET_SHA（試した版）、PR_NUMBER（main を試したときは空）、RUN_URL
+# 使う環境変数: CASES_ID（問題の一覧の値）、CONFIG_ID（試した版の設定の値）、RUNS（1問の回数）、TARGET_SHA（試した版）、PR_NUMBER（main を試したときは空）、RUN_URL
 set -euo pipefail
 
 cases=$(cd "$(dirname "$0")/cases" && pwd)
@@ -22,11 +22,11 @@ find "$1" -name '*.json' -exec cat {} + | jq -s . > "$3/scores.json"
 
 for file in "$cases"/*/case.json; do
   jq --arg name "$(basename "$(dirname "$file")")" '{name: $name, pr, expected}' "$file"
-done | jq -s --slurpfile scores "$3/scores.json" --arg cases_id "$CASES_ID" --argjson runs "$RUNS" --arg sha "$TARGET_SHA" --arg pr "$PR_NUMBER" '
+done | jq -s --slurpfile scores "$3/scores.json" --arg cases_id "$CASES_ID" --arg config_id "$CONFIG_ID" --argjson runs "$RUNS" --arg sha "$TARGET_SHA" --arg pr "$PR_NUMBER" '
   sort_by(.pr) as $cases
   | $scores[0] as $scores
   | {
-      cases_id: $cases_id, runs: $runs, sha: $sha, pr: (if $pr == "" then null else ($pr | tonumber) end),
+      cases_id: $cases_id, config_id: $config_id, runs: $runs, sha: $sha, pr: (if $pr == "" then null else ($pr | tonumber) end),
       missing: (($cases | length) * $runs - ($scores | length)),
       problems: [$cases[] | .name as $name | .pr as $from | .expected[] | . as $e | [$scores[] | select(.case == $name)] as $s
         | {case: $name, from: $from, id, problem, found: ([$s[] | select(any(.found[]; . == $e.id))] | length), measured: ($s | length)}],
