@@ -4,7 +4,9 @@ GitHub の設定、CI、ワークフロー、Claude Code、アプリの関係を
 
 **見る場所: <https://okochidesu.github.io/kakehashi-backend/>**
 
-`main` にマージするたびに、[project-map.yml](../../.github/workflows/project-map.yml) が作り直して公開します。人間が図を直す必要はありません。理由は [infra-0019](../adr/infra-0019-project-map-pages.md) にあります。
+`main` にマージするたびに、[project-map.yml](../../.github/workflows/project-map.yml) が作り直して公開します。理由は [infra-0019](../adr/infra-0019-project-map-pages.md) にあります。
+
+部品の一覧とつながりは、自動で直ります。仕事の流れは、[extra.json](extra.json) の `routes` を手で直します。ワークフローを足したときは、必ず `routes` にも書きます。
 
 ## 使い方
 
@@ -41,7 +43,11 @@ GitHub の設定、CI、ワークフロー、Claude Code、アプリの関係を
 
 違う担当にするときは、その手順に `"lane"` を書きます（`human`、`auto`、`claude`）。
 
-始まりが2つあるときなど、前の手順と「どちらか」の関係になる手順には、`"parallel": true` を書きます。前の手順と同じ列に並び、どちらからも次の手順に矢印が出ます。前の手順と担当が違うときだけ使えます。
+始まりが2つあるときなど、前の手順と「どちらか」の関係になる手順には、`"parallel": true` を書きます。前の手順と同じ列に並び、どちらからも次の手順に矢印が出ます。
+
+前の手順と同じきっかけで動くだけで、次の手順に進まないものには、`"branch": true` を書きます。前の手順と同じ列に並び、次の手順への矢印は出ません。次の手順に進むものは、`branch` を書かずに先に置きます。
+
+ワークフローを足したときは、`routes` のどれかの流れにも書きます。どの流れにも出ていないワークフローがあると、PR の CI が失敗し、名前が表示されます。
 
 `extra.json` が指すファイルの名前を変えたり消したりすると、PR の CI が失敗し、直す名前が表示されます。
 

@@ -190,7 +190,7 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | --- | --- |
 | [build-map.sh](project-map/build-map.sh) | リポジトリのファイルから、構成の地図の HTML を作る |
 | [collect.jq](project-map/collect.jq) | 上のスクリプトが使う。ファイルの中身から、地図の点と矢印を取り出す |
-| [test-project-map.sh](project-map/tests/test-project-map.sh) | 地図を作れることと、`docs/map/extra.json` が実際のファイルと食い違わないことを試す。`.github/scripts/`、`.github/actions/`、`.claude/hooks/`、`.claude/scripts/` に、どこからも呼ばれていない部品があると失敗する |
+| [test-project-map.sh](project-map/tests/test-project-map.sh) | 地図を作れることと、`docs/map/extra.json` が実際のファイルと食い違わないことを試す。`.github/scripts/`、`.github/actions/`、`.claude/hooks/`、`.claude/scripts/` にどこからも呼ばれていない部品があるときと、`docs/map/extra.json` の `routes` のどこにも出ていないワークフローがあるときは、失敗する |
 
 ## ここに出さない処理
 

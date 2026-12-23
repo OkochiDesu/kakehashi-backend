@@ -78,9 +78,10 @@
     {
       "title": "Issue から PR ができるまで",
       "steps": [
-        { "at": "owner", "text": "Issue を書き、「Issue_Workflows実行依頼」ラベルを付ける。" },
-        { "at": "event:issues", "text": "ラベルが付くと、GitHub がワークフローを起動する。" },
-        { "at": ".github/workflows/ai-implement.yml", "text": "自動実装が始まる。" },
+        { "at": "owner", "text": "Issue を登録する。" },
+        { "at": ".github/workflows/label-new-issue.yml", "text": "「Issue_作成中」ラベルを付ける。" },
+        { "at": "owner", "text": "内容を書き終えたら、「Issue_Workflows実行依頼」ラベルを付ける。" },
+        { "at": ".github/workflows/ai-implement.yml", "text": "自動実装が始まる。毎日の改善で作った Issue は、ここから始まる。" },
         { "at": ".github/scripts/ai-implement/confirm-start.sh", "text": "ラベルの付け間違いでないかを確認する。" },
         { "at": "claude-actions", "text": "Claude が、コードとテストを書く。" },
         { "at": ".claude/agents/goldfish-review.md", "text": "実装の経緯を知らない別の Claude が、変更をレビューする。" },
@@ -92,8 +93,10 @@
       "title": "PR ができてからマージまで",
       "steps": [
         { "at": "event:pull_request", "text": "PR ができるか、push される。" },
-        { "at": ".github/workflows/ci.yml", "text": "書き方、スクリプト、文書、ビルドを検査する。AI が作り、設定（.github/ など）を変えない PR で、文書かビルドの検査だけが失敗すると、自動修正が直す（2回まで）。AI が作った PR の失敗を直さないときは、「PR_AI対応不可」ラベルを付ける。" },
-        { "at": "build.gradle.kts", "text": "アプリをビルドし、テストを動かす。" },
+        { "at": ".github/workflows/ci.yml", "text": "書き方、スクリプト、文書を検査し、アプリのビルドとテストを動かす。失敗すると、AI が作った PR では、自動修正が直すか、「PR_AI対応不可」ラベルで知らせる。" },
+        { "at": ".github/workflows/human-tasks.yml", "branch": true, "text": "PR の本文の「マージ前に人間がすること」が終わっているかを調べる。残っていると、マージできない。" },
+        { "at": ".github/workflows/toolchain-check.yml", "branch": true, "text": "開発環境の定義を変える PR だけ、GitHub Actions と開発用コンテナの両方で動くかを調べる。" },
+        { "at": ".github/workflows/review-accuracy.yml", "branch": true, "text": "AI レビューの指示かモデルを変える PR だけ、見つける力が落ちていないかの測り方を案内する。" },
         { "at": ".github/workflows/ai-review.yml", "lane": "claude", "text": "CI が成功すると、Claude がレビューする（1つの PR で2回まで）。自動実装が作った直後の PR は、原則として省く。" },
         { "at": ".github/workflows/pr-ready.yml", "text": "指摘への対応が終わると、「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける。" },
         { "at": "owner", "text": "差分を確認し、承認する。直してほしいことがあれば、指摘を書く。" },
@@ -121,6 +124,31 @@
         { "at": ".github/workflows/ai-resolve-conflict.yml", "text": "選ばれた PR で、競合の解消を始める。" },
         { "at": "claude-actions", "text": "Claude が、両方の変更を残すように直す。" },
         { "at": ".github/scripts/ai-resolve-conflict/apply-merge.sh", "text": "main を取り込むコミットを push する。解消できなければ「PR_競合あり」を付ける。" }
+      ]
+    },
+    {
+      "title": "マージした後",
+      "steps": [
+        { "at": "owner", "text": "PR をマージする。" },
+        { "at": "event:push", "text": "main が進み、次のワークフローが同時に動く。" },
+        { "at": ".github/workflows/record-metrics.yml", "text": "PR の指摘の数、使用量、Claude とのやり取りを、Langfuse に送る。" },
+        { "at": ".github/workflows/pr-conflict-scan.yml", "branch": true, "text": "ほかの開いている PR が、main と競合していないかを調べる。続きは「main と競合したとき」。" },
+        { "at": ".github/workflows/project-map.yml", "branch": true, "text": "この地図を作り直して公開する。" },
+        { "at": "codeql", "branch": true, "text": "コードの脆弱性を調べる。" },
+        { "at": ".github/workflows/gradle-cache.yml", "branch": true, "text": "Gradle の設定を変えたときだけ、ライブラリをキャッシュに保存する。" },
+        { "at": ".github/workflows/sync-labels.yml", "branch": true, "text": "ラベルの一覧を変えたときだけ、GitHub のラベルに反映する。" }
+      ]
+    },
+    {
+      "title": "毎日の自動処理",
+      "steps": [
+        { "at": "event:schedule", "text": "決まった時刻（日本時間）に、次のワークフローが動く。" },
+        { "at": ".github/workflows/daily-improve.yml", "text": "6時: Claude が、文書かテストの直すところを1つ選び、Issue を作る。" },
+        { "at": ".github/workflows/gradle-cache.yml", "branch": true, "text": "5時30分: ライブラリのキャッシュがなければ、保存し直す。" },
+        { "at": ".github/workflows/report-failures.yml", "branch": true, "text": "9時: main で失敗したワークフローがあれば、Issue を作る。" },
+        { "at": ".github/workflows/codeql-issues.yml", "branch": true, "text": "9時30分: 見つかった脆弱性の Issue を作る。直っていれば、Issue を閉じる。" },
+        { "at": ".github/workflows/record-metrics.yml", "branch": true, "text": "10時: マージのときに記録できなかった PR を、Langfuse に送る。" },
+        { "at": ".github/workflows/ai-implement.yml", "text": "自動実装が始まる。続きは「Issue から PR ができるまで」。" }
       ]
     }
   ]

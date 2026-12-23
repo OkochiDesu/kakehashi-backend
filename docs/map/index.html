@@ -44,12 +44,13 @@ h2 { font-size: 24px; line-height: 1.35; }
 #routes button { min-height: 44px; padding: 6px 0; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--soft); }
 #routes button:hover { color: var(--ink); }
 #routes button[aria-pressed=true] { border-color: var(--ink); color: var(--ink); font-weight: 700; }
-#lanes { position: relative; display: grid; grid-template: repeat(3, auto) / 112px repeat(var(--n), minmax(0, 1fr)); margin-top: 20px; }
+#lanes { position: relative; display: grid; grid-template: none / 112px repeat(var(--n), minmax(0, 1fr)); margin-top: 20px; }
 #lanes svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .lane { grid-column: 1 / -1; min-height: 116px; padding: 16px; border-bottom: 4px solid var(--ground); background: var(--tint); color: var(--who); font-weight: 700; line-height: 1.4; }
 .lane span { display: block; width: 84px; }
 #steps { display: contents; }
 .step { position: relative; align-self: center; margin: 18px 10px; padding: 10px 12px; border: 2px solid var(--who); border-radius: 6px; background: var(--ground); font-size: 14px; line-height: 1.55; }
+.step.stack { margin-block: 7px; }
 .step .who { display: none; }
 .step button { display: block; margin-top: 4px; padding: 2px 0; border: 0; background: none; color: var(--who); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 .human { --who: var(--human); --tint: var(--human-lane); }
@@ -117,7 +118,7 @@ footer { padding: 20px 16px 40px; color: var(--soft); font-size: 13px; text-alig
   #lanes { display: block; } #lanes svg, .lane { display: none; }
   .step { margin: 0 0 18px; padding: 12px 14px; border-width: 0 0 0 6px; border-radius: 0; background: var(--tint); font-size: 15px; }
   .step:not(:last-child)::after { content: ""; position: absolute; left: 20px; bottom: -14px; border: 7px solid transparent; border-top: 9px solid var(--soft); border-bottom: 0; }
-  .step.or { margin-bottom: 40px; } .step.or:not(:last-child)::after { content: "または"; bottom: -32px; border: 0; color: var(--soft); font-size: 13px; }
+  .step.or { margin-bottom: 40px; } .step.or:not(:last-child)::after { content: attr(data-join); bottom: -32px; border: 0; color: var(--soft); font-size: 13px; }
   .step .who { display: block; color: var(--who); font-size: 13px; font-weight: 700; }
   .step button { min-height: 32px; font-size: 14px; }
   #parts { grid-template-columns: 230px minmax(0, 1fr); gap: 0 20px; }
@@ -186,26 +187,39 @@ else {
   function showRoute(r) {
     [...$('routes').children].forEach((b, i) => b.setAttribute('aria-pressed', data.routes[i] === r));
     const steps = el('ol'); steps.id = 'steps';
-    let col = 1;
-    r.steps.forEach((s, i) => {
-      // parallel の手順は、前の手順と同じ列に置く。どちらからでも次の手順に進む
-      if (!s.parallel) col++;
-      const lane = laneOf(s), li = el('li', 'step ' + lane + (r.steps[i + 1]?.parallel ? ' or' : ''));
-      li.style.gridArea = `${names.indexOf(lane) + 1} / ${col}`;
+    // 同じ列に置く手順。parallel は、どちらからでも次の手順に進む。branch は、同じきっかけで動くだけで、次の手順には進まない
+    const placed = [], join = s => s?.parallel ? 'または' : s?.branch ? 'ほかに' : '';
+    r.steps.forEach(s => {
+      const lane = laneOf(s), col = join(s) ? placed.at(-1).col : (placed.at(-1)?.col || 1) + 1;
+      placed.push({ s, lane, col, order: placed.filter(p => p.col === col && p.lane === lane).length });
+    });
+    const col = placed.at(-1).col, stack = p => placed.filter(q => q.col === p.col && q.lane === p.lane).length;
+    // 段の高さは、縦に並ぶ手順が一番多い列に合わせる
+    const rows = names.map(n => Math.max(1, ...placed.filter(p => p.lane === n).map(p => p.order + 1)));
+    const top = names.map((n, i) => 1 + rows.slice(0, i).reduce((a, b) => a + b, 0));
+    placed.forEach((p, i) => {
+      const { s, lane } = p, k = names.indexOf(lane), many = stack(p) > 1;
+      // 縦に並べる画面では、branch の後に矢印を出さず、次の手順がどの手順の続きかを文字で出す
+      const from = placed.filter(q => q.col === p.col && !q.s.branch).map(q => byId.get(q.s.at).label).join(' か ');
+      const next = join(placed[i + 1]?.s) || (s.branch && placed[i + 1] ? `「${from}」の次に` : '');
+      const li = el('li', 'step ' + lane + (next ? ' or' : '') + (many ? ' stack' : ''));
+      li.dataset.join = next; if (s.branch) li.dataset.end = '';
+      li.style.gridArea = `${top[k] + p.order} / ${p.col} / span ${many ? 1 : rows[k]} / span 1`;
       add(steps, add(li, el('span', 'who', lanes[lane]), el('div', '', s.text), button('', soft(byId.get(s.at).label), () => select(s.at, true))));
     });
     $('lanes').style.setProperty('--n', col - 1);
-    $('lanes').replaceChildren(...names.map((n, i) => { const d = add(el('div', 'lane ' + n), el('span', '', lanes[n])); d.style.gridRow = i + 1; return d; }), svg, steps);
+    $('lanes').replaceChildren(...names.map((n, i) => { const d = add(el('div', 'lane ' + n), el('span', '', lanes[n])); d.style.gridRow = `${top[i]} / span ${rows[i]}`; return d; }), svg, steps);
     draw();
   }
-  // 同じ段ならまっすぐ、違う段なら次の列の真上か真下まで進んでから曲がる
+  // 横に並んでいればまっすぐ、違う段なら次の列の真上か真下まで進んでから曲がる。縦に並ぶ手順には、列のすき間を通って左から入る
   function draw() {
     const base = $('lanes').getBoundingClientRect();
-    const box = [...document.querySelectorAll('.step')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top, x: (r.left + r.right) / 2 - base.left, y: (r.top + r.bottom) / 2 - base.top, row: e.style.gridRowStart, col: +e.style.gridColumnStart }; });
+    const box = [...document.querySelectorAll('.step')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top, x: (r.left + r.right) / 2 - base.left, y: (r.top + r.bottom) / 2 - base.top, lane: e.classList[1], stack: e.classList.contains('stack'), end: 'end' in e.dataset, col: +e.style.gridColumnStart }; });
     svg.innerHTML = '<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>';
-    box.flatMap(p => box.filter(q => q.col === p.col + 1).map(q => [p, q])).forEach(([p, q]) => {
-      const path = document.createElementNS(NS, 'path'), dir = q.y > p.y ? 1 : -1, c = 16;
-      path.setAttribute('d', p.row === q.row ? `M${p.r} ${p.y}H${q.l - 1}` : `M${p.r} ${p.y}H${q.x - c}Q${q.x} ${p.y} ${q.x} ${p.y + c * dir}V${dir > 0 ? q.t - 1 : q.b + 1}`);
+    box.filter(p => !p.end).flatMap(p => box.filter(q => q.col === p.col + 1).map(q => [p, q])).forEach(([p, q]) => {
+      const path = document.createElementNS(NS, 'path'), dir = q.y > p.y ? 1 : -1, c = 16, x = q.l - 14, e = 5;
+      path.setAttribute('d', Math.abs(p.y - q.y) < 2 * e && p.lane === q.lane ? `M${p.r} ${p.y}H${q.l - 1}`
+        : q.stack || p.lane === q.lane ? `M${p.r} ${p.y}H${x - e}Q${x} ${p.y} ${x} ${p.y + e * dir}V${q.y - e * dir}Q${x} ${q.y} ${x + e} ${q.y}H${q.l - 1}` : `M${p.r} ${p.y}H${q.x - c}Q${q.x} ${p.y} ${q.x} ${p.y + c * dir}V${dir > 0 ? q.t - 1 : q.b + 1}`);
       path.setAttribute('style', 'fill:none;stroke:var(--ink);stroke-width:2.5'); path.setAttribute('marker-end', 'url(#tip)'); svg.append(path);
     });
   }

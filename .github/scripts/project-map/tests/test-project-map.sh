@@ -86,6 +86,9 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
     "$(refs .claude/rules/shell-script.md docs/map/README.md)/$(refs docs/rules/shell-script.md docs/map/README.md)"
   check ".claude/rules/ の文書から、同じ名前の docs/rules/ の文書へ、矢印を引く" 使う "$(edge "$real" .claude/rules/shell-script.md docs/rules/shell-script.md)"
   check "すべてのワークフローを載せる" "$(cd "$root" && git ls-files "$w/*.yml" | wc -l)" "$(map "$real" '[.nodes[] | select(.region | startswith("wf-"))] | length')"
+  # ワークフローを足したときに、流れの図への書き忘れに気づけるようにする。失敗したら、出た名前を docs/map/extra.json の routes に足す
+  check "すべてのワークフローが、流れ（docs/map/extra.json の routes）のどれかに出る" "" \
+    "$(map "$real" '[.routes[].steps[].at] as $at | [.nodes[] | select(.region | startswith("wf-")) | .id | select(. as $id | $at | index($id) | not)] | join(",")')"
   check "ワークフローとシェルには、すべて説明がある" "" \
     "$(map "$real" '[.nodes[] | select((.region | startswith("wf-") or . == "scripts") and ((.summary // "") == "")) | .id] | join(",")')"
 else
@@ -154,18 +157,11 @@ for add in '{}' '{"lane":"human"}' '{"lane":"auto"}' '{"lane":"claude"}'; do
   check "担当（lane）が正しいか、なければ、地図を作る: $add" 0 "$status"
 done
 
-parallel() { # parallel <1つ目の手順に足す項目> <2つ目の手順に足す項目>
-  jq -nc --argjson a "$1" --argjson b "$2" '[{title: "枝分かれ", steps: [{at: "build.gradle.kts", text: "1"} + $a, {at: "build.gradle.kts", text: "2"} + $b]}]'
-}
-extra "$undecided" '[]' '[]' "$(parallel '{"lane":"human"}' '{"lane":"claude","parallel":true}')"
-if build parallel; then status=0; else status=1; fi
-check "担当が違えば、前の手順と同じ列に置ける（parallel）" 0 "$status"
-extra "$undecided" '[]' '[]' "$(parallel '{}' '{"parallel":true}')"
-if build parallel; then status=0; else status=1; fi
-check "同じ列の手順の担当が同じなら、失敗して流れの題名と直すファイルを出す" "1 1" "$status $(grep -c "枝分かれ.*docs/map/extra.json" "$work/out")"
-extra "$undecided" '[]' '[]' "$(parallel '{"parallel":true}' '{}')"
-if build parallel; then status=0; else status=1; fi
-check "最初の手順に parallel があれば、失敗する" 1 "$status"
+for add in '{"parallel":true}' '{"branch":true}'; do
+  extra "$undecided" '[]' '[]' "$(route "$add")"
+  if build first; then status=0; else status=1; fi
+  check "前の手順と同じ列に置く手順が、流れの最初にあれば、失敗して題名と直すファイルを出す: $add" "1 1" "$status $(grep -c '「流れ」.*docs/map/extra.json' "$work/out")"
+done
 
 if [ "$failures" -gt 0 ]; then
   echo "${failures} 件が期待と違います"
