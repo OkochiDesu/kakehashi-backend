@@ -61,7 +61,7 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 
 | Environment | シークレット | 使うジョブ |
 | --- | --- | --- |
-| `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かすジョブ（`ai-implement.yml` の `implement`、`ai-review.yml` の `review`、`ai-fix.yml` の `fix`、`ai-resolve-conflict.yml` の `resolve`） |
+| `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かすジョブ（`ai-implement.yml` の `implement`、`ai-review.yml` の `review`、`ai-fix.yml` の `fix`、`ai-resolve-conflict.yml` の `resolve`、`review-accuracy.yml` の `review`） |
 | `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App `kakehashi-ai` の `.pem` の中身すべて） | push、PR の作成、返信をする、`ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` の `publish` |
 | `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY`（GitHub App `kakehashi-reviewer` の `.pem` の中身すべて） | PR に指摘を書く、`ai-review.yml` の `publish` |
 | `langfuse` | `LANGFUSE_SECRET_KEY`（Langfuse のプロジェクトの API キーのうち、`sk-lf-` で始まる秘密の鍵）、`TRANSCRIPT_PRIVATE_KEY`（下の「やり取りの文章を開く鍵」） | 評価の数字と、やり取りの文章を送る、`record-metrics.yml` の `send` |
@@ -107,9 +107,10 @@ rm ids.txt
 
 ## Claude のモデル
 
-Claude が動くワークフローは、すべて Opus 5.6（`claude-opus-5-6`）を使います。書いてある場所は次の5つで、変えるときはすべて直します。
+Claude が動くワークフローは、すべて Opus 5.6（`claude-opus-5-6`）を使います。書いてある場所は次の6つで、変えるときはすべて直します。
 
 - `ai-implement.yml`、`ai-review.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` の `--model`（`ai-review.yml` は、記録に使う `MODEL` も）
+- `review-accuracy.yml` の `--model`（採点をする Claude。変えると、前の点数と比べられない）
 - 自動実装のレビュー役 `.claude/agents/goldfish-review.md` の `model`
 
 `opus` のような短い名前は使いません。どの版になるかは、`claude-code-action` が入れる Claude Code の版で変わるためです（2026-12-22 には、`opus` で Opus 5.5 が使われた）。
@@ -121,6 +122,7 @@ Claude が動くワークフローは、すべて Opus 5.6（`claude-opus-5-6`�
 - 変える場所: リポジトリの Settings > Secrets and variables > Actions の「Variables」タブ。シークレットではないので、「Secrets」タブには登録しません。
 - 値: 1以上の整数。未設定なら1（1件ずつ動く）です。それ以外の値にすると、Claude を動かす前に止まり、直し方が表示されます。
 - 効き方: Issue か PR の番号を値で割った余りで、列を分けます。同じ列は1件ずつ動くので、上限まで同時に動くとは限りません（例: 3にすると、#51 と #54 は同じ列）。
+- AI レビューの精度テスト（`review-accuracy.yml`）も、同時に動かすレビューの数にこの値を使います。上の列とは別に数えます。
 - 変えた値は、その後に始まった実行から効きます。すでに順番待ちのジョブは、前の値で決めた列のまま動きます。
 
 コマンドで変えるときは、`gh variable set CLAUDE_MAX_PARALLEL --body 2` を実行します。値を確かめるときは `gh variable list` を、消して1に戻すときは `gh variable delete CLAUDE_MAX_PARALLEL` を実行します。

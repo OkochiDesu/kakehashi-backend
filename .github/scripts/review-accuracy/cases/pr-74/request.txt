@@ -1,0 +1,63 @@
+# PR: AI: ArchUnit を入れ、パッケージの循環、フィールドへの注入、標準出力の使用を、テストで禁止する
+
+Closes #68
+
+## 見てほしい点
+
+1. 決めたこと: ArchUnit を使い、最初の規則を3つにしました（[impl-0002](docs/adr/impl-0002-archunit.md)）。
+2. `allowEmptyShould(true)`（対象が空でも成功にする）は、パッケージの循環とフィールドへの注入の規則だけに付けています（63c9cb1 で、手元の Claude Code が標準出力の規則から外しました）。この2つは、調べる対象（`com.kakehashi` の下のパッケージ、フィールド）がまだないためです。この2つは、パッケージ名の指定を間違えても失敗しません。標準出力の規則は、パッケージ名を間違えると失敗することを、手元で確かめました。
+3. フィールドへの注入の規則は ArchUnit 標準のものです。セッターへの注入は調べません。
+
+## 変更したファイル
+
+- `build.gradle.kts`: `archunit-junit5:1.4.1` をテストの依存に追加
+- `src/test/kotlin/com/kakehashi/ArchitectureTests.kt`: 3つの規則（新規）
+- `docs/notes/kotlin-quality-checks.md`: 規則の一覧、違反の直し方、規則の足し方を追加
+- `docs/adr/impl-0002-archunit.md`、`docs/adr/README.md`: ADR を追加
+
+## やったこと
+
+- 今の main のコードで `./gradlew build` が成功することを確かめました。
+- 違反を置いて確かめました。循環するパッケージ2つ、フィールドの `@Autowired`、`println`、`System.err` を置くと、3つの規則すべてが失敗しました。確かめた後に、違反のコードは消しました。
+- `println` は inline 関数で、呼び出したクラスに `System.out` の参照が入ります。そのため、`kotlin.io.ConsoleKt` を調べる別の規則は不要でした。
+
+## 別の Claude によるレビュー
+
+1回行い、問題は見つかりませんでした。レビュー役は `./gradlew build` を実行できないため、ビルドと違反の確認は、上のとおり私が行いました。
+
+---
+この PR は GitHub Actions 上の Claude Code が作成しました（[実行ログ](https://github.com/OkochiDesu/kakehashi-backend/actions/runs/50949221415)）。マージ前に内容を確認してください。
+
+
+
+---
+# この PR が閉じる Issue #68: ArchUnit を入れ、パッケージの循環、フィールドへの注入、標準出力の使用を、テストで禁止する
+
+### 目的
+
+コードの構造の決まり（パッケージどうしの依存など）は、今は人間のレビューでしか確かめられません。AI が書くコードが増えると、レビューで見落とします。ArchUnit を入れ、構造の決まりを `./gradlew build` のテストで機械的に確かめられるようにします。
+
+パッケージの層の分け方（controller、service など）はまだ決まっていないので、今は層を決めずに使える、一般的な規則だけを入れます。層の規則は、パッケージの構成を決めたときに足します。
+
+### 作るもの・変更するもの
+
+- ArchUnit を `build.gradle.kts` のテストの依存に加える（JUnit 5 で使うもの）
+- `src/test/kotlin/` に、次の3つの規則を確かめるテストを作る。対象は `com.kakehashi` の下のクラス
+  - パッケージどうしが循環して依存しない
+  - フィールドへの注入（フィールドに `@Autowired` を付ける書き方）を使わない。コンストラクタで受け取る
+  - 標準出力と標準エラー（`System.out`、`System.err`、`println`）を使わない。ログを使う
+- 規則の足し方と、違反したときの直し方を、`docs/notes/kotlin-quality-checks.md` に書く
+- 決めたこと（ArchUnit を使うこと、最初の3つの規則）を、adr スキルで ADR に書く
+
+### 完了の条件
+
+- [ ] 今の main のコードで、`./gradlew build` が成功する
+- [ ] 3つの規則のどれかに違反するコードを置くと、`./gradlew build` が失敗する（手元で確かめ、確かめた後に違反のコードは消す）
+- [ ] `docs/notes/kotlin-quality-checks.md` に、規則の足し方と直し方が書かれている
+
+### やらないこと
+
+- 層の規則（どのパッケージがどのパッケージに依存してよいか）を決めること。パッケージの構成を決めるときに、人間が決める
+- 既存のアプリのコードの構造を変えること（違反がなければ変えない）
+- `.github/` の変更（`./gradlew build` の中で動くので、CI は変えずに動くはず）
+

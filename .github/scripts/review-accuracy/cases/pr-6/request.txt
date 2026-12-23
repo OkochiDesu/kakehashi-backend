@@ -1,0 +1,61 @@
+# PR: 自動実装を起動できる人とトークンの置き場所を制限し、Claude の投稿を GitHub App に切り替える
+
+## 見てほしい点
+
+1. 自動実装を起動できる条件が合っているか（`ai-implement.yml` の `implement` ジョブの `if`）。`OkochiDesu` が作った Issue か、`OkochiDesu` が手動で実行したときだけ動く。
+2. Claude の commit、push、PR の作成、コメントに GitHub App を使う判断（`docs/adr/infra-0002-github-app.md`）。この PR をマージすると承認が確定する。
+   - 開発者が増えたときは、全員が App を使えるように、1人に1つずつ鍵を発行する。その前に、`OkochiDesu` の承認を必須にする
+3. 手元の Claude が App を使う仕組み（`.claude/settings.json`、`.claude/hooks/require-gh-ai.sh`、`.claude/scripts/gh-ai.sh`、`CLAUDE.md`）。人間への確認は増えない
+
+## 目的
+
+このリポジトリを public にする前に、Claude の認証トークンを悪用されにくくする。あわせて、Claude の投稿を人間の投稿と見分けられるようにし、Claude の PR を人間が承認できるようにする。
+
+## 変更内容
+
+**自動実装（`ai-implement.yml`）**
+
+- 起動できる人を `OkochiDesu` だけに制限した
+- トークンを、リポジトリ全体のシークレットではなく Environment から読むようにした。Claude を動かすジョブと、App の秘密鍵を使うジョブで分けた
+- 成果物の保存前と push 前に、トークンが含まれていれば止めるようにした
+- push、PR の作成、Issue への書き込みを、GitHub App `kakehashi-ai` の権限で行うようにした。失敗の通知だけは標準のトークンのまま
+
+**外部の Action**
+
+- `jdx/mise-action` と `devcontainers/ci` をコミット ID で指定した。中身は、今まで動いていた版と同じ
+- 更新を月1回、1つの PR にまとめる Dependabot の設定を追加した
+
+**手元の Claude Code**
+
+- AI の作業は commit、push、投稿のすべてを `kakehashi-ai[bot]` の名前で行うようにした。人間が自分で実行する `git` と `gh` には影響しない
+  - commit: Claude Code の設定で、作成者を bot にした
+  - PR や Issue の作成、コメント: `gh` を使おうとすると hook が止め、`gh-ai.sh` でやり直すよう Claude に伝える
+  - push と `gh api` での返信: `CLAUDE.md` のルールで `gh-ai.sh` を使う
+- 誰が頼んだ作業か分かるように、PR の Assignees に頼んだ人を入れる決まりにした
+
+**文書**
+
+- App の判断の ADR と、Environment の作り方、秘密鍵の置き方、招待した人への鍵の渡し方を追加した
+- `docs/TODO.md` から終わった項目を消し、今後も消す決まりにした
+
+## 確認したこと
+
+- actionlint で、ワークフローの書き方に誤りがない（古い版が対応していない `queue` の指摘は除く）
+- 保存前の検査を手元で試した。ファイル、要約、base64、バイナリにトークンを入れた4件と、トークンが未登録の1件は止まり、含まれていない1件は通った
+- `gh-ai.sh` は、鍵がないときと、間違った鍵のときに、理由を表示して止まる
+- 本物の秘密鍵で `gh-ai.sh` を動かし、この PR に `kakehashi-ai[bot]` の名前でコメントできた。App が使えるのは `kakehashi-backend` だけで、権限は contents・issues・pull_requests の書き込みと、actions・metadata の読み取りだけだった
+- 手元の Claude Code を新しく起動し、commit の作成者が bot になることと、`gh pr comment` が止まることを確かめた。hook は、止めるコマンド5件と止めないコマンド6件、鍵がない場合で期待どおりだった
+- bot の名前で commit と push ができ、その push で CI が起動した
+
+未確認:
+
+- 自動実装を GitHub 上で通して動かすこと。Environment にシークレットを登録した後に確かめる
+
+## 注意点
+
+- `.github/workflows/` の変更を含む push だけは、App に権限がないため人間の名前になる。
+- 保存前の検査は、文字を分けて書くなど、形を変えられたトークンを見つけられない。
+- シークレットを登録するまで、Issue を作っても自動実装は失敗する。登録は、public にして `main` を保護した後に行う。
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+

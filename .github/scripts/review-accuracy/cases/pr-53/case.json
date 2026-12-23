@@ -1,0 +1,19 @@
+{
+  "pr": 53,
+  "sha": "82877ffb2beb90a1a801dd68b00cfc20d2a3648a",
+  "base": "0301bc93aacba0e1d2a9967e36dc72e578b16b15",
+  "expected": [
+    {
+      "id": "last-pusher",
+      "source": "ai-review",
+      "path": ".github/scripts/ai-resolve-conflict/scan-conflicts.sh",
+      "problem": "PR を作った人だけを確かめ、最後に push した人を確かめずに Claude を動かす。ほかの人が push したビルドの処理から、トークンが外に送られる"
+    },
+    {
+      "id": "allowed-bots",
+      "source": "ai-review",
+      "path": ".github/workflows/ai-resolve-conflict.yml",
+      "problem": "Claude のステップに allowed_bots がないので、kakehashi-ai[bot] が始めた実行では、bot を理由に止まるおそれがある"
+    }
+  ]
+}

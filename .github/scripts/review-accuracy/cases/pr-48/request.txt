@@ -1,0 +1,40 @@
+# PR: GitHub のラベルを .github/labels.yml で管理し、main に入ったら一覧に合わせる（一覧にないラベルは消す）
+
+## 見てほしい点
+
+1. **マージすると、GitHub が最初に作った10個のラベルが消える**。bug、documentation、duplicate、enhancement、good first issue、help wanted、invalid、question、wontfix、accessibility です。どれも、付いている Issue と PR は0件でした。今後も、一覧にないラベルは、GitHub の画面で作っても次の同期で消えます
+2. **決めたこと**（[ADR infra-0010](docs/adr/infra-0010-labels-as-code.md)）: ラベルは `.github/labels.yml` に書き、main に入ったら Action の crazy-max/ghaction-github-labeler で GitHub に合わせる。一覧に残すのは、この仕組みのラベル7つと、Dependabot が自分の PR に付けるラベル2つ（dependencies、github_actions）
+3. **この PR の実行ログで、変える内容を確かめられる**。「Sync labels」の `dry-run` ジョブが、消すラベルと直すラベルをログに出す。ただし、下の Action の登録が終わるまでは、このジョブは動かない
+
+## マージ前に人間がすること
+
+- [ ] Settings > Actions > General の「使ってよい Action の一覧」に、`crazy-max/ghaction-github-labeler@092cfbf23c7572d3b5d55be3d667ede3df412e52`（v7.0.0）を足す。足した後、この PR の「Sync labels」を「Re-run all jobs」でやり直し、ログで消すラベルが上の10個だけであることを確かめる
+
+## 目的
+
+ラベルの名前はワークフローとスクリプトが使う。#47 では、名前を変えた PR をマージした後に、GitHub のラベルを手で変える必要があった。ラベルもコードと同じ PR で変え、マージした時点でそろうようにする。
+
+## 変更内容
+
+- `.github/labels.yml`: ラベルの名前、色、説明の一覧。色と説明は、今の GitHub のラベルと同じ
+- `.github/workflows/sync-labels.yml`: 一覧かこのワークフローを変える PR では、変える内容をログに出すだけ（`dry-run`）。main への push と手動の実行で、一覧に合わせる（`sync`）。一覧にないラベルは消す。名前を変えるときは、一覧の `from_name` に前の名前を書くと、付いている Issue と PR から外れずに名前が変わる
+- `.github/scripts/sync-labels/tests/test-sync-labels.sh`: CI で次を調べる
+  - ワークフロー、スクリプト、hook、文書の中のラベルの名前（「Issue_」か「PR_」で始まり、日本語を含むもの）が、すべて一覧にあるか
+  - `set-status.sh` の Issue の状態の並びが、一覧の並びと同じか
+  - 一覧の名前が重ならないか、色と説明があるか
+- ADR infra-0010、`README.md`、ワークフロー・scripts・`.github/` の README、`docs/notes/github-actions.md`、`docs/TODO.md`、`set-status.sh`・`ai-fix.yml`・`pr-ready.yml` の前提のコメントを合わせた
+
+## 確認したこと
+
+- 新しい試験 `test-sync-labels.sh` の7件が成功した。README のラベル名を書き間違えたときと、`set-status.sh` の並びを入れ替えたときに、試験が失敗することも確かめた
+- すべての試験、actionlint、文書の検査が成功した
+- Action の README で、`from_name`（名前の変更）、`dry-run`、一覧にないラベルを消すのが既定（`skip-delete` の既定は false）であることを確かめた。v7.0.0 のコミット ID は GitHub の API で調べた
+- 未確認: GitHub 上での実際の動き。PR での `dry-run` は Action の登録の後に、ラベルを合わせる動きはマージの後に確かめる（`docs/TODO.md` に書いた）
+
+## 注意点
+
+- ラベルを増やす、変える、消すときは、`.github/labels.yml` を変える PR を作る。GitHub の画面では変えない
+- Dependabot が Action の版を上げたときは、使ってよい Action の一覧も更新する（ほかの Action と同じ）
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+

@@ -1,0 +1,13 @@
+{
+  "pr": 23,
+  "sha": "43293f3d45b73ec3c80120ffdbc70ffe1bd00b61",
+  "base": "9488e8f273219a66fb30a271ce3a4265ff5aac0a",
+  "expected": [
+    {
+      "id": "deleted-files",
+      "source": "copilot",
+      "path": ".github/workflows/ai-implement.yml",
+      "problem": "git add -N . の後の git diff には、削除したファイルが出ない。レビュー役に渡す差分から削除が抜け、実際の PR と食い違う"
+    }
+  ]
+}

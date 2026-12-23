@@ -34,6 +34,8 @@ human_only=(
   '\.github/scripts/pr-conflict-scan/scan-conflicts\.sh'
   '\.github/scripts/human-tasks/check-human-tasks\.sh'
   '\.github/scripts/pr-impact/.*'
+  # AI レビューの問題と採点。変えられると、指示を悪くしても点数を高く見せられる
+  '\.github/scripts/review-accuracy/.*'
   '(\.github/|docs/)?CODEOWNERS'
   # Claude Code に許す操作、操作を止める hook、起動する外部のプログラム、GitHub App の鍵の使い方
   '(.*/)?\.claude/settings[^/]*\.json'

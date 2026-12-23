@@ -1,0 +1,13 @@
+{
+  "pr": 74,
+  "sha": "63c9cb1fbeee0aae94d16827dbbdabf4e32a93ce",
+  "base": "18a85ff22637386690ecb6a055e32f0488f3f835",
+  "expected": [
+    {
+      "id": "nested-cycles",
+      "source": "ai-review",
+      "path": "src/test/kotlin/com/kakehashi/ArchitectureTests.kt",
+      "problem": "循環の規則が com.kakehashi の直下のパッケージしか比べず、その下のパッケージどうしの循環を見逃す"
+    }
+  ]
+}
