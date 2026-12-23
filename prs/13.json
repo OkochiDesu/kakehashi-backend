@@ -1,0 +1,18 @@
+{
+  "pr": 13,
+  "issue": 11,
+  "made_by": "local",
+  "started_at": "2026-12-20T00:37:28Z",
+  "created_at": "2026-12-20T00:37:28Z",
+  "merged_at": "2026-12-20T01:33:49Z",
+  "human_findings": 0,
+  "human_questions": 1,
+  "ai_findings": 0,
+  "first_ci_passed": null,
+  "fix_pushes": 0,
+  "ai_questions": 0,
+  "manual_commits": 0,
+  "usage": [],
+  "hours": 0.9,
+  "cost_usd": null
+}
