@@ -117,6 +117,7 @@ jobs:
             - ファイルを消すことと、名前を変えることはできない
 
             ## 選び方
+            - リポジトリ全体は読まない。最初に docs/README.md と README.md で全体をつかみ、確かめる文書か機能を3つまでに絞ってから、元になる設定やコードを読む
             - 文書の説明は、元になる設定やコードを開いて、1つずつ照らし合わせて確かめる。推測で「違う」と決めない
             - 人間が5分で確認できる大きさにする。大きいものは、その一部だけを選ぶ
             - 言い回しの好み、「念のため」の追記、同じ内容のくり返しは選ばない
@@ -136,10 +137,11 @@ jobs:
             - changes: 変えるファイルごとに、path（リポジトリの一番上からのパス）、status（新しく作るなら added、変えるなら modified）、what（何を書くか）
             - acceptance: 完了したと確かめられる条件。1つずつ
             found が false のときは、title と goal を空、changes と acceptance を空の一覧にします。
+          # 最初の実行では、61回目で答えが出て、上限の60回を超えたので失敗した。余裕を持たせる
           claude_args: |
             --model claude-opus-5-6
             --effort high
-            --max-turns 60
+            --max-turns 120
             --tools "Read,Grep,Glob"
             --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Read(//proc/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["found","reason","title","goal","changes","acceptance"],"properties":{"found":{"type":"boolean"},"reason":{"type":"string"},"title":{"type":"string"},"goal":{"type":"string"},"changes":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","status","what"],"properties":{"path":{"type":"string"},"status":{"enum":["added","modified"]},"what":{"type":"string"}}}},"acceptance":{"type":"array","items":{"type":"string"}}}}'
