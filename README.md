@@ -240,3 +240,25 @@ JDK のバージョンは [mise.toml](mise.toml) で定義し、手元の devcon
 ```
 
 Gradle は Wrapper が 9.9.4 を取得します。JDK 25 は `mise.toml` のものを使い、見つからないときは Gradle の toolchain が探します。
+
+### アプリの起動と確認
+
+リポジトリの一番上で、次のコマンドを実行します。`Started KakehashiApplicationKt` を含む行が出たら、起動は終わりです。アプリは 8080 番ポートで待ち受け、止めるまでこのターミナルを使い続けます。
+
+```
+./gradlew bootRun
+```
+
+動いていることは、別のターミナルを開いて、次のコマンドで確かめます。
+
+```
+curl http://localhost:8080/actuator/health
+```
+
+次の内容が返ってきます。`"status":"UP"` が、動いていることを表します。
+
+```
+{"groups":["liveness","readiness"],"status":"UP"}
+```
+
+止めるときは、`./gradlew bootRun` を実行したターミナルで `Ctrl+C` を押します。
