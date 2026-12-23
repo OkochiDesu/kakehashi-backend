@@ -201,16 +201,9 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
 | if ($unknown + $stale) != [] then
     error("地図にないものを指しています: \($unknown + $stale | join("、"))。名前を変えたか消したときは、docs/map/extra.json を直してください")
   else . end
-# parallel の手順は、前の手順と同じ列に置く。担当が同じだと、図で重なる。担当の決め方は、docs/map/index.html の laneOf と同じにする
-| ($nodes | map({key: .id, value: .}) | from_entries) as $by_id
-| [$extra.routes[] | .title as $title
-    | reduce .steps[] as $s ({columns: [], bad: false};
-        ($s.lane // (if $by_id[$s.at].group == "人間" then "human" elif $by_id[$s.at].region == "claude" then "claude" else "auto" end)) as $lane
-        | if $s.parallel != true then .columns += [[$lane]]
-          elif .columns == [] or (.columns[-1] | index($lane)) then .bad = true
-          else .columns[-1] += [$lane] end)
-    | select(.bad) | $title] as $overlaps
-| if $overlaps != [] then error("parallel は、前の手順と担当が違う手順にだけ書けます: 「\($overlaps | join("、"))」。docs/map/extra.json を直してください") else . end
+# parallel と branch の手順は、前の手順と同じ列に置く。前の手順がなければ、置く列がない
+| [$extra.routes[] | select(.steps[0] | .parallel or .branch) | .title] as $no_column
+| if $no_column != [] then error("流れの最初の手順には、parallel と branch を書けません: 「\($no_column | join("、"))」。docs/map/extra.json を直してください") else . end
 
 | {repo: $repo, commit: $commit, date: $date, nodes: $nodes,
    # 同じ2点の間の矢印は1本にまとめ、ラベルを並べる
