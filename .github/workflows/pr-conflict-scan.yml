@@ -18,7 +18,7 @@
 #     1. 解消を頼むイベントを送る
 #
 # 前提
-#   - 解消を頼むのは、kakehashi-ai[bot] が作り、設定（.github/ など）を変えず、今の版の CI を持ち主か kakehashi-ai[bot] が始めた PR だけ。
+#   - 解消を頼むのは、kakehashi-ai[bot] が作り、Claude に変えさせないファイル（.github/workflows/ など）を変えず、今の版の CI を持ち主か kakehashi-ai[bot] が始めた PR だけ。
 #     Dependabot の PR は、Dependabot が自分で解消する
 #   - 解消できなかった PR は、ラベルが外れるまで自動ではやり直さない。やり直すときは、PR の番号を指定して手動で実行する
 #   - イベントの名前（ai-resolve-conflict）と中身（pr、sha、branch、main）は、ai-resolve-conflict.yml と同じにする

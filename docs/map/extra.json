@@ -4,7 +4,7 @@
     { "id": "main-rule", "region": "github", "group": "守り", "label": "main の保護", "summary": "PR を通さない変更を止め、検査の成功と承認がそろうまでマージさせない、GitHub の設定（ruleset）。", "doc": "docs/notes/github-actions.md" },
     { "id": "codeql", "region": "github", "group": "守り", "label": "CodeQL", "summary": "コードの脆弱性を GitHub が自動で調べ、Security タブに知らせる。", "doc": "docs/notes/security-settings.md" },
     { "id": "claude-actions", "region": "claude", "group": "動く場所", "label": "Actions の Claude", "summary": "GitHub Actions の中で動く Claude。ファイルを変えるか指摘を書くだけで、commit、push、投稿は後ろのジョブのスクリプトが行う。" },
-    { "id": "claude-local", "region": "claude", "group": "動く場所", "label": "手元の Claude", "summary": "人間と会話しながら動く Claude Code。設定（.github/ など）の変更は、こちらで行う。" }
+    { "id": "claude-local", "region": "claude", "group": "動く場所", "label": "手元の Claude", "summary": "人間と会話しながら動く Claude Code。Claude への制限を決めるファイル（.github/workflows/ など）の変更は、こちらで行う。" }
   ],
   "events": {
     "issues": "Issue の登録とラベル",

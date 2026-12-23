@@ -10,7 +10,8 @@
 #   きっかけ: ai-fix.yml の publish ジョブ。fix ジョブの成果物を受け取った後
 #     1. トークンや秘密鍵の形をした文字列があれば、公開せずに止める
 #     2. 直している間に新しい push があれば止める
-#     3. 変更があれば、設定のファイルを含まないことを確かめ、PR の版に重ねてコミットし、push する
+#     3. 変更があれば、Claude に変えさせないファイルを含まないことを確かめ、PR の版に重ねてコミットし、push する
+#        CI の失敗を直したときは、検査をゆるめていないように、設定のファイルを1つも含まないことを確かめる … scripts/config-files/filter-config-files.sh
 #     4. 指摘に1件ずつ返信する。直した AI の指摘は解決済みにする。人間が書き込んだ指摘は、人間が解決する
 #        レビューの本文と PR のコメントへの返信には、どれへの返信かを示す HTML コメントを付ける。select-findings.sh が返信済みかを調べるのに使う
 #        CI の失敗への返信には、CI の実行の番号の HTML コメントを付ける。select-findings.sh が直した回数を数えるのに使う
@@ -23,7 +24,6 @@
 #
 # 前提
 #   - 書き込みの権限を持つので、main から取り出したこのファイルだけを実行し、PR の版は作業フォルダに展開しない
-#   - 設定のファイルの一覧は、select-findings.sh と同じにする
 set -euo pipefail
 
 handoff="$RUNNER_TEMP/handoff"
@@ -54,8 +54,11 @@ if [ -s "$patch" ]; then
   unset GIT_INDEX_FILE
 
   changed=$(git -c core.quotePath=false diff-tree -r --no-renames --name-only "$HEAD_SHA" "$tree")
-  if grep -qE '^(\.github|\.claude|\.githooks|\.devcontainer)/|(^|/)CLAUDE\.md$|^mise\.toml$' <<< "$changed"; then
-    echo "::error::設定のファイルの変更が含まれているため、中止しました"
+  kind=human-only
+  if jq -e 'any(.[]; .kind == "ci")' "$findings" > /dev/null; then kind=config; fi
+  refused=$(bash "$(dirname "$0")/../config-files/filter-config-files.sh" "$kind" <<< "$changed" | paste -sd' ')
+  if [ -n "$refused" ]; then
+    echo "::error::AI に変更させないファイルの変更が含まれているため、中止しました: $refused"
     exit 1
   fi
 

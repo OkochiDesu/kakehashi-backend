@@ -78,7 +78,8 @@ flowchart TD
 
 #### AI が自動で答える範囲
 
-- 設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）を変える PR の指摘は、自動では直しません。理由を PR のコメントで知らせるので、手元の Claude Code に頼みます。
+- Claude への制限を決めるファイル（`.github/workflows/`、`.claude/settings.json` など。[一覧と理由](docs/adr/infra-0020-ai-config-changes.md)）を変える PR の指摘は、自動では直しません。ほかの設定を変える PR では、自動で直します。
+- 直さない PR には、理由を PR のコメントで知らせます。手元の Claude Code に頼みます。
 - PR の会話欄に持ち主が書いたコメントにも、自動で答えます。質問や連絡（お礼など）にも返信が付き、そのたびに Claude の利用枠を使います。
 
 影響の小さい PR を AI がマージする仕組みは、まだありません（[docs/TODO.md](docs/TODO.md)）。
@@ -106,8 +107,8 @@ flowchart TD
 | 文書の追加や修正 | できる | — |
 | コードの追加や修正 | できる | PR を作る前に Claude が、作った後に CI が、ビルドとテストを確かめる |
 | 方針が決まっていないこと | できる | 選択肢を確認用の Issue に出してもらい、決めてから実装する |
-| `.github/` の変更 | できない | Claude が自分への制限を変えられないように、公開前に止める。手元の Claude Code に頼む |
-| `.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml` の変更 | 頼まない | 止める仕組みはないが、Claude の動きや開発環境が変わる。手元の Claude Code に頼む |
+| 設定（`.github/`、`.claude/`、`CLAUDE.md` など）の変更 | できる | 次の行のファイルを除く。アプリのコードとは、別の Issue に分ける |
+| Claude への制限を決めるファイル（`.github/workflows/`、`.claude/settings.json` など）の変更 | できない | Claude が自分への制限を変えられないように、公開前に止める。手元の Claude Code に頼む（[一覧と理由](docs/adr/infra-0020-ai-config-changes.md)） |
 | すでにある PR の修正 | できない | 実行するたびに、新しいブランチと PR を作る。その PR の行にコメントする |
 | GitHub の設定（シークレット、`main` の保護など） | できない | ファイルの変更しかできない。人間が GitHub の画面で行う |
 
@@ -163,8 +164,9 @@ stateDiagram-v2
 
 PR の状態は、次の3つのラベルで表します。どれも自動で付け外しされます。ラベルがない間は、ふつうは CI か AI（レビューや修正）が作業しているので、人間は待ちます。ただし、次の PR では AI が直さないので、待っても付きません。
 
-- **設定を変える PR**: AI レビューの指摘を、AI は直しません（PR に「自動の対応（PR - AI fix）は行いません」のコメントが付きます）。手元の Claude Code に、指摘への対応を頼みます。
-- **人間が作った PR、設定を変える PR で CI が失敗した**: AI は直さず、「PR_AI対応不可」も付けません。手元で直します。
+- **Claude への制限を決めるファイル（`.github/workflows/` など）を変える PR**: AI レビューの指摘を、AI は直しません（PR に「自動の対応（PR - AI fix）は行いません」のコメントが付きます）。手元の Claude Code に、指摘への対応を頼みます。
+- **設定を変える PR で CI が失敗した**: AI は直さず、「PR_AI対応不可」を付けます。手元の Claude Code に頼みます。
+- **人間が作った PR で CI が失敗した**: AI は直さず、「PR_AI対応不可」も付けません。手元で直します。
 - **`main` と競合している PR**: 付きません。AI が作った PR は、AI が `main` を取り込んで解消します。ほかの PR には「PR_競合あり」が付きます。
 - **下書きの PR**: 付きません。レビューしてよくなったら「Ready for review」を押します。
 

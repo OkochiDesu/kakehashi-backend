@@ -50,7 +50,7 @@
 | ファイル | 呼び出すジョブ | 内容 |
 | --- | --- | --- |
 | [apply-merge.sh](ai-resolve-conflict/apply-merge.sh) | `publish` | 解消した結果を検査し、`main` を取り込むコミットを push する。解消できなかったときは知らせる |
-| [test-ai-resolve-conflict.sh](ai-resolve-conflict/tests/test-ai-resolve-conflict.sh) | なし（CI と手元で実行する） | 上の1つと、`ai-implement.yml` と `ai-fix/` との食い違いを試す |
+| [test-ai-resolve-conflict.sh](ai-resolve-conflict/tests/test-ai-resolve-conflict.sh) | なし（CI と手元で実行する） | 上の1つと、`ai-implement.yml` との食い違いを試す |
 
 ## pr-conflict-scan/
 
@@ -59,7 +59,7 @@
 | ファイル | 呼び出すジョブ | 内容 |
 | --- | --- | --- |
 | [scan-conflicts.sh](pr-conflict-scan/scan-conflicts.sh) | `scan` | 競合している PR を探し、AI に解消させる PR を選ぶ。解消させない PR にはラベルを付けて知らせる |
-| [test-pr-conflict-scan.sh](pr-conflict-scan/tests/test-pr-conflict-scan.sh) | なし（CI と手元で実行する） | 上の1つと、`ai-resolve-conflict.yml` と `ai-fix/` との食い違いを試す |
+| [test-pr-conflict-scan.sh](pr-conflict-scan/tests/test-pr-conflict-scan.sh) | なし（CI と手元で実行する） | 上の1つと、`ai-resolve-conflict.yml` との食い違いを試す |
 
 ## claude-concurrency/
 
@@ -69,6 +69,15 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | --- | --- | --- |
 | [choose-concurrency-group.sh](claude-concurrency/choose-concurrency-group.sh) | `ai-implement.yml` の `start`、`ai-fix.yml` の `select`、`ai-resolve-conflict.yml` の `prepare` | Issue か PR の番号と、リポジトリの変数 `CLAUDE_MAX_PARALLEL` から、Claude を動かすジョブの同時実行の列を決める |
 | [test-claude-concurrency.sh](claude-concurrency/tests/test-claude-concurrency.sh) | なし（CI と手元で実行する） | 上のスクリプトと、3つのワークフローが列を使っているかを試す |
+
+## config-files/
+
+設定のファイルと、GitHub Actions の Claude に変えさせないファイルの一覧です。一覧はここだけに書きます。理由は [infra-0020](../../docs/adr/infra-0020-ai-config-changes.md) にあります。
+
+| ファイル | 呼び出すところ | 内容 |
+| --- | --- | --- |
+| [filter-config-files.sh](config-files/filter-config-files.sh) | `ai-implement/`、`ai-fix/`、`ai-resolve-conflict/`、`pr-conflict-scan/`、`codeql-issues/` のスクリプト | ファイルの一覧から、当てはまるものだけを選ぶ |
+| [test-config-files.sh](config-files/tests/test-config-files.sh) | なし（CI と手元で実行する） | 上のスクリプトと、Claude を動かす3つのワークフローとの食い違いを試す |
 
 ## ci/
 

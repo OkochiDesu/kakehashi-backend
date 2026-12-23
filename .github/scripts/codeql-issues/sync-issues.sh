@@ -72,9 +72,9 @@ while IFS= read -r alert; do
   message=$(jq -r '.most_recent_instance.message.text // ""' <<< "$alert")
   url=$(jq -r '.html_url' <<< "$alert")
 
-  # .github/ は自動実装が変えられないので、手元で直すよう書く
-  if [[ "$path" == .github/* ]]; then
-    how="- \`${path}\` を、手元の Claude Code で直す。\`.github/\` は自動実装では変えられないので、「Issue_Workflows実行依頼」ラベルは付けない"
+  # 自動実装が変えられないファイルは、手元で直すよう書く
+  if [ -n "$(bash "$(dirname "$0")/../config-files/filter-config-files.sh" human-only <<< "$path")" ]; then
+    how="- \`${path}\` を、手元の Claude Code で直す。このファイルは自動実装では変えられないので、「Issue_Workflows実行依頼」ラベルは付けない"
   else
     how="- \`${path}\` の ${line} 行目の付近を直す"
   fi

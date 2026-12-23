@@ -175,6 +175,7 @@ jobs:
             ## 守ること
             - 作業はファイルの作成と編集だけにしてください。git commit、git push、PR の作成は後続のジョブが行うので、実行しないでください。
             - リポジトリの CLAUDE.md のルールに従ってください。
+            - ワークフロー（.github/workflows/）など、AI に変更させないファイルがあります。変更を終えたら `git add -N . && git diff --name-only HEAD | bash .github/scripts/config-files/filter-config-files.sh human-only` を実行し、何も出ないことを確かめてください。出たファイルは元に戻し、必要だった変更を .ai/followups/ に書いてください。1つでも含まれていると、PR は作られません。
             - Issue に「回答欄」があれば、チェックの付いた選択肢と補足が人間の決定です。それに従ってください。
             - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、1件につき1つのファイルを .ai/followups/1.md、.ai/followups/2.md のように作って書いてください。形式は .github/followup-issue.md に合わせ、見出しは変えないでください。「回答欄」は人間が記入する場所なので、選択肢の名前だけを書き換え、チェックは付けず、補足も空のままにしてください。後続の処理が、1つのファイルから1つの Issue を作ります。書くことがなければ、ファイルを作らないでください。
             - リポジトリの一番上に gradlew があれば、レビューの前に `./gradlew build` を実行し、ビルドとテストが成功することを確かめてください。失敗を直せないときは、理由を要約の「見てほしい点」に書いてください。
@@ -194,7 +195,7 @@ jobs:
           claude_args: |
             --model claude-opus-5-6
             --max-turns 60
-            --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**)"
+            --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/workflows/**),Write(./.github/workflows/**),Edit(./.github/actions/**),Write(./.github/actions/**),Edit(./.claude/settings*.json),Write(./.claude/settings*.json),Edit(./.claude/hooks/**),Write(./.claude/hooks/**)"
 
       # 上限やモデルを見直す材料にする。誰でも見られるので、数字だけを書く
       - name: 使用量とレビューの回数を記録する
@@ -318,6 +319,7 @@ jobs:
     permissions: {}
     outputs:
       pr_url: ${{ steps.pr.outputs.pr_url }}
+      reason: ${{ steps.pr.outputs.reason }}
     steps:
       - name: GitHub App のトークンを作る
         id: app
@@ -366,7 +368,7 @@ jobs:
       - name: 失敗を Issue に知らせる
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         env:
-          REASON: ${{ needs.implement.outputs.reason }}
+          REASON: ${{ needs.implement.outputs.reason || needs.publish.outputs.reason }}
         run: |
           gh issue comment "$ISSUE_NUMBER" --body "${REASON:-AI の作業が失敗したか、途中で止まりました。}実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 

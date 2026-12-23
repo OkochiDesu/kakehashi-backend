@@ -96,8 +96,11 @@ check "続いている接頭辞をまとめて除く" あり "$(log_has '--title
 setup nochange; create_pr t
 check "変更も確認もなし: ラベルの付け直しを案内する" "0/あり" "$status/$(log_has 'ラベルをもう一度付けてください')"
 check "変更なし: PR の URL は渡さない" なし "$([ -s "$dir/pr-output" ] && echo あり || echo なし)"
-setup github; echo x >> .github/README.md; save_patch; create_pr t
-check ".github/ の変更: 何も公開せずに止まる" "1/" "$status/$(cat "$LOG")"
+setup workflow; echo x >> .github/workflows/ci.yml; save_patch; create_pr t
+check "Claude に変えさせないファイルの変更: 何も公開せずに止まる" "1/" "$status/$(cat "$LOG")"
+check "止めた理由に、ファイルの名前を書いて finish ジョブに渡す" 1 "$(grep -cF 'reason=AI に変更させないファイル（`.github/workflows/ci.yml`）' "$dir/pr-output")"
+setup config; echo x >> .github/README.md; save_patch; create_pr t
+check "ほかの設定の変更: PR を作る" "0/.github/README.md" "$status/$(git -C "$dir/origin.git" show --name-only --format= ai/test)"
 
 subject() { git -C "$dir/origin.git" log -1 --format=%s ai/test; }
 setup type; change_docs; echo docs > "$handoff/commit-type.txt"; create_pr "[AI] 手順"

@@ -21,7 +21,7 @@
 #     3. 文章の書き方の規約を、tech-writing スキルから読み込む
 #     4. JDK を入れる                         … actions/setup-toolchain/action.yml
 #     5. Claude が競合を解消する。Gradle のファイルがあれば、ビルドとテストの成功を確かめさせる
-#     6. 解消した結果をファイルにまとめる
+#     6. 解消した結果をファイルにまとめる。競合していない設定を Claude が変えていれば、解消できなかったことにする
 #     7. 成果物にトークンが含まれていないか調べる
 #     8. publish ジョブに渡す
 #     │ 解消した結果のファイルだけを渡す
@@ -134,7 +134,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      # 設定を変える PR は対象にしていないので、Claude の設定と hook は、main に入ったことのあるもの
+      # .claude/settings.json と .claude/hooks/ を変える PR は対象にしていないので、この2つは main に入ったことのあるもの。
+      # CLAUDE.md、スキル、エージェントは PR の版を使う。スキルとエージェントの先頭に書いた許可と hook も、PR の版が効く（理由は docs/adr/infra-0020-ai-config-changes.md）
       - name: PR の版を取得する
         uses: actions/checkout@v7
         with:
@@ -212,7 +213,7 @@ jobs:
 
             ## 守ること
             - 作業はファイルの編集だけにする。git add、git commit、git merge、git checkout、git restore、git reset、git push、gh は、後続のジョブが行うか、取り込みの状態を壊すので実行しない。
-            - 設定（.github/、.claude/、.githooks/、.devcontainer/、CLAUDE.md、mise.toml）は変更しない。必要なら resolved を false にして、理由を書く。
+            - 設定（.github/、.claude/、.githooks/、.devcontainer/、CLAUDE.md、mise.toml）は、競合したファイルだけを変更する。ほかの設定の変更が必要なら resolved を false にして、理由を書く。
             - .ai/followups/ と .ai/summary.md は作らない。
 
             ## 文章の書き方
@@ -229,7 +230,7 @@ jobs:
             --model claude-opus-5-6
             --max-turns 60
             --permission-mode auto
-            --disallowedTools "Bash(git add:*),Bash(git commit:*),Bash(git merge:*),Bash(git checkout:*),Bash(git restore:*),Bash(git reset:*),Bash(git push:*),Bash(gh:*),Edit(./.github/**),Write(./.github/**),Edit(./.claude/**),Write(./.claude/**)"
+            --disallowedTools "Bash(git add:*),Bash(git commit:*),Bash(git merge:*),Bash(git checkout:*),Bash(git restore:*),Bash(git reset:*),Bash(git push:*),Bash(gh:*),Edit(./.github/workflows/**),Write(./.github/workflows/**),Edit(./.github/actions/**),Write(./.github/actions/**),Edit(./.claude/settings*.json),Write(./.claude/settings*.json),Edit(./.claude/hooks/**),Write(./.claude/hooks/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["resolved","summary"],"properties":{"resolved":{"type":"boolean"},"summary":{"type":"string"}}}'
 
       # 上限やモデルを見直す材料にする。誰でも見られるので、数字だけを書く
@@ -251,6 +252,7 @@ jobs:
           RESULT: ${{ steps.claude.outputs.structured_output }}
           NONE: ${{ steps.merge.outputs.none }}
           HEAD_SHA: ${{ needs.prepare.outputs.sha }}
+          MAIN_SHA: ${{ needs.prepare.outputs.main }}
         run: |
           out="$RUNNER_TEMP/handoff"
           mkdir -p "$out"
@@ -260,6 +262,17 @@ jobs:
           if ! jq -e '(.resolved | type) == "boolean" and (.summary | type) == "string"' <<< "$RESULT" > /dev/null; then
             echo "::error::Claude が結果を返さずに終わったため、中止しました"
             exit 1
+          fi
+          # インデックスは main を取り込んだ直後のままなので、作業フォルダとの差が、Claude の変えたファイルになる。
+          # Git が自動で合わせた設定は、差に出ない。一覧のスクリプトは Claude が書き換えられるので、main の版を取り出して使う
+          git show "$MAIN_SHA:.github/scripts/config-files/filter-config-files.sh" > "$RUNNER_TEMP/filter-config-files.sh"
+          { git -c core.quotePath=false diff --name-only; git -c core.quotePath=false ls-files --others --exclude-standard; } | sort -u > "$RUNNER_TEMP/edited.txt"
+          bash "$RUNNER_TEMP/filter-config-files.sh" config < "$RUNNER_TEMP/edited.txt" > "$RUNNER_TEMP/edited-config.txt"
+          # shellcheck disable=SC2016 # ` は、ファイル名を囲む文字
+          extra=$(grep -vxF -f "$RUNNER_TEMP/conflicts.txt" "$RUNNER_TEMP/edited-config.txt" | sed 's/.*/`&`/' | paste -sd, | sed 's/,/、/g' || true)
+          if [ -n "$extra" ]; then
+            # Claude が解消できないと答えていれば、その理由を残して、後ろに足す
+            RESULT=$(jq -c --arg files "$extra" '{resolved: false, summary: ((if .resolved then "" else .summary + "\n\n" end) + "競合していない設定のファイル（\($files)）も書き換えたため、push しませんでした。")}' <<< "$RESULT")
           fi
           printf '%s\n' "$RESULT" > "$out/result.json"
           cp "$RUNNER_TEMP/conflicts.txt" "$out/conflicts.txt"

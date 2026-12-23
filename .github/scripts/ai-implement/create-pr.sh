@@ -10,10 +10,10 @@
 #   きっかけ: ai-implement.yml の publish ジョブ。implement ジョブの成果物を受け取った後
 #     1. トークンや秘密鍵の形をした文字列があれば、公開せずに止める
 #     2. 変更がなければ、Issue で知らせて終わる
-#     3. .github/ の変更があれば止める
+#     3. Claude に変えさせないファイルの変更があれば止める … scripts/config-files/filter-config-files.sh
 #     4. コミットして push し、PR を作る
 #     5. 確認が必要な点から Issue を作り、PR で知らせる … create-followup-issues.sh
-#   結果: PR の URL を、ステップの出力 pr_url に書く。確認用の Issue を作れなかったときは、PR を作った後で終了コード 1 にする
+#   結果: PR の URL を、ステップの出力 pr_url に書く。3で止めたときは、理由を reason に書く。確認用の Issue を作れなかったときは、PR を作った後で終了コード 1 にする
 #
 # 使い方: bash .github/scripts/ai-implement/create-pr.sh
 # 使う環境変数: GH_TOKEN、ISSUE_NUMBER、BRANCH、BASE_BRANCH、RUNNER_TEMP と、GitHub Actions が用意する GITHUB_*
@@ -83,8 +83,14 @@ fi
 git switch -c "$BRANCH"
 git apply --cached "$patch"
 
-if ! git diff --cached --quiet -- .github; then
-  echo "::error::.github/ 配下の変更が含まれているため、中止しました"
+changed=$(git diff --cached --no-renames --name-only)
+# パイプでつなぐと、一覧を調べられなかったときに気づけないので、分けて実行する
+human_only=$(bash "$(dirname "$0")/../config-files/filter-config-files.sh" human-only <<< "$changed")
+if [ -n "$human_only" ]; then
+  human_only=$(sed 's/.*/`&`/' <<< "$human_only" | paste -sd, | sed 's/,/、/g')
+  reason="AI に変更させないファイル（${human_only}）が変更に含まれていたため、PR を作りませんでした。このファイルの変更は、手元の Claude Code に頼んでください。"
+  echo "::error::${reason}"
+  echo "reason=${reason}" >> "$GITHUB_OUTPUT"
   exit 1
 fi
 

@@ -20,6 +20,11 @@
   - 取り込む main に `.github/workflows/` の変更があるとき、`kakehashi-ai` の push が拒否されるか。拒否されたら、ラベル「PR_競合あり」と理由のコメントが付くこと
   - 人間が作った PR に、ラベルと理由のコメントが付き、解消すると外れること
 
+- [ ] 設定の変更を GitHub Actions の Claude に任せる仕組み（[infra-0020](adr/infra-0020-ai-config-changes.md)）を、GitHub 上で確認する
+  - 設定（`.claude/skills/` や `.github/scripts/` など）の変更を頼んだ Issue から、PR ができること
+  - 設定を変える PR の指摘に、自動修正が対応して push すること。`main` と競合したときに解消すること
+  - 設定を変える PR で CI が失敗したとき、直さずに理由と「PR_AI対応不可」が付くこと
+
 ## HOOTL の評価（準備中）
 
 AI に任せる範囲を広げてよいかを、感覚ではなく記録と数字で判断できるようにする。記録を見る画面の候補は [Langfuse](https://langfuse.com/)。

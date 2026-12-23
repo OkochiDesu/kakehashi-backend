@@ -26,7 +26,7 @@ flowchart TD
         direction TB
         C1["変更内容と要約を受け取る"] --> C2{"変更はある?"}
         C2 -- なし --> C3["Issueにコメント"]
-        C2 -- あり --> C4{".github/ の変更を\n含む?"}
+        C2 -- あり --> C4{"Claude に変えさせない\nファイルの変更を含む?"}
         C4 -- いいえ --> C5["コミットしてpush\n→ PRを作成"]
         C3 --> C6{"確認が必要な点の\nファイルがある?"}
         C5 --> C6
@@ -51,7 +51,7 @@ flowchart TD
 | コミット、push、PR の作成、Issue のコメントは、[スクリプト](../../.github/scripts/README.md)が行う | 決まった処理だけが書き込むようにするため |
 
 - `implement` から `publish` に渡すのは、変更内容と要約のファイルだけです。
-- 変更に `.github/` が含まれていれば、push せずに失敗させます。
+- Claude への制限を決めるファイル（`.github/workflows/`、`.claude/settings.json` など）の変更が含まれていれば、push せずに失敗させ、ファイルの名前を Issue に書きます。ほかの設定は変えられます（[infra-0020](../adr/infra-0020-ai-config-changes.md)）。
 
 ### 始められる人と、付け間違い
 

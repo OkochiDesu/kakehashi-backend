@@ -11,15 +11,15 @@
 #     1. 対象の PR を探す。開いていない、main 向けではない、fork から作られた PR なら、直さない
 #     2. 次のどちらかに当てはまれば、直さないが、人間に理由を知らせる
 #          - kakehashi-ai が作った PR ではない
-#          - 設定（.github/ や CLAUDE.md など）を変える PR
+#          - Claude に変えさせないファイル（.github/workflows/ など）を変える PR … scripts/config-files/filter-config-files.sh
 #     3. 返信していない指摘を集める
 #          - 行へのコメント: 解決しておらず、最後に書いたのが kakehashi-ai ではないもの
 #          - レビューの本文: 持ち主が書いたものと、レビュー役の「差分にない行への指摘」
 #          - PR の会話欄のコメント: 持ち主が書いたもの。人間のアカウントで投稿した Claude の返信（「Claude Code からの返信です。」で始まる）は除く
 #     4. 1件もなければ、直さない。2に当てはまり、1件以上あれば、PR に書く理由（notice）を出す
 #   CI の失敗のとき（CI_RUN_ID があるとき）は、3と4の代わりに次を行う
-#     a. 2に当てはまるか、CI の後に新しい push があれば、何も書かずに終わる
-#     b. 失敗したのが、コードを直せば治るステップ（fixable_steps）だけでなければ、直さずに理由（ci_notice）を出す
+#     a. kakehashi-ai が作った PR ではないか、CI の後に新しい push があれば、何も書かずに終わる
+#     b. 設定を変える PR か、失敗したのが、コードを直せば治るステップ（fixable_steps）だけでなければ、直さずに理由（ci_notice）を出す
 #     c. この PR で CI の失敗を直した回数が MAX_CI_FIXES に達していれば、直さずに理由（ci_notice）を出す
 #     d. 失敗したステップと、ログの最後の部分を、1件の指摘にする
 #   結果: ステップの出力に go（true か false）、pr、sha、branch と、2のときは notice、b と c のときは ci_notice を書く。
@@ -30,9 +30,6 @@
 # 使う環境変数: GH_TOKEN、GH_REPO、HEAD_BRANCH（レビューか CI のブランチ。手動では空）、PR_NUMBER（手動とコメントのとき）、
 #               CI の失敗のときだけ CI_RUN_ID、CI_HEAD_SHA、CI_CONCLUSION（CI の実行の番号、版、結果）、MAX_CI_FIXES（直す回数の上限）、
 #               CI_LABEL（人間に知らせるラベルの名前）と、GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
-#
-# 前提
-#   - 設定のファイルの一覧は、apply-fix.sh と同じにする
 set -euo pipefail
 
 skip() { # skip <理由>
@@ -60,12 +57,18 @@ number=$(get .number)
 [ "$(get .isCrossRepository)" = false ] || skip "fork から作られた PR です"
 # 次の2つは直さないが、指摘があれば人間に理由を知らせる。人間には、自動修正が動かなかったことが見えないため
 unsupported=""
+by_ai=true
+config=""
 if [ "$(get .author.login)" != app/kakehashi-ai ]; then
+  by_ai=false
   unsupported="このPRは kakehashi-ai[bot] が作ったものではないため、指摘への自動の対応（PR - AI fix）は行いません。自動で直すのは、AI が作った PR だけです。指摘への対応は、PR を作った人が行ってください。"
 else
   files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" | jq -r '.[] | .filename, .previous_filename // empty')
-  if grep -qE '^(\.github|\.claude|\.githooks|\.devcontainer)/|(^|/)CLAUDE\.md$|^mise\.toml$' <<< "$files"; then
-    unsupported="このPRは設定（\`.github/\`、\`.claude/\`、\`.githooks/\`、\`.devcontainer/\`、\`CLAUDE.md\`、\`mise.toml\`）を変えるため、指摘への自動の対応（PR - AI fix）は行いません。AI の動きを決めるファイルを、GitHub 上の AI に書き換えさせないためです。指摘への対応は、手元の Claude Code に頼んでください。"
+  filter="$(dirname "$0")/../config-files/filter-config-files.sh"
+  config=$(bash "$filter" config <<< "$files")
+  human_only=$(bash "$filter" human-only <<< "$files" | sort -u | sed 's/.*/`&`/' | paste -sd, | sed 's/,/、/g')
+  if [ -n "$human_only" ]; then
+    unsupported="このPRは、AI に変更させないファイル（${human_only}）を変えるため、指摘への自動の対応（PR - AI fix）は行いません。AI への制限を決めるファイルを、GitHub 上の AI に書き換えさせないためです。指摘への対応は、手元の Claude Code に頼んでください。"
   fi
 fi
 
@@ -89,11 +92,13 @@ ci_notice() { # ci_notice <理由>
 
 # CI の失敗を、1件の指摘として集める
 collect_ci_failure() {
-  # 設定を変える PR と、人間が作った PR は、手元で直す。CI の結果は PR の画面に出るので、ここでは何も書かない
-  [ -z "$unsupported" ] || skip "CI の失敗を自動で直す PR ではありません"
+  # 人間が作った PR は、作った人が直す。CI の結果は PR の画面に出るので、ここでは何も書かない
+  [ "$by_ai" = true ] || skip "CI の失敗を自動で直す PR ではありません"
   [ "$(get .headRefOid)" = "$CI_HEAD_SHA" ] || skip "CI の後に新しい push がありました"
   ci_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${CI_RUN_ID}"
   local failed unfixable tried
+  # 設定には、CI の検査そのものも含まれる
+  [ -z "$config" ] || ci_notice "このPRは設定のファイルを変えるため、CI の失敗を AI では直しません。検査のほうをゆるめて、CI を成功させるのを防ぐためです。"
   failed=$(gh run view "$CI_RUN_ID" --json jobs --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name] | unique | .[]')
   unfixable=$(grep -vxF -f <(printf '%s\n' "${fixable_steps[@]}") <<< "$failed" || true)
   if [ "$CI_CONCLUSION" != failure ] || [ -z "$failed" ] || [ -n "$unfixable" ]; then

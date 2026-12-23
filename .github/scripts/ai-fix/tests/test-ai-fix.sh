@@ -138,13 +138,14 @@ comment owner User " "; selected "空白だけのコメントは数えない" fa
 echo '[]' > "$work/comments.json"; talk false owner:User:直して | threads
 # 対応しない PR でも、指摘は数える。PR に書く理由（notice）を出す
 notice() { sed -n '/^notice<<NOTICE_END$/,/^NOTICE_END$/p' "$GITHUB_OUTPUT" | sed '1d;$d'; }
-for file in .github/a .claude/settings.json .githooks/x .devcontainer/x CLAUDE.md src/CLAUDE.md mise.toml; do files src/a.kt "$file"; selected "設定を変える PR には対応しない: $file" false 1; done
-check "設定を変える PR では、理由と見た版を PR に書く" "true/true/7" "$(notice | grep -q '設定' && echo true)/$(notice | grep -q '最後に確かめた版: `new`' && echo true)/$(sed -n 's/^pr=//p' "$GITHUB_OUTPUT")"
-echo '[{"filename":"a","previous_filename":".github/a"}]' > "$work/files.json"; selected "設定のファイルを動かす PR には対応しない" false 1
+for file in .github/scripts/ci/a.sh .claude/skills/a/SKILL.md .githooks/x .devcontainer/x CLAUDE.md mise.toml; do files src/a.kt "$file"; selected "設定を変える PR に対応する: $file" true 1; done
+for file in .github/workflows/a.yml .claude/settings.json .claude/hooks/a.sh .github/scripts/ai-fix/apply-fix.sh; do files src/a.kt "$file"; selected "Claude に変えさせないファイルを変える PR には対応しない: $file" false 1; done
+check "対応しない PR では、理由とファイルと見た版を PR に書く" "true/true/7" "$(notice | grep -qF 'AI に変更させないファイル（`.github/scripts/ai-fix/apply-fix.sh`）' && echo true)/$(notice | grep -q '最後に確かめた版: `new`' && echo true)/$(sed -n 's/^pr=//p' "$GITHUB_OUTPUT")"
+echo '[{"filename":"a","previous_filename":".github/workflows/a.yml"}]' > "$work/files.json"; selected "Claude に変えさせないファイルを動かす PR には対応しない" false 1
 files docs/github.md
 pr '.author.login = "owner"'; selected "人間が作った PR には対応しない" false 1
 check "人間が作った PR では、その理由を PR に書く" true "$(notice | grep -q 'kakehashi-ai\[bot\] が作ったものではない' && echo true)"
-files .github/a; threads < /dev/null; pr; selected "設定を変える PR でも、指摘がなければ何も書かない" false 0
+files .github/workflows/a.yml; threads < /dev/null; pr; selected "対応しない PR でも、指摘がなければ何も書かない" false 0
 check "指摘がなければ、理由を出さない" "" "$(notice)"
 talk false owner:User:直して | threads; files docs/github.md
 selected "対応する PR では、理由を出さない" true 1
@@ -183,7 +184,7 @@ check "上限に達したら、人間に頼むことを PR に書く" true "$(ci
 fixes 0; ci_selected "CI の後に push があれば、何もしない" false 0 failure older
 check "CI の後に push があれば、理由を出さない" "" "$(ci_notice)"
 files .github/a; ci_selected "設定を変える PR では、CI の失敗を直さない" false 0
-check "設定を変える PR では、CI について何も書かない" "/" "$(ci_notice)/$(notice)"
+check "設定を変える PR では、CI の失敗を直さない理由を PR に書く" "true/" "$(ci_notice | grep -q '検査のほうをゆるめて' && echo true)/$(notice)"
 files src/a.kt; pr '.author.login = "owner"'; ci_selected "人間が作った PR では、CI の失敗を直さない" false 0
 check "人間が作った PR では、CI について何も書かない" "/" "$(ci_notice)/$(notice)"
 pr; echo '[]' > "$work/comments.json"
@@ -195,11 +196,12 @@ check "試験の直せるステップの名前が、select-findings.sh と同じ
 echo "--- push と返信"
 git init -q --bare "$work/origin.git"; git init -q -b main "$work/repo"; cd "$work/repo" || exit 1
 git remote add origin "$work/origin.git"; git -C "$work/origin.git" config uploadpack.allowAnySHA1InWant true
-mkdir .github; echo main > a.txt; echo x > gone.txt; echo x > .github/x; git add -A; git commit -qm init; git push -q origin main
+mkdir -p .github/workflows; echo main > a.txt; echo x > gone.txt; echo x > .github/x; echo x > .github/workflows/x.yml; git add -A; git commit -qm init; git push -q origin main
 git switch -qc pr; echo pr > a.txt; git commit -qam pr; HEAD_SHA=$(git rev-parse HEAD); export HEAD_SHA
 save() { git add -A; git diff --cached --binary HEAD > "$work/tmp/handoff/changes.patch"; git reset -q --hard; }
 echo fixed > a.txt; git rm -q gone.txt; echo 新 > 新.txt; save; cp "$work/tmp/handoff/changes.patch" "$work/good.patch"
 echo y > .github/x; save; cp "$work/tmp/handoff/changes.patch" "$work/config.patch"
+echo y > .github/workflows/x.yml; save; cp "$work/tmp/handoff/changes.patch" "$work/workflow.patch"
 git switch -q main
 mkdir -p "$work/tmp/findings"
 jq -n '[{id: 1, kind: "thread", node: "T1", comment: 101, seen: 1, human: true}, {id: 2, kind: "thread", node: "T2", comment: 102, seen: 1, human: false},
@@ -245,8 +247,14 @@ result '.replies = []'; apply "返信の中身がなくても続ける" 0 "$work
 check "確かめられなかったことを、全件に書く" 6 "$(grep -c "確かめられませんでした" "$work/log")"
 result; FAIL_REPLY=repos/owner/r/pulls/7/comments/101/replies apply "返信に失敗したら、最後に失敗にする" 1 "$work/good.patch"
 check "失敗しても、残りに返信する" "あり/あり" "$(has comments/103/)/$(has ai-fix:review-55)"
-apply "設定の変更が含まれていれば止める" 1 "$work/config.patch"
+apply "CI の失敗を直したとき、設定の変更が含まれていれば止める" 1 "$work/config.patch"
+check "設定で止めたときは、push も返信もしない" "$HEAD_SHA/" "$(pushed rev-parse feat/a)/$(cat "$work/log")"
+jq 'map(select(.kind != "ci"))' "$work/tmp/findings/findings.json" > "$work/f.json"; cp "$work/tmp/findings/findings.json" "$work/all.json"; cp "$work/f.json" "$work/tmp/findings/findings.json"
+apply "指摘に対応したときは、設定の変更を push する" 0 "$work/config.patch"
+check "設定の変更を push している" y "$(pushed show feat/a:.github/x)"
+apply "Claude に変えさせないファイルの変更が含まれていれば止める" 1 "$work/workflow.patch"
 check "止めたときは、push も返信もしない" "$HEAD_SHA/" "$(pushed rev-parse feat/a)/$(cat "$work/log")"
+cp "$work/all.json" "$work/tmp/findings/findings.json"
 result ".replies[0].body = \"$fake_token\""; apply "トークンの形があれば止める" 1 "$work/good.patch"
 check "トークンで止めたときは、何も書き込まない" "$HEAD_SHA/" "$(pushed rev-parse feat/a)/$(cat "$work/log")"
 result; pr '.headRefOid = "newer"'; apply "新しい push があれば止める" 1 "$work/good.patch"
@@ -255,11 +263,9 @@ check "新しい push があるときは、何も書き込まない" "$HEAD_SHA/
 echo "--- ワークフローとスクリプトの食い違い"
 scan() { awk '/- name: 成果物にトークンが含まれていないか/ { p=1 } /- name: publish ジョブに渡す/ { p=0 } p' "$workflows/$1"; }
 check "成果物の検査は、ai-implement.yml と同じ" "$(scan ai-implement.yml | cksum)" "$(scan ai-fix.yml | cksum)"
-config() { grep -oE "\^\(.*mise.*\\$" "$scripts/$1"; }
-check "設定のファイルの一覧は、2つのスクリプトで同じ" "$(config select-findings.sh)" "$(config apply-fix.sh)"
 # allowed_bots を指定すると auto mode にならず、ファイルの書き換えが拒否される（infra-0016）
 check "Claude に auto mode を指定する" 1 "$(grep -cE '^ +--permission-mode auto$' "$workflows/ai-fix.yml")"
-[ -n "$(scan ai-fix.yml)" ] && [ -n "$(config apply-fix.sh)" ]; check "比べる部分を取り出せている" 0 "$?"
+[ -n "$(scan ai-fix.yml)" ]; check "比べる部分を取り出せている" 0 "$?"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi
