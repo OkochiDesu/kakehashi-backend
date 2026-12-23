@@ -147,7 +147,9 @@ export LANGFUSE_BASE_URL=https://example.invalid LANGFUSE_PROJECT_ID=p1 LANGFUSE
 send() { rm -f "$work/scores.json"; bash "$scripts/send-metrics.sh" "$work/out" > "$work/log" 2>&1; }
 span() { jq -c ".resourceSpans[0].scopeSpans[0].spans | $1" "$work/trace.json"; }
 send; check "トレースと点数を送る" 0 "$?"
-check "全体の区間の中に、Claude が動いた分を並べる" '["依頼からマージまで","ai-implement","ai-fix"]' "$(span 'map(.name)')"
+check "全体の区間の中に、Claude が動いた分を並べる" '["PR #7","ai-implement","ai-fix"]' "$(span 'map(.name)')"
+check "全体の区間に、リンクと数えた数字を付ける" '["https://github.com/o/r/pull/7","https://github.com/o/r/issues/5","auto",2,false,1.75]' \
+  "$(span '[.[0].attributes[] | select(.key | test("observation.(input|output)")).value.stringValue | fromjson] | add | [.pr, .issue, .made_by, .human_findings, .first_ci_passed, .cost_usd]')"
 check "番号の長さを OpenTelemetry に合わせ、親をつなぐ" '[true,true,true]' "$(span '. as $s | [all(.[]; .traceId | test("^[0-9a-f]{32}$")), (map(.spanId) | all(.[]; test("^[0-9a-f]{16}$")) and (unique | length) == 3), all($s[1:][]; .parentSpanId == $s[0].spanId)]')"
 check "使用量の額を送る" '"{\"total\":1.5}"' "$(span '.[1].attributes[] | select(.key == "langfuse.observation.cost_details").value.stringValue')"
 check "点数の種類を分け、マージの時刻を付ける" '[2,"NUMERIC",0,"BOOLEAN","2026-01-01T04:30:00Z"]' \
@@ -156,7 +158,7 @@ check "鍵をコマンドの引数に書かず、ヘッダーで渡す" "0/1" "$
 jq '.usage[0].tools = [
   {name: "Bash", command: "gradlew", subagent: false, status: "error", started_at: "2026-01-01T00:59:30.25Z", ended_at: "2026-01-01T00:59:40Z"},
   {name: "Read", command: null, subagent: true, status: "ok", started_at: null, ended_at: null}]' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"
-send; check "使った道具を、Claude が動いた分の中に並べる" '["依頼からマージまで","ai-implement","Bash: gradlew","Read","ai-fix"]' "$(span 'map(.name)')"
+send; check "使った道具を、Claude が動いた分の中に並べる" '["PR #7","ai-implement","Bash: gradlew","Read","ai-fix"]' "$(span 'map(.name)')"
 check "道具の時刻は細かいまま送り、なければ Claude が動き始めた時刻にする" '["1767229170250000000","1767229180000000000",true]' \
   "$(span '[.[2].startTimeUnixNano, .[2].endTimeUnixNano, .[3].startTimeUnixNano == .[1].startTimeUnixNano]')"
 check "失敗した道具が分かり、番号が重ならない" '["ERROR",5,true]' \

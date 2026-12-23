@@ -28,6 +28,10 @@ flowchart TD
 | `hours` | かかった時間。自動実装は Issue の登録から、手元は PR の作成から、マージまで |
 | `usage`、`cost_usd` | Claude の使用量。API の料金に換算した額で、実際の請求ではない |
 
+### Langfuse での見え方
+
+「Tracing」の一覧に、1つの PR が「PR #99」のような名前で1行ずつ並びます。開くと、Input に PR と Issue へのリンク、Output に上の表の数字が出ます。Claude が GitHub Actions で動いた PR では、その下に、動いた順にワークフローの名前が並びます。
+
 ### 使った道具の記録
 
 `usage` の `tools` に、GitHub Actions の Claude が使った道具を、使った順に1回ずつ残します。悪くなった原因を調べるときに使います。
