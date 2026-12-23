@@ -46,7 +46,8 @@
     ".github/pull_request_template.md": "PR の本文のひな形。",
     "src/main/kotlin/com/kakehashi/KakehashiApplication.kt": "アプリの起動の入口。",
     "src/main/resources/application.properties": "アプリの設定。",
-    "src/test/kotlin/com/kakehashi/HealthEndpointTests.kt": "/actuator/health が UP を返すことを確かめる。",
+    "src/test/kotlin/com/kakehashi/HealthEndpointTests.kt": "/actuator/health が UP を返し、返答に内部の情報（components と details）が含まれないことを確かめる。",
+    "src/test/kotlin/com/kakehashi/ActuatorExposureTests.kt": "アプリの内部の情報を返す Actuator の URL（/actuator/env など4つ）が、404 を返すことを確かめる。",
     "src/test/kotlin/com/kakehashi/PostgresConnectionTests.kt": "Testcontainers で起動した PostgreSQL に接続できることを確かめる。",
     "src/test/kotlin/com/kakehashi/ArchitectureTests.kt": "パッケージの循環、フィールドへの注入、標準出力の使用がないことを、ArchUnit で確かめる。",
     "build.gradle.kts": "ビルドの設定。./gradlew build で、コンパイル、書き方の検査（ktlint）、テスト、カバレッジ（Kover）をまとめて行う。"
