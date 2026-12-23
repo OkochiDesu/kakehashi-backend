@@ -19,7 +19,7 @@
 #     3. JDK を入れる                 … actions/setup-toolchain/action.yml
 #     4. Claude Code で成果物を作る。Gradle のファイルがあれば、ビルドとテストの成功を確かめさせる
 #        別の Claude が変更を確かめる（最大2往復） … .claude/agents/goldfish-review.md
-#     5. 使用量とレビューの回数を記録する。使用量は、評価の記録のためにファイルでも残す（record-metrics.yml が集める）
+#     5. 使用量とレビューの回数を記録する。使用量と使った道具は、暗号化したやり取りの文章と一緒に、評価の記録のためにファイルでも残す（record-metrics.yml が集める）
 #     6. 変更内容と要約をファイルにまとめる
 #     7. 成果物にトークンが含まれていないか調べる
 #     8. publish ジョブに渡す
@@ -38,6 +38,7 @@
 #       ai-publish:   KAKEHASHI_AI_PRIVATE_KEY（GitHub App「kakehashi-ai」の秘密鍵）
 #   - 起動できる人は、リポジトリの持ち主だけ（start と implement の if で確かめる）
 #   - Claude が同時に動く数は、リポジトリの変数 CLAUDE_MAX_PARALLEL で変える（未設定なら1。docs/notes/github-actions.md）
+#   - やり取りの文章は、リポジトリの変数 TRANSCRIPT_CERTIFICATE（暗号化する証明書）が未設定なら残さない（docs/notes/github-actions.md）
 #   - 状態を表すラベルの一覧は README.md の「Issue の状態」
 
 name: Issue - AI implement

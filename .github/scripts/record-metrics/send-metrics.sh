@@ -56,7 +56,7 @@ open_transcripts() { # open_transcripts <数えたファイル>
   if [ "$opened" -gt 0 ]; then echo "文章を開きました: ${opened}件"; fi
 }
 
-build_trace() { jq -f "$here/build-trace.jq" --arg trace "$trace" --arg repo "$GH_REPO" "$1" > "$work/trace.json"; }
+build_trace() { jq -c -f "$here/build-trace.jq" --arg trace "$trace" --arg repo "$GH_REPO" "$1" > "$work/trace.json"; }
 
 failed=0
 for file in "$1"/*.json; do
@@ -69,6 +69,12 @@ for file in "$1"/*.json; do
   if [ "$(stat -c %s "$work/trace.json")" -gt 4000000 ]; then
     echo "::warning::#$pr は大きすぎるため、文章を外して送ります"
     jq 'del(.usage[].transcript)' "$file" > "$work/pr.json"
+    build_trace "$work/pr.json"
+  fi
+  # それでも大きければ、道具の一覧も外す。数字と点数は必ず届くようにする
+  if [ "$(stat -c %s "$work/trace.json")" -gt 4000000 ]; then
+    echo "::warning::#$pr はまだ大きすぎるため、道具の一覧も外して送ります"
+    jq 'del(.usage[].transcript, .usage[].tools)' "$file" > "$work/pr.json"
     build_trace "$work/pr.json"
   fi
   jq -f "$here/build-scores.jq" --arg trace "$trace" "$file" > "$work/scores.json"

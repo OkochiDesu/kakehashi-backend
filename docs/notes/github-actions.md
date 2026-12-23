@@ -88,7 +88,22 @@ rm -r "$dir"
 ```
 
 - 証明書はリポジトリの変数に登録します。登録しなければ、文章は残さず、数字と道具だけを記録します。
-- 鍵をなくしたときや漏れたときは、同じコマンドで作り直します。作り直す前の文章は、まだ送っていなければ読めなくなります。
+- 鍵をなくしたときは、同じコマンドで作り直します。作り直す前の文章は、まだ送っていなければ読めなくなります。
+
+鍵が漏れたときは、次の順に対応します。
+
+1. 上のコマンドで、鍵を作り直す。
+2. 前の鍵で開ける成果物を、次のコマンドで消す。使用量の成果物も消えるので、まだ記録していない PR の使用量は残らない。
+
+```bash
+repo=OkochiDesu/kakehashi-backend
+gh api --paginate "repos/$repo/actions/artifacts?per_page=100" \
+  --jq '.artifacts[] | select(.name | test("^(usage-(pr|issue)-[0-9]+|metrics)$")) | .id' > ids.txt
+while read -r id; do gh api -X DELETE "repos/$repo/actions/artifacts/$id"; done < ids.txt
+rm ids.txt
+```
+
+すでにダウンロードされた文章は、取り戻せません。
 
 ## Claude のモデル
 

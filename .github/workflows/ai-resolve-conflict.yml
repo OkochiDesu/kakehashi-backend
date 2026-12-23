@@ -21,9 +21,10 @@
 #     3. 文章の書き方の規約を、tech-writing スキルから読み込む
 #     4. JDK を入れる                         … actions/setup-toolchain/action.yml
 #     5. Claude が競合を解消する。Gradle のファイルがあれば、ビルドとテストの成功を確かめさせる
-#     6. 解消した結果をファイルにまとめる。競合していない設定を Claude が変えていれば、解消できなかったことにする
-#     7. 成果物にトークンが含まれていないか調べる
-#     8. publish ジョブに渡す
+#     6. 使用量を記録する。使用量と使った道具は、暗号化したやり取りの文章と一緒に、評価の記録のためにファイルでも残す（record-metrics.yml が集める）
+#     7. 解消した結果をファイルにまとめる。競合していない設定を Claude が変えていれば、解消できなかったことにする
+#     8. 成果物にトークンが含まれていないか調べる
+#     9. publish ジョブに渡す
 #     │ 解消した結果のファイルだけを渡す
 #   [publish]  GitHub に書き込む。Claude は動かさない。resolve が失敗しても動く
 #     1. GitHub App「kakehashi-ai」のトークンを作る
@@ -42,6 +43,7 @@
 #   - ラベル「PR_競合あり」（LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）。pr-conflict-scan.yml と同じ値にする
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
 #   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。列は prepare ジョブが決める
+#   - やり取りの文章は、リポジトリの変数 TRANSCRIPT_CERTIFICATE（暗号化する証明書）が未設定なら残さない（docs/notes/github-actions.md）
 
 name: PR - Conflict resolve (AI)
 

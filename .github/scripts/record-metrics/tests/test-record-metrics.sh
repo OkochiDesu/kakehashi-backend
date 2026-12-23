@@ -180,6 +180,16 @@ check "指示の版と、実行ログ、PR、Issue へのリンクを送る" '"0
 check "番号が重ならない" true "$(span '(map(.spanId) | unique | length) == length and all(.[]; .spanId | test("^[0-9a-f]{16}$"))')"
 check "開いた文章をログに出さない" 0 "$(grep -c 秘密 "$work/log")"
 send; check "開く鍵がなければ、数字と道具だけを送る" "0/0/1" "$?/$(grep -c 秘密 "$work/trace.json")/$(grep -c '文章を開けなかった' "$work/log")"
+cp "$work/out/7.json" "$work/7-original.json"
+check "字下げのない1行で送る" 1 "$(wc -l < "$work/trace.json")"
+jq '.prompt = "長" * 1500000' "$work/transcript.json" > "$work/long.json"
+openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$work/long.json" "$work/certificate.pem" | base64 -w0 > "$work/long.txt"
+jq --rawfile t "$work/long.txt" '.usage[0].transcript = $t' "$work/7-original.json" > "$work/out/7.json"
+TRANSCRIPT_PRIVATE_KEY=$(cat "$work/private.pem") send
+check "文章で大きくなりすぎたら、文章だけを外して送る" '0/""/["2","1","0"]' "$?/$(attribute ai-implement observation.input)/$(tool_counts ai-implement)"
+jq '.usage[0].tools = [range(5000) as $n | .usage[0].tools[0]]' "$work/7-original.json" > "$work/out/7.json"
+send; check "道具の一覧でも大きくなりすぎたら、一覧も外し、点数は送る" "0/3/あり" "$?/$(span length)/$([ -e "$work/scores.json" ] && echo あり || echo なし)"
+mv "$work/7-original.json" "$work/out/7.json"
 TRANSCRIPT_PRIVATE_KEY=壊れた鍵 send; check "鍵が違うときも、数字と道具だけを送る" "0/0" "$?/$(grep -c 秘密 "$work/trace.json")"
 save; check "metrics ブランチには、暗号化した文章も残さない" "0/null" "$?/$(saved 7 '.usage[0].transcript')"
 

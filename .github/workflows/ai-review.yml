@@ -21,7 +21,7 @@
 #     3. 文章の書き方の規約を、tech-writing スキルから読み込む
 #     4. Claude がレビューする。使えるのはファイルを読む道具だけ
 #     5. 結果にトークンが含まれていないか調べ、ファイルにする
-#     6. 使用量を画面に書き、評価の記録のためにファイルでも残す（record-metrics.yml が集める）
+#     6. 使用量を画面に書く。使用量と使った道具は、暗号化したやり取りの文章と一緒に、評価の記録のためにファイルでも残す（record-metrics.yml が集める）
 #     │ レビューの結果と差分のファイルだけを渡す
 #   [publish]  PR に指摘を書く。Claude は動かさない。権限は PR への書き込み
 #     1. GitHub App「kakehashi-reviewer」のトークンを作る
@@ -30,6 +30,7 @@
 #   [notify-failure]  上のどれかが失敗したときだけ、PR に知らせる。権限は PR への書き込み
 #
 # 前提
+#   - やり取りの文章は、リポジトリの変数 TRANSCRIPT_CERTIFICATE（暗号化する証明書）が未設定なら残さない（docs/notes/github-actions.md）
 #   - 自動のレビューは、1つの PR で2回まで（select と publish の MAX_REVIEWS）。手動の実行には上限がなく、自動の回数にも数えない。
 #     手動の実行のレビューは、本文の最後にある HTML コメント（MANUAL_MARKER）で見分ける。見出しの番号は、手動も含めた通しの番号（select の total）
 #   - 指摘の項目や「影響の種類」を変えるときは、--json-schema、指示の文章、post-review.sh を一緒に直す
