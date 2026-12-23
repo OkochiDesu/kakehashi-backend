@@ -15,8 +15,8 @@
 #   次の2つは同時に動く
 #   [save]     metrics ブランチに残す。権限はリポジトリへの書き込み
 #     1. 数字のファイルを足して push する                … scripts/record-metrics/save-metrics.sh
-#   [send]     Langfuse に送る。Langfuse の鍵を使えるのは、このジョブだけ
-#     1. トレースと点数にして送る                        … scripts/record-metrics/send-metrics.sh
+#   [send]     Langfuse に送る。Langfuse の鍵と、文章を開く鍵を使えるのは、このジョブだけ
+#     1. 暗号化された文章を開き、トレースと点数にして送る  … scripts/record-metrics/send-metrics.sh
 #
 # 前提
 #   - main からしか使えない Environment「langfuse」に、鍵とプロジェクトの ID を登録する（手順は docs/notes/github-actions.md）
@@ -130,5 +130,6 @@ jobs:
           LANGFUSE_BASE_URL: https://jp.cloud.langfuse.com
           LANGFUSE_PROJECT_ID: ${{ vars.LANGFUSE_PROJECT_ID }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          TRANSCRIPT_PRIVATE_KEY: ${{ secrets.TRANSCRIPT_PRIVATE_KEY }}
           GH_REPO: ${{ github.repository }}
         run: bash .github/scripts/record-metrics/send-metrics.sh "$RUNNER_TEMP/metrics"

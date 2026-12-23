@@ -131,9 +131,9 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | --- | --- | --- |
 | [collect-metrics.sh](record-metrics/collect-metrics.sh) | `collect` | マージされた PR を集め、1件ずつ数える |
 | [summarize-pr.jq](record-metrics/summarize-pr.jq) | `collect-metrics.sh` | PR の1件を、評価に使う数字にまとめる |
-| [save-metrics.sh](record-metrics/save-metrics.sh) | `save` | 数字を `metrics` ブランチに残す |
-| [send-metrics.sh](record-metrics/send-metrics.sh) | `send` | 数字を Langfuse に送る |
-| [build-trace.jq](record-metrics/build-trace.jq)、[build-scores.jq](record-metrics/build-scores.jq) | `send-metrics.sh` | 数字を、Langfuse が受け取る形に直す |
+| [save-metrics.sh](record-metrics/save-metrics.sh) | `save` | 暗号化した文章を除き、数字を `metrics` ブランチに残す |
+| [send-metrics.sh](record-metrics/send-metrics.sh) | `send` | 暗号化した文章を開き、数字と一緒に Langfuse に送る |
+| [build-trace.jq](record-metrics/build-trace.jq)、[build-scores.jq](record-metrics/build-scores.jq) | `send-metrics.sh` | 数字と文章を、Langfuse が受け取る形に直す |
 | [test-record-metrics.sh](record-metrics/tests/test-record-metrics.sh) | なし（CI と手元で実行する） | 上のファイルと、使用量を残す4つのワークフローを試す |
 
 ## codeql-issues/

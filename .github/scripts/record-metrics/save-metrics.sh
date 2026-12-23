@@ -40,7 +40,9 @@ fi
 for file in "$source"/*.json; do
   name=$(basename "$file")
   [[ "$name" =~ ^[0-9]+\.json$ ]] || { echo "::error::PR の番号ではないファイルがあります: $name"; exit 1; }
-  git update-index --add --cacheinfo "100644,$(git hash-object -w "$file"),prs/$name"
+  # 文章は、暗号化してあっても残さない。このブランチは公開され、消えないため
+  jq 'del(.usage[].transcript)' "$file" > "$work/file"
+  git update-index --add --cacheinfo "100644,$(git hash-object -w "$work/file"),prs/$name"
 done
 
 tree=$(git write-tree)

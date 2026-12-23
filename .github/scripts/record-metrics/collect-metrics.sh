@@ -14,7 +14,8 @@
 #        成果物が消えた使用量は、metrics ブランチに記録済みのものを使う
 #     4. 数えて、1つの JSON にする … summarize-pr.jq
 #   結果: OUT に <PR の番号>.json ができる。ステップの出力に count（件数）を書く。
-#         番号、数字、時刻、決まった語だけを書き、PR、Issue、コメントの文章は書かない
+#         番号、数字、時刻、決まった語だけを書く。例外は使用量の transcript で、Claude とのやり取りの文章が暗号化されて入る。
+#         開けるのは send ジョブだけで、save ジョブは transcript を除いて残す
 #
 # 使い方: bash .github/scripts/record-metrics/collect-metrics.sh
 # 使う環境変数: GH_TOKEN、GH_REPO、DAYS、RESEND、OUT（出力先のフォルダ）と、GitHub Actions が用意する GITHUB_*

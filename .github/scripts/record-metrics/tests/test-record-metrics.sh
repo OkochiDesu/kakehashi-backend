@@ -10,7 +10,7 @@
 #   きっかけ: ci.yml の check ジョブ、または手元での実行
 #     1. 指摘、質問、CI、コミットを混ぜた PR を1つ作り、数えた結果を確かめる
 #     2. metrics ブランチへの記録と、Langfuse に送る内容を確かめる
-#     3. 4つのワークフローから使用量の式を取り出し、同じ形になることを確かめる
+#     3. 4つのワークフローから使用量と文章の手順を取り出し、同じ形になることと、文章が暗号化されることを確かめる
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
 # 使い方: bash .github/scripts/record-metrics/tests/test-record-metrics.sh
@@ -23,7 +23,7 @@ scripts=$(cd "$(dirname "$0")/.." && pwd)
 workflows=$(cd "$scripts/../../workflows" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-export WORK="$work" GIT_CONFIG_GLOBAL=/dev/null GH_REPO=o/r GITHUB_REPOSITORY_OWNER=owner GITHUB_OUTPUT="$work/output" RUNNER_TEMP="$work"
+export WORK="$work" GIT_CONFIG_GLOBAL=/dev/null GH_REPO=o/r GITHUB_REPOSITORY_OWNER=owner GITHUB_OUTPUT="$work/output" RUNNER_TEMP="$work" GITHUB_RUN_ID=123 GITHUB_SHA=0123abc
 failures=0
 
 check() { # check <説明> <期待> <実際>
@@ -147,12 +147,54 @@ export LANGFUSE_BASE_URL=https://example.invalid LANGFUSE_PROJECT_ID=p1 LANGFUSE
 send() { rm -f "$work/scores.json"; bash "$scripts/send-metrics.sh" "$work/out" > "$work/log" 2>&1; }
 span() { jq -c ".resourceSpans[0].scopeSpans[0].spans | $1" "$work/trace.json"; }
 send; check "トレースと点数を送る" 0 "$?"
-check "全体の区間の中に、Claude が動いた分を並べる" '["依頼からマージまで","ai-implement","ai-fix"]' "$(span 'map(.name)')"
+check "全体の区間の中に、Claude が動いた分を並べる" '["PR #7","ai-implement","ai-fix"]' "$(span 'map(.name)')"
+check "全体の区間に、リンクと数えた数字を付ける" '["https://github.com/o/r/pull/7","https://github.com/o/r/issues/5","auto",2,false,1.75]' \
+  "$(span '[.[0].attributes[] | select(.key | test("observation.(input|output)")).value.stringValue | fromjson] | add | [.pr, .issue, .made_by, .human_findings, .first_ci_passed, .cost_usd]')"
 check "番号の長さを OpenTelemetry に合わせ、親をつなぐ" '[true,true,true]' "$(span '. as $s | [all(.[]; .traceId | test("^[0-9a-f]{32}$")), (map(.spanId) | all(.[]; test("^[0-9a-f]{16}$")) and (unique | length) == 3), all($s[1:][]; .parentSpanId == $s[0].spanId)]')"
 check "使用量の額を送る" '"{\"total\":1.5}"' "$(span '.[1].attributes[] | select(.key == "langfuse.observation.cost_details").value.stringValue')"
 check "点数の種類を分け、マージの時刻を付ける" '[2,"NUMERIC",0,"BOOLEAN","2026-01-01T04:30:00Z"]' \
   "$(jq -c '(map({key: .name, value: .}) | from_entries) as $s | [$s.human_findings.value, $s.human_findings.dataType, $s.first_ci_passed.value, $s.first_ci_passed.dataType, $s.hours.timestamp]' "$work/scores.json")"
 check "鍵をコマンドの引数に書かず、ヘッダーで渡す" "0/1" "$(grep -c sk-lf-test "$work/curl-args")/$(grep -c '^Authorization: Bearer sk-lf-test$' "$work/headers")"
+jq '.usage[0].tools = [
+  {name: "Bash", command: "gradlew", subagent: false, status: "error", started_at: "2026-01-01T00:59:30.25Z", ended_at: "2026-01-01T00:59:40Z"},
+  {name: "Read", command: null, subagent: true, status: "ok", started_at: null, ended_at: null}]' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"
+send; check "使った道具を、Claude が動いた分の中に並べる" '["PR #7","ai-implement","Bash: gradlew","Read","ai-fix"]' "$(span 'map(.name)')"
+check "道具の時刻は細かいまま送り、なければ Claude が動き始めた時刻にする" '["1767229170250000000","1767229180000000000",true]' \
+  "$(span '[.[2].startTimeUnixNano, .[2].endTimeUnixNano, .[3].startTimeUnixNano == .[1].startTimeUnixNano]')"
+check "失敗した道具が分かり、番号が重ならない" '["ERROR",5,true]' \
+  "$(span '[(.[2].attributes[] | select(.key == "langfuse.observation.level").value.stringValue), (map(.spanId) | unique | length), (.[1].spanId as $id | all(.[2:4][]; .parentSpanId == $id and (.spanId | test("^[0-9a-f]{16}$"))))]')"
+tool_counts() { span "[.[] | select(.name == \"$1\").attributes[] | select(.key | test(\"metadata.tool\")).value.stringValue]"; }
+check "道具の回数を送り、道具の記録がない古い使用量では送らない" '["2","1","0"] []' "$(tool_counts ai-implement) $(tool_counts ai-fix)"
+jq '.usage[1].tools = []' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"
+send; check "道具を使わなかったときは、0回と送る" '["0","0","0"]' "$(tool_counts ai-fix)"
+
+openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=test -keyout "$work/private.pem" -out "$work/certificate.pem" 2> /dev/null
+echo '{"prompt":"秘密の依頼","output":"秘密の結果","inputs":[{"command":"./gradlew build"},{}],"replies":[{"at":"2026-01-01T00:59:35Z","subagent":false,"text":"秘密の返答"},{"at":"x","subagent":true,"text":"時刻なし"}]}' > "$work/transcript.json"
+openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$work/transcript.json" -out "$work/transcript.cms" "$work/certificate.pem"
+base64 -w0 "$work/transcript.cms" > "$work/transcript.txt"
+jq --rawfile t "$work/transcript.txt" '.usage[0] += {transcript: $t, version: "0123abc", run_id: 123}' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"
+attribute() { span "[.[] | select(.name == \"$1\").attributes[] | select(.key == \"langfuse.$2\").value.stringValue] | join(\"|\")"; }
+TRANSCRIPT_PRIVATE_KEY=$(cat "$work/private.pem") send
+check "文章を開き、プロンプト、結果、コマンド、返答を送る" '0 "秘密の依頼" "秘密の結果" "{\"command\":\"./gradlew build\"}" "秘密の返答|時刻なし"' \
+  "$? $(attribute ai-implement observation.input) $(attribute ai-implement observation.output) $(attribute "Bash: gradlew" observation.input) $(attribute 返答 observation.output)"
+check "指示の版と、実行ログ、PR、Issue へのリンクを送る" '"0123abc" "https://github.com/o/r/actions/runs/123" "https://github.com/o/r/pull/7" "https://github.com/o/r/issues/5"' \
+  "$(attribute ai-implement version) $(attribute ai-implement observation.metadata.run_url) $(attribute ai-implement trace.metadata.pr_url) $(attribute ai-implement trace.metadata.issue_url)"
+check "番号が重ならない" true "$(span '(map(.spanId) | unique | length) == length and all(.[]; .spanId | test("^[0-9a-f]{16}$"))')"
+check "開いた文章をログに出さない" 0 "$(grep -c 秘密 "$work/log")"
+send; check "開く鍵がなければ、数字と道具だけを送る" "0/0/1" "$?/$(grep -c 秘密 "$work/trace.json")/$(grep -c '文章を開けなかった' "$work/log")"
+cp "$work/out/7.json" "$work/7-original.json"
+check "字下げのない1行で送る" 1 "$(wc -l < "$work/trace.json")"
+jq '.prompt = "長" * 1500000' "$work/transcript.json" > "$work/long.json"
+openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$work/long.json" "$work/certificate.pem" | base64 -w0 > "$work/long.txt"
+jq --rawfile t "$work/long.txt" '.usage[0].transcript = $t' "$work/7-original.json" > "$work/out/7.json"
+TRANSCRIPT_PRIVATE_KEY=$(cat "$work/private.pem") send
+check "文章で大きくなりすぎたら、文章だけを外して送る" '0/""/["2","1","0"]' "$?/$(attribute ai-implement observation.input)/$(tool_counts ai-implement)"
+jq '.usage[0].tools = [range(5000) as $n | .usage[0].tools[0]]' "$work/7-original.json" > "$work/out/7.json"
+send; check "道具の一覧でも大きくなりすぎたら、一覧も外し、点数は送る" "0/3/あり" "$?/$(span length)/$([ -e "$work/scores.json" ] && echo あり || echo なし)"
+mv "$work/7-original.json" "$work/out/7.json"
+TRANSCRIPT_PRIVATE_KEY=壊れた鍵 send; check "鍵が違うときも、数字と道具だけを送る" "0/0" "$?/$(grep -c 秘密 "$work/trace.json")"
+save; check "metrics ブランチには、暗号化した文章も残さない" "0/null" "$?/$(saved 7 '.usage[0].transcript')"
+
 first=$(span '.[0].traceId'); send; check "送り直しても、同じ番号になる" "$first" "$(span '.[0].traceId')"
 TRACE_CODE=401 send; check "トレースを受け付けられなければ、失敗し、点数を送らない" "1/なし" "$?/$([ -e "$work/scores.json" ] && echo あり || echo なし)"
 TRACE_RESPONSE='{"partialSuccess":{"rejectedSpans":"1"}}' send; check "一部だけ受け付けられたときも、失敗する" 1 "$?"
@@ -160,12 +202,47 @@ SCORE_CODE=207 send; check "点数の一部だけ受け付けられたときも�
 LANGFUSE_SECRET_KEY="" send; check "鍵がなければ、登録する場所を知らせて失敗する" "1/1" "$?/$(grep -c 'Environment「langfuse」' "$work/log")"
 
 echo "--- 4つのワークフローの使用量"
-echo '[{"type":"assistant"},{"type":"result","num_turns":3,"total_cost_usd":0.5,"duration_ms":1000,"result":"秘密","modelUsage":{"claude-opus-5-6":{},"sk-ant-x":{}}}]' > "$work/execution.json"
+jq -n '
+  def use($id; $name; $input): {type: "tool_use", id: $id, name: $name, input: $input};
+  def result($id; $error): {type: "tool_result", tool_use_id: $id, is_error: $error, content: "秘密"};
+  [{type: "assistant"}, {type: "user", message: {content: "秘密"}},
+   {type: "assistant", timestamp: "2026-01-01T00:00:01.5Z", parent_tool_use_id: null, message: {content: [{type: "text", text: "秘密"},
+     use("a"; "Bash"; {command: "./gradlew build 秘密"}), use("b"; "Read"; {file_path: "秘密"})]}},
+   {type: "user", timestamp: "2026-01-01T00:00:09Z", message: {content: [result("a"; true), result("b"; false)]}},
+   {type: "assistant", timestamp: "秘密", parent_tool_use_id: "z", message: {content: [
+     use("c"; "Bash"; {command: "秘密"}), use("d"; "秘密"; "秘密"), use("e"; "Write"; {})]}},
+   {type: "user", message: {content: [result("e"; true)]}},
+   {type: "result", num_turns: 3, total_cost_usd: 0.5, duration_ms: 1000, result: "秘密", permission_denials: [{tool_use_id: "e", tool_name: "秘密"}],
+    modelUsage: {"claude-opus-5-6": {}, "sk-ant-x": {}}}]' > "$work/execution.json"
+step() { # step <ワークフロー> <ステップの名前> : run の中身を出す
+  awk -v name="- name: $2" 'index($0, name) { step=1 } step && /run: \|/ { run=1; next } run && NF && !/^          / { exit } run { sub(/^          /, ""); print }' "$workflows/$1.yml"
+}
+mkdir -p "$work/claude-prompts"
+echo "依頼の文章" > "$work/claude-prompts/claude-prompt.txt"
+encrypt() { # encrypt <実行の記録> : 文章を足し、開いた結果を opened.json に書く
+  rm -f "$work/opened.json"
+  EXECUTION_FILE="$1" CERTIFICATE=$(cat "$work/certificate.pem") CLAUDE_TOKEN=claude-token JOB_TOKEN=job-token bash -eo pipefail "$work/transcript.sh" > "$work/log" 2>&1 || return 1
+  jq -e -r '.transcript // empty' "$work/usage.json" | base64 -d > "$work/opened.cms"
+  openssl cms -decrypt -binary -inform DER -in "$work/opened.cms" -inkey "$work/private.pem" -out "$work/opened.json" 2> /dev/null
+}
 for name in ai-implement ai-review ai-fix ai-resolve-conflict; do
-  awk '/- name: 使用量を、評価の記録のためにファイルに書く/ { step=1 } step && /run: \|/ { run=1; next } run && NF && !/^          / { exit } run { sub(/^          /, ""); print }' \
-    "$workflows/$name.yml" > "$work/usage.sh"
+  step "$name" "使用量を、評価の記録のためにファイルに書く" > "$work/usage.sh"
+  step "$name" "やり取りの文章を暗号化して、使用量のファイルに足す" > "$work/transcript.sh"
   EXECUTION_FILE="$work/execution.json" bash -eo pipefail "$work/usage.sh"
-  check "$name は、数字と決まった語だけを書く" "[\"$name\",3,0.5,1000,[\"claude-opus-5-6\"],6]" "$(jq -c '[.workflow, .turns, .cost_usd, .duration_ms, .models, length]' "$work/usage.json")"
+  check "$name は、数字と決まった語だけを書く" "[\"$name\",3,0.5,1000,[\"claude-opus-5-6\"],9]" "$(jq -c '[.workflow, .turns, .cost_usd, .duration_ms, .models, length]' "$work/usage.json")"
+  check "$name は、道具の名前、コマンドの最初の1語、結果、時刻を書く" \
+    '[["Bash","gradlew",false,"error","2026-01-01T00:00:01.5Z","2026-01-01T00:00:09Z"],["Read",null,false,"ok","2026-01-01T00:00:01.5Z","2026-01-01T00:00:09Z"],["Bash","other",true,"unknown",null,null],["other",null,true,"unknown",null,null],["Write",null,true,"denied",null,null]]' \
+    "$(jq -c '[.tools[] | [.name, .command, .subagent, .status, .started_at, .ended_at]]' "$work/usage.json")"
+  check "$name は、Claude が読み書きした文章を書かない" 0 "$(grep -c 秘密 "$work/usage.json")"
+  encrypt "$work/execution.json"
+  check "$name は、文章を暗号化して足す" '0 ["依頼の文章\n","秘密",5,"./gradlew build 秘密",["秘密"]]' \
+    "$(grep -c 秘密 "$work/usage.json") $(jq -c '[.prompt, .output, (.inputs | length), .inputs[0].command, [.replies[].text]]' "$work/opened.json")"
+  bash -eo pipefail "$work/usage.sh" 2> /dev/null || EXECUTION_FILE="$work/execution.json" bash -eo pipefail "$work/usage.sh"
+  for secret in claude-token "$(printf job-token | base64)" "ghp_$(printf 'a%.0s' {1..20})"; do
+    jq --arg secret "$secret" '.[-1].result = $secret' "$work/execution.json" > "$work/leak.json"
+    encrypt "$work/leak.json"
+    check "$name は、秘密の値が混ざっていれば文章を残さず、使用量は残す" "null 3" "$(jq -r '"\(.transcript) \(.turns)"' "$work/usage.json")"
+  done
   check "$name は、集める側が探す名前で残す" 1 "$(grep -cE '^          name: usage-(pr|issue)-\$\{\{' "$workflows/$name.yml")"
 done
 

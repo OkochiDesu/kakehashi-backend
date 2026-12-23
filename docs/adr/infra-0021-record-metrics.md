@@ -1,6 +1,6 @@
 # infra-0021: AI の作業の評価は、Claude のジョブから切り離したジョブで、数字だけを Langfuse に送る
 
-- 状態: 承認
+- 状態: 置き換え（[infra-0022](infra-0022-record-tool-usage.md)）
 - 日付: 2026-12-23
 
 ## 決めたこと
