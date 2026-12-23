@@ -154,7 +154,9 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
     # きっかけ → ワークフロー
     | ($on | to_entries[] | select(.key != "workflow_run" and .key != "repository_dispatch")
         | {from: "event:\(.key)", to: $p, label: (.value.types? // [] | aslist | join("、"))}),
-      ($on.workflow_run?.workflows? // [] | aslist[] | {from: $by_name[.], to: $p, label: "実行後に起動"}),
+      # types が requested だけのときは、相手の終了を待たず、開始時に動く
+      ($on.workflow_run?.workflows? // [] | aslist[]
+        | {from: $by_name[.], to: $p, label: (if ($on.workflow_run.types? // [] | aslist) == ["requested"] then "開始時に起動" else "実行後に起動" end)}),
       # repository_dispatch は、同じ種類の名前を送っているワークフローからつなぐ
       ($on.repository_dispatch?.types? // [] | aslist[] | . as $type | $workflows[]
         | select(.path != $p and (.yaml | tostring | contains("/dispatches") and contains($type))) | {from: .path, to: $p, label: "依頼"}),

@@ -61,6 +61,7 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   w=.github/workflows s=.github/scripts
   check "ワークフローから、呼び出すシェルへ、ジョブの名前付きで矢印を引く" select "$(edge "$real" $w/ai-fix.yml $s/ai-fix/select-findings.sh)"
   check "workflow_run を、ワークフローの間の矢印にする" "実行後に起動" "$(edge "$real" $w/ci.yml $w/ai-review.yml)"
+  check "開始時に動く workflow_run（types が requested だけ）は、ラベルを分ける" "開始時に起動" "$(edge "$real" $w/ci.yml $w/pr-conflict-scan.yml)"
   check "repository_dispatch を、ワークフローの間の矢印にする" "依頼" "$(edge "$real" $w/pr-conflict-scan.yml $w/ai-resolve-conflict.yml)"
   check "マージに必須の検査へ、main の保護から矢印を引く" "成功が必須" "$(edge "$real" main-rule $w/ci.yml)"
   check "同じフォルダのシェルを、名前だけで呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/ai-implement/confirm-start.sh $s/ai-implement/set-status.sh)"
