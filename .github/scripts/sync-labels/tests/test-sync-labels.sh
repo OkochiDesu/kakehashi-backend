@@ -52,7 +52,8 @@ check "一覧にない名前がない" "" "$(comm -23 <(echo "$used") <(sort -u 
 
 echo "--- Issue の状態の並び"
 statuses=$(sed -n "s/^statuses='\(.*\)'$/\1/p" "$root/.github/scripts/ai-implement/set-status.sh" | jq -r '.[]')
-check "set-status.sh の並びが、一覧の Issue_ のラベルの並びと同じ" "$(grep '^Issue_' <<< "$names" | tr '\n' ' ')" "$(tr '\n' ' ' <<< "$statuses")"
+# Issue_毎日の改善 は、状態ではなく種類を表す
+check "set-status.sh の並びが、一覧の Issue の状態のラベルの並びと同じ" "$(grep '^Issue_' <<< "$names" | grep -vx 'Issue_毎日の改善' | tr '\n' ' ')" "$(tr '\n' ' ' <<< "$statuses")"
 
 echo "--- 集め方の確かめ"
 work=$(mktemp -d)

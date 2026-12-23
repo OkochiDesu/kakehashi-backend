@@ -77,7 +77,7 @@ for file in "$dir"/*.md; do
   } > "$body"
 
   # 1件失敗しても残りを続け、一覧を知らせた後でジョブを失敗にする
-  if url=$(gh issue create --title "要確認: ${followup_title:-$title}" --body-file "$body" --label "Issue_確認待ち" --assignee "$GITHUB_TRIGGERING_ACTOR"); then
+  if url=$(gh issue create --title "要確認: ${followup_title:-$title}" --body-file "$body" --label "Issue_確認待ち" --assignee "$GITHUB_REPOSITORY_OWNER"); then
     echo "- ${url}" >> "$followup_list"
   else
     failed=1

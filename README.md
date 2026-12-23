@@ -121,10 +121,11 @@ flowchart TD
 | 作業の依頼 | 人間 | Issue_作成中 |
 | 作業の依頼 | 手元の Claude Code。チャットで相談した内容を Issue にする | Issue_確認待ち |
 | 確認用（「要確認:」） | スクリプト。Claude が判断できなかったこと、今回は対応しなかったこと、見つけたバグを、1件ずつ Issue にする | Issue_確認待ち |
+| 毎日の改善（ラベル「Issue_毎日の改善」） | スクリプト。Claude が毎日1つ選んだ、文書か足りないテストの改善（[仕組み](docs/workflows/daily-improve.md)） | Issue_確認待ち。すぐに実装が始まる |
 
 ### Issue の状態
 
-状態は、次の5つのラベルで表します。「Workflows」は GitHub Actions の自動実装のことです。どの Issue も、登録しただけでは実装は始まりません。**「Issue_Workflows実行依頼」を付けると始まります。** 進む順番は、次の図のとおりです。ラベルは [.github/labels.yml](.github/labels.yml) で管理し、GitHub の画面では作りません。
+状態は、次の5つのラベルで表します。「Workflows」は GitHub Actions の自動実装のことです。毎日の改善の Issue を除き、登録しただけでは実装は始まりません。**「Issue_Workflows実行依頼」を付けると始まります。** 進む順番は、次の図のとおりです。ラベルは [.github/labels.yml](.github/labels.yml) で管理し、GitHub の画面では作りません。
 
 ```mermaid
 stateDiagram-v2
@@ -138,6 +139,7 @@ stateDiagram-v2
     [*] --> s2: AI が登録
     s1 --> s3: 人間が付ける
     s2 --> s3: 人間が付ける
+    s2 --> s4: 毎日の改善
     s3 --> s4: 1分後に自動で始まる
     s4 --> s5: PR ができた
     s4 --> s2: 失敗、変更なし、回答欄が空

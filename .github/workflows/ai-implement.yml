@@ -6,11 +6,11 @@
 #
 # 全体の流れ（図と設計の理由は docs/workflows/ai-implement.md）
 #
-#   きっかけ: 「Issue_Workflows実行依頼」ラベルを付ける、または Issue 番号を指定した手動の実行
+#   きっかけ: 「Issue_Workflows実行依頼」ラベルを付ける、Issue 番号を指定した手動の実行、または毎日の改善（daily-improve.yml）
 #     │
 #   [start]      始めてよいか確かめる
 #     1. Claude を動かす列を決める          … scripts/claude-concurrency/choose-concurrency-group.sh
-#     2. PR がすでに開いていないか確かめ、取り消せるように1分待つ … scripts/ai-implement/confirm-start.sh
+#     2. 毎日の改善なら、その Issue かを確かめる。PR がすでに開いていないか確かめ、取り消せるように1分待つ … scripts/ai-implement/confirm-start.sh
 #     3. ラベルを「Issue_Workflows実行中」に変える                      … scripts/ai-implement/set-status.sh
 #     │
 #   [implement]  Claude を動かす。権限は読み取りだけ
@@ -36,7 +36,8 @@
 #   - main からしか使えない Environment を2つ作り、シークレットを登録する（手順は docs/notes/github-actions.md）
 #       ai-implement: CLAUDE_CODE_OAUTH_TOKEN（Claude のトークン認証に使う。claude setup-token で作成）
 #       ai-publish:   KAKEHASHI_AI_PRIVATE_KEY（GitHub App「kakehashi-ai」の秘密鍵）
-#   - 起動できる人は、リポジトリの持ち主だけ（start と implement の if で確かめる）
+#   - 起動できる人は、リポジトリの持ち主だけ（start と implement の if で確かめる）。
+#     例外は daily-improve.yml が作った Issue で、標準のトークンで始めるので、実行した人は github-actions[bot] になる
 #   - Claude が同時に動く数は、リポジトリの変数 CLAUDE_MAX_PARALLEL で変える（未設定なら1。docs/notes/github-actions.md）
 #   - やり取りの文章は、リポジトリの変数 TRANSCRIPT_CERTIFICATE（暗号化する証明書）が未設定なら残さない（docs/notes/github-actions.md）
 #   - 状態を表すラベルの一覧は README.md の「Issue の状態」
@@ -46,7 +47,7 @@ name: Issue - AI implement
 on:
   issues:
     types: [labeled]
-  # ラベルで始められないときの予備。Issue 番号を指定して手動で実行する
+  # ラベルで始められないときの予備。Issue 番号を指定して手動で実行する。daily-improve.yml も、これで始める
   workflow_dispatch:
     inputs:
       issue_number:
@@ -68,12 +69,13 @@ env:
   ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
 
 jobs:
-  # ラベルを付けた人（手動のときは実行した人）を確かめ、状態を変える。Issue を書いた人は問わない
+  # ラベルを付けた人（手動のときは実行した人）を確かめ、状態を変える。持ち主が始めたときは、Issue を書いた人は問わない
   start:
     if: >-
-      github.triggering_actor == github.repository_owner &&
+      (github.triggering_actor == github.repository_owner &&
       (github.event_name == 'workflow_dispatch' ||
-      (github.event.label.name == 'Issue_Workflows実行依頼' && github.event.issue.state == 'open'))
+      (github.event.label.name == 'Issue_Workflows実行依頼' && github.event.issue.state == 'open'))) ||
+      (github.triggering_actor == 'github-actions[bot]' && github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -106,6 +108,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           START_LABEL: Issue_Workflows実行依頼
           WAIT_SECONDS: 60
+          DAILY_LABEL: Issue_毎日の改善
         run: bash .github/scripts/ai-implement/confirm-start.sh
 
       - name: ラベルを「Issue_Workflows実行中」に変える
@@ -120,7 +123,10 @@ jobs:
   implement:
     needs: start
     # このジョブだけを再実行したときは start の確認を通らないので、ここでも実行した人を確かめる
-    if: needs.start.outputs.go == 'true' && github.triggering_actor == github.repository_owner
+    if: >-
+      needs.start.outputs.go == 'true' &&
+      (github.triggering_actor == github.repository_owner ||
+      (github.triggering_actor == 'github-actions[bot]' && github.event_name == 'workflow_dispatch'))
     environment: ai-implement
     outputs:
       reason: ${{ steps.issue.outputs.reason }}
@@ -166,6 +172,8 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Claude GitHub App を使わず、このジョブのトークン（読み取り専用）で動かす
           github_token: ${{ github.token }}
+          # 毎日の改善は、github-actions[bot] が始める。action は、人間か、ここに書いた bot が始めた実行でなければ止まる
+          allowed_bots: github-actions
           prompt: |
             あなたはこのリポジトリの開発者です。次の GitHub Issue の内容に沿って、必要なファイルを作成・編集してください。
 
@@ -193,9 +201,11 @@ jobs:
             4. 3で直したときだけ、1と2をもう1回行う。2回目は、必ず新しいエージェントを呼び出し、1回目のエージェントを続けて使わない。2回目の後は、明らかな誤りだけを直し、3回目は行わない。
             要約の「別の Claude によるレビュー」には、行った回数、見つかった問題と対応（直した、直さなかった理由）を書いてください。直さずに残った問題で、マージの判断に関わるものは「見てほしい点」にも書いてください。レビューできなかったときは、その理由を書いてください。
           # 実装とレビューのどちらも claude-opus-5-6 を使う（レビュー役の指定は .claude/agents/goldfish-review.md）
+          # allowed_bots を指定すると auto mode にならないので、ここで指定する（docs/adr/infra-0016-claude-permission-mode-auto.md）
           claude_args: |
             --model claude-opus-5-6
             --max-turns 60
+            --permission-mode auto
             --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*),Edit(./.github/workflows/**),Write(./.github/workflows/**),Edit(./.github/actions/**),Write(./.github/actions/**),Edit(./.claude/settings*.json),Write(./.claude/settings*.json),Edit(./.claude/hooks/**),Write(./.claude/hooks/**)"
 
       # 上限やモデルを見直す材料にする。誰でも見られるので、数字だけを書く

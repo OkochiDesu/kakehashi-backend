@@ -30,8 +30,4 @@ if [ "$(jq length <<< "$files")" != "$total" ]; then
   echo "::error::#$1: 変えたファイルをすべて読み取れませんでした" >&2
   exit 1
 fi
-jq -r '.[] | select(
-    ((.filename | test("^(docs/.+\\.md|README\\.md|SECURITY\\.md)$") and (test("^docs/(rules|adr)/|(^|/)CLAUDE\\.md$") | not))
-      and (.status | IN("added", "modified")))
-    or ((.filename | test("^src/test/.+\\.kt$")) and .status == "added")
-    | not) | .filename' <<< "$files"
+jq -rf "$(dirname "$0")/files-to-review.jq" <<< "$files"

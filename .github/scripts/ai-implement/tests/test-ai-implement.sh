@@ -22,7 +22,7 @@ root=$(cd "$(dirname "$0")/../../../.." && pwd)
 work=$(mktemp -d)
 trap 'chmod -R u+rw "$work"; rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
-export ISSUE_NUMBER=9 BRANCH=ai/test BASE_BRANCH=main GITHUB_TRIGGERING_ACTOR=tester
+export ISSUE_NUMBER=9 BRANCH=ai/test BASE_BRANCH=main GITHUB_REPOSITORY_OWNER=tester DAILY_LABEL=Issue_毎日の改善
 export GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=1
 failures=0
 # 検査で見つかるべき文字列。このファイル自体が検査に掛からないように、分けて書く
@@ -42,6 +42,7 @@ cat > "$work/bin/gh" <<'GH'
 kind="$1 $2"
 case "$kind" in
   "issue view")
+    if [ "${4:-}" = --json ] && [ "${5:-}" = author,labels,state ]; then echo "$DAILY_ISSUE"; exit; fi
     if [ -n "${ISSUE_LABELS:-}" ]; then jq "{labels: map({name: .})}" <<< "$ISSUE_LABELS"; exit; fi
     if [ -n "${ISSUE_BODY:-}" ]; then jq -Rs '{title: "t", body: .}' "$ISSUE_BODY"; else echo "$ISSUE_TITLE"; fi
     exit ;;
@@ -149,7 +150,7 @@ confirm() { # confirm <説明> <期待する go> <開いている PR（JSON）> 
   echo "$3" > "$dir/prs.json"; echo "$4" > "$dir/events.json"
   echo '{"issue":{"updated_at":"2026-01-01T00:00:10Z"}}' > "$dir/event.json"
   LOG="$dir/log" PRS="$dir/prs.json" EVENTS="$dir/events.json" ISSUE_LABELS='["Issue_Workflows実行依頼"]' GH_REPO=o/r \
-    START_LABEL=Issue_Workflows実行依頼 WAIT_SECONDS=0 GITHUB_OUTPUT="$dir/confirm-output" GITHUB_EVENT_NAME="${5:-issues}" GITHUB_EVENT_PATH="$dir/event.json" \
+    GITHUB_ACTOR="${ACTOR:-tester}" START_LABEL=Issue_Workflows実行依頼 WAIT_SECONDS=0 GITHUB_OUTPUT="$dir/confirm-output" GITHUB_EVENT_NAME="${5:-issues}" GITHUB_EVENT_PATH="$dir/event.json" \
     PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/confirm-start.sh" > /dev/null 2>&1
   check "$1" "0/go=$2" "$?/$(cat "$dir/confirm-output")"
   LOG="$dir/log"
@@ -168,6 +169,20 @@ check "PR が開いていることを知らせ、状態を戻す" "あり/あり
 confirm "番号の先頭だけが同じ Issue の PR は関係ない" true "$(pr ai/issue-91-3 false)" "[]"
 confirm "fork の PR は関係ない" true "$(pr ai/issue-9-3 true)" "[]"
 confirm "手動の実行では取り消しを調べない" true "[]" "$(removed Issue_Workflows実行依頼 User 30)" workflow_dispatch
+
+daily() { # daily <説明> <期待> <Issue を変える項目（jq の式）> : GitHub Actions が始めた実行
+  : > "$dir/confirm-output"
+  DAILY_ISSUE=$(jq -n '{author: {login: "app/github-actions"}, state: "OPEN", labels: [{name: "Issue_毎日の改善"}]}' | jq "$3") \
+    LOG="$dir/log" PRS=<(echo '[]') GH_REPO=o/r GITHUB_ACTOR="github-actions[bot]" START_LABEL=x WAIT_SECONDS=0 GITHUB_OUTPUT="$dir/confirm-output" \
+    GITHUB_EVENT_NAME=workflow_dispatch PATH="$work/bin:$PATH" bash "$root/.github/scripts/ai-implement/confirm-start.sh" > /dev/null 2>&1
+  check "$1" "$2" "$?/$(cat "$dir/confirm-output")"
+}
+daily "毎日の改善の Issue なら、人間のラベルなしで始める" "0/go=true" .
+daily "毎日の改善でも、人間が作った Issue は始めない" "1/go=false" '.author.login = "tester"'
+daily "毎日の改善のラベルがなければ始めない" "1/go=false" '.labels = [{name: "Issue_確認待ち"}]'
+daily "閉じた Issue は始めない" "1/go=false" '.state = "CLOSED"'
+workflow="$root/.github/workflows/ai-implement.yml"
+check "bot が始めた実行でも、Claude を auto mode で動かす" "1/1" "$(grep -cE '^ +allowed_bots: github-actions$' "$workflow")/$(grep -cE '^ +--permission-mode auto$' "$workflow")"
 
 echo "--- 公開する前の検査"
 setup token; change_docs; echo "$fake_token" | followup 1.md; create_pr t
