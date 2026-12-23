@@ -13,15 +13,15 @@
 #     2. main への push で動いたときは、マージされた PR が GitHub の検索に出るまで1分待つ
 #     3. まだ記録していない PR を1件ずつ数え、ファイルにする … scripts/record-metrics/collect-metrics.sh
 #     │ PR ごとの数字のファイル。1件もなければ、次の2つは動かない
-#   次の2つは同時に動く
-#   [save]     metrics ブランチに残す。権限はリポジトリへの書き込み
-#     1. 数字のファイルを足して push する                … scripts/record-metrics/save-metrics.sh
 #   [send]     Langfuse に送る。Langfuse の鍵と、文章を開く鍵を使えるのは、このジョブだけ
 #     1. 暗号化された文章を開き、トレースと点数にして送る  … scripts/record-metrics/send-metrics.sh
+#     │ 1件でも送れなければ、次のジョブは動かない
+#   [save]     metrics ブランチに残し、記録済みにする。権限はリポジトリへの書き込み
+#     1. 数字のファイルを足して push する                … scripts/record-metrics/save-metrics.sh
 #
 # 前提
 #   - main からしか使えない Environment「langfuse」に、鍵とプロジェクトの ID を登録する（手順は docs/notes/github-actions.md）
-#   - send だけが失敗したときは、実行ログの「Re-run failed jobs」でやり直す。次の実行は、save が記録した PR を数えない
+#   - send が失敗すると、PR は記録済みにならず、次の実行がもう一度数えて送る。3日を超えて失敗が続いたときは、days を増やして手動で実行する
 #   - PR がマージされた後に終わった Claude の使用量は入らない。入れるときは、手動の実行で resend をオンにする
 #   - 公開のリポジトリで60日間 push がないと、GitHub が毎日の実行を止める。そのときは Actions の画面で有効にし直す
 
@@ -48,10 +48,11 @@ on:
 permissions: {}
 
 # metrics ブランチへの push が重ならないように、1つずつ動かす。
-# 続けてマージすると、待っている実行は新しい実行に置き換わる。新しい実行が、まだ記録していない PR をまとめて数えるので、漏れない
+# days や resend を指定した手動の実行を失わないように、待っている実行も取り消さず、順番に動かす
 concurrency:
   group: record-metrics
   cancel-in-progress: false
+  queue: max
 
 jobs:
   collect:
@@ -95,27 +96,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  save:
-    needs: collect
-    if: needs.collect.outputs.count != '0'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      # push するので、認証を残す。このジョブでは、main のスクリプトだけを動かす
-      - name: リポジトリを取得する
-        uses: actions/checkout@v7
-
-      - name: 数字のファイルを受け取る
-        uses: actions/download-artifact@v8
-        with:
-          name: metrics
-          path: ${{ runner.temp }}/metrics
-
-      - name: metrics ブランチに残す
-        run: bash .github/scripts/record-metrics/save-metrics.sh "$RUNNER_TEMP/metrics"
-
   send:
     needs: collect
     if: needs.collect.outputs.count != '0'
@@ -144,3 +124,25 @@ jobs:
           TRANSCRIPT_PRIVATE_KEY: ${{ secrets.TRANSCRIPT_PRIVATE_KEY }}
           GH_REPO: ${{ github.repository }}
         run: bash .github/scripts/record-metrics/send-metrics.sh "$RUNNER_TEMP/metrics"
+
+  save:
+    # Langfuse に送れた PR だけを記録済みにする。先に記録すると、送れなかった PR を次の実行が数えない
+    needs: [collect, send]
+    if: needs.collect.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # push するので、認証を残す。このジョブでは、main のスクリプトだけを動かす
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+
+      - name: 数字のファイルを受け取る
+        uses: actions/download-artifact@v8
+        with:
+          name: metrics
+          path: ${{ runner.temp }}/metrics
+
+      - name: metrics ブランチに残す
+        run: bash .github/scripts/record-metrics/save-metrics.sh "$RUNNER_TEMP/metrics"
