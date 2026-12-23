@@ -1,0 +1,52 @@
+{
+  "pr": 100,
+  "issue": null,
+  "made_by": "local",
+  "started_at": "2026-12-23T02:29:39Z",
+  "created_at": "2026-12-23T02:29:39Z",
+  "merged_at": "2026-12-23T04:08:01Z",
+  "human_findings": 0,
+  "human_questions": 0,
+  "ai_findings": 5,
+  "first_ci_passed": true,
+  "fix_pushes": 0,
+  "ai_questions": 0,
+  "manual_commits": 0,
+  "usage": [
+    {
+      "workflow": "ai-review",
+      "finished_at": "2026-12-23T02:34:05Z",
+      "turns": 27,
+      "cost_usd": 0.5468354,
+      "duration_ms": 75961,
+      "models": [
+        "claude-haiku-5-5",
+        "claude-opus-5-6"
+      ]
+    },
+    {
+      "workflow": "ai-review",
+      "finished_at": "2026-12-23T02:39:26Z",
+      "turns": 22,
+      "cost_usd": 0.2967547,
+      "duration_ms": 23586,
+      "models": [
+        "claude-haiku-5-5",
+        "claude-opus-5-6"
+      ]
+    },
+    {
+      "workflow": "ai-review",
+      "finished_at": "2026-12-23T02:49:12Z",
+      "turns": 28,
+      "cost_usd": 0.6666942,
+      "duration_ms": 120922,
+      "models": [
+        "claude-haiku-5-5",
+        "claude-opus-5-6"
+      ]
+    }
+  ],
+  "hours": 1.6,
+  "cost_usd": 1.5102843
+}
