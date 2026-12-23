@@ -86,7 +86,7 @@
         { "at": "claude-actions", "text": "Claude が、コードとテストを書く。" },
         { "at": ".claude/agents/goldfish-review.md", "text": "実装の経緯を知らない別の Claude が、変更をレビューする。" },
         { "at": ".github/scripts/ai-implement/create-pr.sh", "text": "変更を検査し、kakehashi-ai の名前で PR を作る。" },
-        { "at": ".github/scripts/ai-implement/create-followup-issues.sh", "branch": true, "text": "Claude が判断できなかったことがあれば、確認用の Issue を作る。" }
+        { "at": ".github/scripts/ai-implement/create-followup-issues.sh", "text": "Claude が判断できなかったことがあれば、確認用の Issue を作る。" }
       ]
     },
     {

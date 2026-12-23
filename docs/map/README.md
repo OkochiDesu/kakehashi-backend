@@ -4,7 +4,9 @@ GitHub の設定、CI、ワークフロー、Claude Code、アプリの関係を
 
 **見る場所: <https://okochidesu.github.io/kakehashi-backend/>**
 
-`main` にマージするたびに、[project-map.yml](../../.github/workflows/project-map.yml) が作り直して公開します。人間が図を直す必要はありません。理由は [infra-0019](../adr/infra-0019-project-map-pages.md) にあります。
+`main` にマージするたびに、[project-map.yml](../../.github/workflows/project-map.yml) が作り直して公開します。理由は [infra-0019](../adr/infra-0019-project-map-pages.md) にあります。
+
+部品の一覧とつながりは、自動で直ります。仕事の流れは、[extra.json](extra.json) の `routes` を手で直します。ワークフローを足したときは、必ず `routes` にも書きます。
 
 ## 使い方
 

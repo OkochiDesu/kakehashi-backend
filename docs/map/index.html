@@ -198,7 +198,10 @@ else {
     const rows = names.map(n => Math.max(1, ...placed.filter(p => p.lane === n).map(p => p.order + 1)));
     const top = names.map((n, i) => 1 + rows.slice(0, i).reduce((a, b) => a + b, 0));
     placed.forEach((p, i) => {
-      const { s, lane } = p, k = names.indexOf(lane), next = join(placed[i + 1]?.s), many = stack(p) > 1;
+      const { s, lane } = p, k = names.indexOf(lane), many = stack(p) > 1;
+      // 縦に並べる画面では、branch の後に矢印を出さず、次の手順がどの手順の続きかを文字で出す
+      const from = placed.filter(q => q.col === p.col && !q.s.branch).map(q => byId.get(q.s.at).label).join(' か ');
+      const next = join(placed[i + 1]?.s) || (s.branch && placed[i + 1] ? `「${from}」の次に` : '');
       const li = el('li', 'step ' + lane + (next ? ' or' : '') + (many ? ' stack' : ''));
       li.dataset.join = next; if (s.branch) li.dataset.end = '';
       li.style.gridArea = `${top[k] + p.order} / ${p.col} / span ${many ? 1 : rows[k]} / span 1`;
