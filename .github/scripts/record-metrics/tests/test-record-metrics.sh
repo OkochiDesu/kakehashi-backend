@@ -153,6 +153,14 @@ check "使用量の額を送る" '"{\"total\":1.5}"' "$(span '.[1].attributes[] 
 check "点数の種類を分け、マージの時刻を付ける" '[2,"NUMERIC",0,"BOOLEAN","2026-01-01T04:30:00Z"]' \
   "$(jq -c '(map({key: .name, value: .}) | from_entries) as $s | [$s.human_findings.value, $s.human_findings.dataType, $s.first_ci_passed.value, $s.first_ci_passed.dataType, $s.hours.timestamp]' "$work/scores.json")"
 check "鍵をコマンドの引数に書かず、ヘッダーで渡す" "0/1" "$(grep -c sk-lf-test "$work/curl-args")/$(grep -c '^Authorization: Bearer sk-lf-test$' "$work/headers")"
+jq '.usage[0].tools = [
+  {name: "Bash", command: "gradlew", subagent: false, status: "error", started_at: "2026-01-01T00:59:30.25Z", ended_at: "2026-01-01T00:59:40Z"},
+  {name: "Read", command: null, subagent: true, status: "ok", started_at: null, ended_at: null}]' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"
+send; check "使った道具を、Claude が動いた分の中に並べる" '["依頼からマージまで","ai-implement","Bash: gradlew","Read","ai-fix"]' "$(span 'map(.name)')"
+check "道具の時刻は細かいまま送り、なければ Claude が動き始めた時刻にする" '["1767229170250000000","1767229180000000000",true]' \
+  "$(span '[.[2].startTimeUnixNano, .[2].endTimeUnixNano, .[3].startTimeUnixNano == .[1].startTimeUnixNano]')"
+check "失敗した道具が分かり、番号が重ならない" '["ERROR",5,true]' \
+  "$(span '[(.[2].attributes[] | select(.key == "langfuse.observation.level").value.stringValue), (map(.spanId) | unique | length), (.[1].spanId as $id | all(.[2:4][]; .parentSpanId == $id and (.spanId | test("^[0-9a-f]{16}$"))))]')"
 first=$(span '.[0].traceId'); send; check "送り直しても、同じ番号になる" "$first" "$(span '.[0].traceId')"
 TRACE_CODE=401 send; check "トレースを受け付けられなければ、失敗し、点数を送らない" "1/なし" "$?/$([ -e "$work/scores.json" ] && echo あり || echo なし)"
 TRACE_RESPONSE='{"partialSuccess":{"rejectedSpans":"1"}}' send; check "一部だけ受け付けられたときも、失敗する" 1 "$?"
@@ -160,12 +168,27 @@ SCORE_CODE=207 send; check "点数の一部だけ受け付けられたときも�
 LANGFUSE_SECRET_KEY="" send; check "鍵がなければ、登録する場所を知らせて失敗する" "1/1" "$?/$(grep -c 'Environment「langfuse」' "$work/log")"
 
 echo "--- 4つのワークフローの使用量"
-echo '[{"type":"assistant"},{"type":"result","num_turns":3,"total_cost_usd":0.5,"duration_ms":1000,"result":"秘密","modelUsage":{"claude-opus-5-6":{},"sk-ant-x":{}}}]' > "$work/execution.json"
+jq -n '
+  def use($id; $name; $input): {type: "tool_use", id: $id, name: $name, input: $input};
+  def result($id; $error): {type: "tool_result", tool_use_id: $id, is_error: $error, content: "秘密"};
+  [{type: "assistant"}, {type: "user", message: {content: "秘密"}},
+   {type: "assistant", timestamp: "2026-01-01T00:00:01.5Z", parent_tool_use_id: null, message: {content: [{type: "text", text: "秘密"},
+     use("a"; "Bash"; {command: "./gradlew build 秘密"}), use("b"; "Read"; {file_path: "秘密"})]}},
+   {type: "user", timestamp: "2026-01-01T00:00:09Z", message: {content: [result("a"; true), result("b"; false)]}},
+   {type: "assistant", timestamp: "秘密", parent_tool_use_id: "z", message: {content: [
+     use("c"; "Bash"; {command: "秘密"}), use("d"; "秘密"; "秘密"), use("e"; "Write"; {})]}},
+   {type: "user", message: {content: [result("e"; true)]}},
+   {type: "result", num_turns: 3, total_cost_usd: 0.5, duration_ms: 1000, result: "秘密", permission_denials: [{tool_use_id: "e", tool_name: "秘密"}],
+    modelUsage: {"claude-opus-5-6": {}, "sk-ant-x": {}}}]' > "$work/execution.json"
 for name in ai-implement ai-review ai-fix ai-resolve-conflict; do
   awk '/- name: 使用量を、評価の記録のためにファイルに書く/ { step=1 } step && /run: \|/ { run=1; next } run && NF && !/^          / { exit } run { sub(/^          /, ""); print }' \
     "$workflows/$name.yml" > "$work/usage.sh"
   EXECUTION_FILE="$work/execution.json" bash -eo pipefail "$work/usage.sh"
-  check "$name は、数字と決まった語だけを書く" "[\"$name\",3,0.5,1000,[\"claude-opus-5-6\"],6]" "$(jq -c '[.workflow, .turns, .cost_usd, .duration_ms, .models, length]' "$work/usage.json")"
+  check "$name は、数字と決まった語だけを書く" "[\"$name\",3,0.5,1000,[\"claude-opus-5-6\"],7]" "$(jq -c '[.workflow, .turns, .cost_usd, .duration_ms, .models, length]' "$work/usage.json")"
+  check "$name は、道具の名前、コマンドの最初の1語、結果、時刻を書く" \
+    '[["Bash","gradlew",false,"error","2026-01-01T00:00:01.5Z","2026-01-01T00:00:09Z"],["Read",null,false,"ok","2026-01-01T00:00:01.5Z","2026-01-01T00:00:09Z"],["Bash","other",true,"unknown",null,null],["other",null,true,"unknown",null,null],["Write",null,true,"denied",null,null]]' \
+    "$(jq -c '[.tools[] | [.name, .command, .subagent, .status, .started_at, .ended_at]]' "$work/usage.json")"
+  check "$name は、Claude が読み書きした文章を書かない" 0 "$(grep -c 秘密 "$work/usage.json")"
   check "$name は、集める側が探す名前で残す" 1 "$(grep -cE '^          name: usage-(pr|issue)-\$\{\{' "$workflows/$name.yml")"
 done
 
