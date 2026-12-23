@@ -37,10 +37,12 @@ def found($re): [scan($re)] | map(if type == "array" then .[0] else . end) | uni
 def token:
   if endswith("/action.yml") then split("/") | .[-3:-1] | join("/")
   elif test("README\\.md$|\\.kt$") then null
+  # docs/rules/ に同じ名前の文書があるので、パス全体で探す
+  elif startswith(".claude/rules/") then .
   elif test("^\\.github/(scripts|workflows)/|^\\.claude/(hooks|scripts)/") then base
   else split("/") | .[-2:] | join("/") end;
-# ほかの名前の一部（gh-ai.sh と require-gh-ai.sh など）には当てはめない
-def mentions($token): contains($token) and test("(^|[^A-Za-z0-9_-])" + ($token | gsub("\\."; "\\.")) + "($|[^A-Za-z0-9_-])");
+# ほかの名前の一部（gh-ai.sh と require-gh-ai.sh など）には当てはめない。docs/rules/ の文書（rules/ で始まる）を探すときは、.claude/rules/ の名前にも当てはめない
+def mentions($token): contains($token) and test("(^|[^A-Za-z0-9_-])" + (if $token | startswith("rules/") then "(?<!\\.claude/)" else "" end) + ($token | gsub("\\."; "\\.")) + "($|[^A-Za-z0-9_-])");
 def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
 
 . as $files

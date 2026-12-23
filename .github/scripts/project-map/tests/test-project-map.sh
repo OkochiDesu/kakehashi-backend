@@ -74,6 +74,16 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
     "$(map "$real" "[.nodes[] | select(.id == \"$s/ai-fix/select-findings.sh\") | .refs[].kind | select(. != \"code\")] | unique | join(\",\")")"
   check "名前の一部が同じだけのファイル（gh-ai.sh と require-gh-ai.sh）を、混ぜない" "" \
     "$(map "$real" '[.nodes[] | select(.id == ".claude/scripts/gh-ai.sh") | .refs[] | select(.path == ".claude/settings.json")] | map(.text) | join(",")')"
+  refs() { # refs <部品> <名前が書かれているファイル> : 書かれている行の番号を出す
+    map "$real" "[.nodes[] | select(.id == \"$1\") | .refs[] | select(.path == \"$2\") | .line] | join(\",\")"
+  }
+  line_of() { grep -nF "$1" "$root/$2" | cut -d: -f1 | paste -sd, -; } # line_of <文字列> <ファイル>
+  t=$s/config-files/tests/test-config-files.sh
+  check ".claude/rules/ の名前が書かれた行を、docs/rules/ の同じ名前の文書に出さない" "/$(line_of .claude/rules/workflow.md $t)" \
+    "$(refs docs/rules/workflow.md $t)/$(refs .claude/rules/workflow.md $t)"
+  check "docs/rules/ の名前が書かれた行を、.claude/rules/ の同じ名前の文書に出さない" "/$(line_of ../rules/shell-script.md docs/map/README.md)" \
+    "$(refs .claude/rules/shell-script.md docs/map/README.md)/$(refs docs/rules/shell-script.md docs/map/README.md)"
+  check ".claude/rules/ の文書から、同じ名前の docs/rules/ の文書へ、矢印を引く" 使う "$(edge "$real" .claude/rules/shell-script.md docs/rules/shell-script.md)"
   check "すべてのワークフローを載せる" "$(cd "$root" && git ls-files "$w/*.yml" | wc -l)" "$(map "$real" '[.nodes[] | select(.region | startswith("wf-"))] | length')"
   check "ワークフローとシェルには、すべて説明がある" "" \
     "$(map "$real" '[.nodes[] | select((.region | startswith("wf-") or . == "scripts") and ((.summary // "") == "")) | .id] | join(",")')"

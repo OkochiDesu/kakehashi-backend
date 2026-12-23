@@ -357,12 +357,15 @@ else {
       panel.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   const fromUrl = () => { try { const id = decodeURIComponent(location.hash.slice(1)); return byId.has(id) ? id : null; } catch { return null; } };
-  addEventListener('popstate', () => { const id = fromUrl(); if (id && id !== current) select(id, true); });
+  const first = '.github/scripts/ai-implement/set-status.sh', initial = byId.has(first) ? first : data.nodes[0].id;
+  // URL に部品の名前がない履歴に戻ったときは、開いたときと同じ表示にする
+  addEventListener('popstate', () => { const id = fromUrl(); if (id) select(id, true); else { select(initial); panel.classList.remove('open'); } });
+  // 履歴を増やすと、「戻る」で前の部品に戻るまでの回数が増えるので、画面を動かすだけにする
+  document.querySelector('a[href="#parts"]').addEventListener('click', e => { e.preventDefault(); $('parts').scrollIntoView(); });
   $('find').addEventListener('input', e => showIndex(e.target.value.trim().toLowerCase()));
   addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('open'); });
   showIndex('');
-  const first = '.github/scripts/ai-implement/set-status.sh';
-  if (fromUrl()) select(fromUrl(), true); else select(byId.has(first) ? first : data.nodes[0].id);
+  if (fromUrl()) select(fromUrl(), true); else select(initial);
   new ResizeObserver(() => redraw()).observe(panel);
   $('made').textContent = `${data.date} の main（${data.commit.slice(0, 7)}）から自動で作りました。`;
 }
