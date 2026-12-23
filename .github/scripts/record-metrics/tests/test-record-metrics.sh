@@ -161,6 +161,10 @@ check "道具の時刻は細かいまま送り、なければ Claude が動き�
   "$(span '[.[2].startTimeUnixNano, .[2].endTimeUnixNano, .[3].startTimeUnixNano == .[1].startTimeUnixNano]')"
 check "失敗した道具が分かり、番号が重ならない" '["ERROR",5,true]' \
   "$(span '[(.[2].attributes[] | select(.key == "langfuse.observation.level").value.stringValue), (map(.spanId) | unique | length), (.[1].spanId as $id | all(.[2:4][]; .parentSpanId == $id and (.spanId | test("^[0-9a-f]{16}$"))))]')"
+tool_counts() { span "[.[] | select(.name == \"$1\").attributes[] | select(.key | test(\"metadata.tool\")).value.stringValue]"; }
+check "道具の回数を送り、道具の記録がない古い使用量では送らない" '["2","1","0"] []' "$(tool_counts ai-implement) $(tool_counts ai-fix)"
+jq '.usage[1].tools = []' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"
+send; check "道具を使わなかったときは、0回と送る" '["0","0","0"]' "$(tool_counts ai-fix)"
 first=$(span '.[0].traceId'); send; check "送り直しても、同じ番号になる" "$first" "$(span '.[0].traceId')"
 TRACE_CODE=401 send; check "トレースを受け付けられなければ、失敗し、点数を送らない" "1/なし" "$?/$([ -e "$work/scores.json" ] && echo あり || echo なし)"
 TRACE_RESPONSE='{"partialSuccess":{"rejectedSpans":"1"}}' send; check "一部だけ受け付けられたときも、失敗する" 1 "$?"

@@ -33,10 +33,12 @@ def tool_id($run; $n): $trace[12:21] + ($run | tostring | "000"[length:] + .) + 
                text("langfuse.observation.type"; "generation"),
                text("langfuse.observation.model.name"; .models[0] // "不明"),
                text("langfuse.observation.cost_details"; {total: .cost_usd} | tojson),
-               text("langfuse.observation.metadata.turns"; .turns),
-               text("langfuse.observation.metadata.tools"; $tools | length),
-               text("langfuse.observation.metadata.tool_errors"; [$tools[] | select(.status == "error")] | length),
-               text("langfuse.observation.metadata.tool_denials"; [$tools[] | select(.status == "denied")] | length)])},
+               text("langfuse.observation.metadata.turns"; .turns)]
+               # 道具の記録がない古い使用量では、0回と区別するため、回数を送らない
+               + (if .tools == null then [] else [
+                 text("langfuse.observation.metadata.tools"; $tools | length),
+                 text("langfuse.observation.metadata.tool_errors"; [$tools[] | select(.status == "error")] | length),
+                 text("langfuse.observation.metadata.tool_denials"; [$tools[] | select(.status == "denied")] | length)] end))},
             # 道具を1回使うごとに、1つの区間にする
             ($tools | to_entries[] | .key as $n | .value
               | (if .started_at then .started_at | nano else $start end) as $from
