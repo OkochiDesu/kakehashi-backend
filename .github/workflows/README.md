@@ -1,6 +1,6 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。15あります。
+GitHub Actions のワークフロー本体。16あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ GitHub Actions のワークフロー本体。15あります。
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
 | [codeql-issues.yml](codeql-issues.yml) | 毎日9時30分（日本時間） / 手動実行 | CodeQL のアラートごとに Issue を作り、アラートが閉じたら Issue も閉じる |
+| [record-metrics.yml](record-metrics.yml) | 毎日10時（日本時間） / 手動実行 | マージされた PR ごとに、人間の指摘の数や使用量を数え、`metrics` ブランチと Langfuse に記録する |
 | [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 | [project-map.yml](project-map.yml) | `main` への push / 手動実行 | 構成の地図（[docs/map](../../docs/map/README.md)）を作り直し、GitHub Pages に公開する |
@@ -26,6 +27,7 @@ GitHub Actions のワークフロー本体。15あります。
 - [AI レビュー（ai-review.yml）](../../docs/workflows/ai-review.md)
 - [自動修正（ai-fix.yml、review-submitted.yml）](../../docs/workflows/ai-fix.md)
 - [競合の解消（pr-conflict-scan.yml、ai-resolve-conflict.yml）](../../docs/workflows/conflict.md)
+- [評価の記録（record-metrics.yml）](../../docs/workflows/record-metrics.md)
 
 ## 起動できる人
 

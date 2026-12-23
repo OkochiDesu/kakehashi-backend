@@ -57,13 +57,16 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 
 ## Environment の作り方
 
-リポジトリの Settings > Environments で、次の3つを作ります。どれも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
+リポジトリの Settings > Environments で、次の4つを作ります。どれも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
 
 | Environment | シークレット | 使うジョブ |
 | --- | --- | --- |
 | `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かすジョブ（`ai-implement.yml` の `implement`、`ai-review.yml` の `review`、`ai-fix.yml` の `fix`、`ai-resolve-conflict.yml` の `resolve`） |
 | `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App `kakehashi-ai` の `.pem` の中身すべて） | push、PR の作成、返信をする、`ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` の `publish` |
 | `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY`（GitHub App `kakehashi-reviewer` の `.pem` の中身すべて） | PR に指摘を書く、`ai-review.yml` の `publish` |
+| `langfuse` | `LANGFUSE_SECRET_KEY`（Langfuse のプロジェクトの API キーのうち、`sk-lf-` で始まる秘密の鍵） | 評価の数字を送る、`record-metrics.yml` の `send` |
+
+`langfuse` には、変数（Environment variables）`LANGFUSE_PROJECT_ID` も登録します。Langfuse の画面の URL の `/project/` の後ろにある、プロジェクトの ID です。
 
 ほかに `github-pages` があります。Settings > Pages の「Source」を「GitHub Actions」にすると GitHub が作るもので、`project-map.yml` の `deploy` ジョブが使います。シークレットは登録しません。
 

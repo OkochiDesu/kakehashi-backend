@@ -27,7 +27,7 @@
 #     3. JDK を入れる                         … actions/setup-toolchain/action.yml
 #     4. Claude が直す。Gradle のファイルがあれば、ビルドとテストの成功を確かめさせる
 #        別の Claude が変更を確かめる（1回）  … .claude/agents/goldfish-review.md
-#     5. 使用量と、許可されなかった操作を記録する
+#     5. 使用量と、許可されなかった操作を記録する。使用量は、評価の記録のためにファイルでも残す（record-metrics.yml が集める）
 #     6. 変更内容と返信をファイルにまとめる
 #     7. 成果物にトークンが含まれていないか調べる
 #     8. publish ジョブに渡す
@@ -398,6 +398,33 @@ jobs:
           else
             cat "$denials" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      # 数字と決まった語だけを書く。実行の記録には Claude が読んだ内容も入っているので、そのままでは残さない
+      - name: 使用量を、評価の記録のためにファイルに書く
+        id: usage
+        if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          jq '(map(select(.type == "result")) | last) as $result | {
+            workflow: "ai-fix",
+            finished_at: (now | todate),
+            turns: ($result.num_turns | tonumber),
+            cost_usd: ($result.total_cost_usd | tonumber),
+            duration_ms: ($result.duration_ms | tonumber),
+            models: [$result.modelUsage // {} | keys[] | select(test("^claude-[a-z]+-[0-9]{1,2}(-[0-9]{1,8}){0,2}$"))]
+          }' "$EXECUTION_FILE" > "$RUNNER_TEMP/usage.json"
+
+      # 毎日の記録（record-metrics.yml）が、名前の番号で PR と結び付ける
+      - name: 使用量のファイルを残す
+        if: ${{ !cancelled() && steps.usage.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: usage-pr-${{ needs.select.outputs.pr }}
+          path: ${{ runner.temp }}/usage.json
+          retention-days: 30
 
       - name: 変更内容と返信をファイルにまとめる
         env:
