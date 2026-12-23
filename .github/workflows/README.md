@@ -16,7 +16,7 @@ GitHub Actions のワークフロー本体。17あります。
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
 | [codeql-issues.yml](codeql-issues.yml) | 毎日9時30分（日本時間） / 手動実行 | CodeQL のアラートごとに Issue を作り、アラートが閉じたら Issue も閉じる |
-| [record-metrics.yml](record-metrics.yml) | 毎日10時（日本時間） / 手動実行 | マージされた PR ごとに、人間の指摘の数や使用量を数え、`metrics` ブランチと Langfuse に記録する |
+| [record-metrics.yml](record-metrics.yml) | `main` への push / 毎日10時（日本時間） / 手動実行 | マージされた PR ごとに、人間の指摘の数や使用量を数え、`metrics` ブランチと Langfuse に記録する |
 | [review-accuracy.yml](review-accuracy.yml) | AI レビューの指示かモデルを変えるPR（案内だけ） / 手動実行 | 問題が分かっている過去の PR を AI にレビューさせ、見つけられた数を変える前と比べる |
 | [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |

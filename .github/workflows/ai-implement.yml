@@ -315,7 +315,7 @@ jobs:
           jq --rawfile transcript "$work/transcript.txt" '. + {transcript: $transcript}' "$RUNNER_TEMP/usage.json" > "$work/usage.json"
           mv "$work/usage.json" "$RUNNER_TEMP/usage.json"
 
-      # 毎日の記録（record-metrics.yml）が、名前の番号で PR と結び付ける
+      # 評価の記録（record-metrics.yml）が、名前の番号で PR と結び付ける
       - name: 使用量のファイルを残す
         if: ${{ !cancelled() && steps.usage.outcome == 'success' }}
         continue-on-error: true

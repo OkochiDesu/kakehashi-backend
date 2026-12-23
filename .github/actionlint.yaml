@@ -39,3 +39,7 @@ paths:
     ignore:
       # ai-implement.yml と同じ理由
       - 'unexpected key "queue" for "concurrency" section'
+  .github/workflows/record-metrics.yml:
+    ignore:
+      # ai-implement.yml と同じ理由
+      - 'unexpected key "queue" for "concurrency" section'

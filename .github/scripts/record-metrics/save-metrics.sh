@@ -7,7 +7,7 @@
 #
 # 全体の流れ
 #
-#   きっかけ: record-metrics.yml の save ジョブ。collect ジョブの成果物を受け取った後
+#   きっかけ: record-metrics.yml の save ジョブ。send ジョブが Langfuse に送り終え、collect ジョブの成果物を受け取った後
 #     1. metrics ブランチの中身を読む。ブランチがまだなければ、履歴のない新しいブランチとして始める
 #     2. 数えたファイルを足し、変わっていれば commit して push する
 #
