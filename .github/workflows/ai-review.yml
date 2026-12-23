@@ -301,6 +301,11 @@ jobs:
   publish:
     needs: [select, review]
     environment: ai-review
+    # 上の concurrency は、自動の実行（ブランチの名前）と手動の実行（PR の番号）で別の列になるので、同じ PR でも同時に動く。
+    # 下書きのレビューは、1つの PR に1つしか作れない。投稿が重なると失敗するので、PR ごとに1つずつ動かす。途中では止めない
+    concurrency:
+      group: ai-review-publish-${{ needs.select.outputs.pr }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # 書き込みは GitHub App のトークンで行うので、標準のトークンにはコードの読み取りだけを付ける
