@@ -290,8 +290,9 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          # kakehashi-reviewer の指摘でも動かす
-          allowed_bots: kakehashi-reviewer
+          # kakehashi-reviewer の指摘と、kakehashi-ai が push した版の CI の失敗でも動かす。
+          # CI の失敗では、始めた人が、その版を push した kakehashi-ai になる（#122）
+          allowed_bots: kakehashi-reviewer,kakehashi-ai
           # PR の作成者の kakehashi-ai[bot] は App なので、action は書き込みの権限を確かめられず、PR を信用できないものとして扱う。
           # そのままでは ./gradlew などのコマンドとファイルの書き換えが拒否され、指摘を直せない。
           # 信用してよい PR かは select ジョブが確かめている（fork ではなく、kakehashi-ai が作り、Claude に変えさせないファイルを変えない PR だけ）。

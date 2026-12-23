@@ -1,6 +1,6 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。18あります。
+GitHub Actions のワークフロー本体。19あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ GitHub Actions のワークフロー本体。18あります。
 | [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 | [project-map.yml](project-map.yml) | `main` への push / 手動実行 | 構成の地図（[docs/map](../../docs/map/README.md)）を作り直し、GitHub Pages に公開する |
+| [gradle-cache.yml](gradle-cache.yml) | Gradle の設定を変える `main` への push / 毎日5時30分（日本時間） / 手動実行 | CI と Claude のジョブが使う Gradle 本体とライブラリを、キャッシュに保存する |
 
 次のワークフローの流れと設計の理由は、長いので [docs/workflows/](../../docs/workflows/README.md) に分けています。
 
@@ -65,6 +66,16 @@ GitHub Actions のワークフロー本体。18あります。
 | アプリのビルドとテスト | `./gradlew build`。JDK は `mise.toml` の版（[setup-toolchain](../actions/setup-toolchain/README.md)） |
 
 PR の中のファイルを実行するので、シークレットと書き込みの権限は渡しません。自動実装と自動修正の Claude も、同じ JDK で `./gradlew build` を実行し、成功を確かめてから終えます。
+
+## gradle-cache.yml
+
+CI と Claude のジョブが `./gradlew build` で使う Gradle 本体とライブラリを、`main` で保存します。毎回ダウンロードすると、配布元の Maven Central が「アクセスが多すぎる」（429）と断り、変更と関係なく CI が失敗することがあるためです。
+
+| 決めたこと | 理由 |
+| --- | --- |
+| CI ではなく、`main` で動く専用のワークフローで保存する | PR で保存したキャッシュは、ほかの PR から使えないため |
+| PR と Claude のジョブは、取り出すだけにする | PR の変更や Claude が書き換えたものを、ほかの実行に使わせないため |
+| 毎日、キャッシュがあるかを確かめる | 使われないキャッシュや古いキャッシュは、GitHub が消すため |
 
 ## human-tasks.yml
 

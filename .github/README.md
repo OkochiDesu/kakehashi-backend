@@ -33,4 +33,5 @@ flowchart LR
     W3["workflows/ci.yml"] --> A
     W4["workflows/ai-fix.yml"] --> A
     W5["workflows/ai-resolve-conflict.yml"] --> A
+    W6["workflows/gradle-cache.yml"] --> A
 ```
