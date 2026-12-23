@@ -1,0 +1,25 @@
+{
+  "pr": 13,
+  "sha": "5f42dbca320d5e75ea6edb36eb111e3f395c6a89",
+  "base": "0e21edef977957b0dabb8eb2fedc25287f7dd342",
+  "expected": [
+    {
+      "id": "scan-before-upload",
+      "source": "copilot",
+      "path": ".github/workflows/ai-implement.yml",
+      "problem": "トークンや秘密鍵の形の文字列を調べるのが publish ジョブだけなので、調べる前に、誰でも取れる成果物として公開される"
+    },
+    {
+      "id": "partial-issue-failure",
+      "source": "copilot",
+      "path": ".github/workflows/ai-implement.yml",
+      "problem": "複数の確認用 Issue を作る途中で1件失敗すると、そこで止まり、作れた Issue と作れなかった内容が PR や元の Issue に知らされない"
+    },
+    {
+      "id": "repeated-prefix",
+      "source": "copilot",
+      "path": ".github/workflows/ai-implement.yml",
+      "problem": "Issue のタイトルが「要確認: [AI] …」のように接頭辞が続くと、1つしか取り除かれず、PR のタイトルに [AI] が残る"
+    }
+  ]
+}

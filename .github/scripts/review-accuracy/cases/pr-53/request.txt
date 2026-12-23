@@ -1,0 +1,38 @@
+# PR: main と競合した PR を、AI が作った PR では Claude が解消し、ほかの PR ではラベル「PR_競合あり」で知らせる
+
+## 見てほしい点
+
+- 決めたことは [ADR infra-0011](docs/adr/infra-0011-ai-resolve-conflict.md) にあります。きっかけ（main への push と PR の CI の開始）、取り込み方（merge）、知らせ方（新しいラベル「PR_競合あり」とコメント）、解消できなかったときは自動でやり直さないこと、の4つです。
+- Claude には書き込みをさせず、push の前に `apply-merge.sh` が次を確かめます（[apply-merge.sh](.github/scripts/ai-resolve-conflict/apply-merge.sh)）。
+  - 競合の印（`<<<<<<<` と `>>>>>>>`）を足していない
+  - 設定のファイルが main の版と同じ（main から来た変更だけで、Claude が書き換えていない）
+- `kakehashi-ai` には workflows の権限がないため、取り込む main に `.github/workflows/` の変更があると、push が拒否されるおそれがあります（未確認）。拒否されたら、ラベルとコメントで知らせます。
+
+## 目的
+
+PR が main と競合すると、マージできなくなります。人間が気づいて手元で解消するまで、軽い変更でも止まったままです。AI が作った PR は、人間がレビューする前に AI が解消し、AI に任せない PR はラベルで知らせます。
+
+## 変更内容
+
+- 新しいワークフロー [ai-resolve-conflict.yml](.github/workflows/ai-resolve-conflict.yml)（AI resolve conflicts）
+  - `scan`: 競合している PR を探します。AI が作り、設定を変えない PR を解消の対象にします。人間が作った PR と設定を変える PR には、ラベル「PR_競合あり」を付け、理由をコメントに書きます。競合がなくなった PR からは、ラベルを外します。Dependabot の PR には何もしません
+  - `resolve`（PR ごと）: main を取り込み、Claude が競合を解消します。権限は読み取りだけです
+  - `publish`（PR ごと）: 検査して、main を取り込むコミット（親が2つの merge のコミット）を push し、解消した内容をコメントに書きます。解消できなかったときは、ラベルと理由のコメントを付けます
+- ラベル「PR_競合あり」を [.github/labels.yml](.github/labels.yml) に足しました（マージすると `sync-labels.yml` が作ります）
+- `pr-ready`: main と競合している PR には「PR_確認待ち」を付けません。`AI resolve conflicts` の終了でも動くようにしました
+- 文書: README の「人間が行うこと」と「PR の状態」、ワークフローとスクリプトの README、docs/TODO.md（確かめることを追加。確認が済んだラベルの一覧の項目を削除）
+
+## 確認したこと
+
+- 新しい試験 [test-ai-resolve-conflict.sh](.github/scripts/ai-resolve-conflict/tests/test-ai-resolve-conflict.sh)（52件）が通りました。PR の選び方、GitHub が計算し終えるまで待つこと、push の内容（親とメッセージ）、push しない場面（印が残る、設定を書き換えた、トークンの形がある、新しい push があった、拒否された）を試しています
+- `test-pr-ready.sh` に競合の場面を3件足し、通りました
+- 手元で、すべての試験、actionlint、shellcheck が通りました
+
+## 注意点
+
+- GitHub 上の動きは未確認です。確かめることは docs/TODO.md に書きました。特に、取り込みの途中の状態で `claude-code-action` が正しく動くかは、実際に競合した PR で確かめる必要があります
+- 解消した push の後に、AI レビューがもう一度動き、自動のレビューの回数（2回まで）に数えます
+- main への push のたびと、PR の CI の開始のたびに動きます。競合がなければ、Claude は動かずに終わります
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+

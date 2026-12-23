@@ -1,0 +1,45 @@
+# PR: ci: マージされた PR の指摘の数や使用量を毎日数え、metrics ブランチと Langfuse に記録する
+
+## 見てほしい点
+
+- [infra-0021](https://github.com/OkochiDesu/kakehashi-backend/blob/ci/record-metrics/docs/adr/infra-0021-record-metrics.md): Claude の動きは Langfuse に送らず、別のジョブが GitHub から数えた数字だけを送ります。
+- [数え方の表](https://github.com/OkochiDesu/kakehashi-backend/blob/ci/record-metrics/docs/workflows/record-metrics.md#数え方): 自動マージの判断に使う数字です。「人間の指摘」は、AI がコミットを書いて返信したものだけを数えます。
+- 数字は `metrics` ブランチにも残ります。リポジトリが公開なので、PR ごとの時間と使用量も誰でも見られます。
+
+## マージ前に人間がすること
+
+GitHub の Settings → Environments で行います。
+
+- [ ] Environment `langfuse` を作り、「Deployment branches and tags」を `main` だけにする
+- [ ] `langfuse` の secret `LANGFUSE_SECRET_KEY` に、Langfuse の API キーのうち `sk-lf-` で始まる鍵を登録する
+- [ ] `langfuse` の variable `LANGFUSE_PROJECT_ID` に、Langfuse のプロジェクトの ID を登録する
+
+## 目的
+
+AI に任せる範囲を広げてよいかを、感覚ではなく数字で決められるようにします。
+
+## 変更内容
+
+| 変更 | 内容 |
+| --- | --- |
+| `record-metrics.yml`（新規） | 毎日10時（日本時間）と手動で動く。数えるジョブ、`metrics` ブランチに残すジョブ、Langfuse に送るジョブに分ける |
+| Claude を動かす4つのワークフロー | 使用量を、数字だけのファイルで30日残す |
+| 文書 | 数え方、Environment の登録、ADR を追加する |
+
+- Langfuse に送るのは、番号、数字、時刻、決まった語だけです。PR やコメントの文章、コードは送りません。
+- Langfuse の鍵を使えるのは送るジョブだけで、Claude が動くジョブには渡しません。
+
+## 確認したこと
+
+- 過去のマージ済みの PR 68件を、手元で実際に数えられました（読み取りだけ）。一部の PR は、返信とコミットを読んで数え方が合うことを確かめました。
+- 偽の GitHub と Langfuse を使う試験を追加し、既存の試験、actionlint、shellcheck、文書の検査と合わせてすべて成功しました。
+- 未確認: Langfuse への実際の送信、GitHub Actions 上での `metrics` ブランチの作成、使用量のファイルの作成。
+
+## 注意点
+
+- マージした後、手動で1回動かし、Langfuse の画面に出ることを確かめます。過去の PR も、`days` を `400` にするとまとめて記録できます。
+- これまでの PR には、使用量の記録がありません。
+- マージせずに閉じた PR は、まだ数えません。自動マージの基準に含めるかを #98 で確認中です。
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+

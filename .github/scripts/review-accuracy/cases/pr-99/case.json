@@ -1,0 +1,19 @@
+{
+  "pr": 99,
+  "sha": "f08ee389b67db2ee3fad492a9ce1fa79d3c3a3b2",
+  "base": "f2837bdb416fe7cfe2daebef26262ac17a1b56b6",
+  "expected": [
+    {
+      "id": "usage-lost",
+      "source": "ai-review",
+      "path": ".github/scripts/record-metrics/save-metrics.sh",
+      "problem": "使用量の成果物が一部だけ期限切れで消えた後に数え直すと、残っている分だけで上書きされ、記録済みの使用量が減る"
+    },
+    {
+      "id": "first-ci-rerun",
+      "source": "ai-review",
+      "path": ".github/scripts/record-metrics/summarize-pr.jq",
+      "problem": "失敗した最初の CI をやり直して成功させると、最初から成功したと数える"
+    }
+  ]
+}

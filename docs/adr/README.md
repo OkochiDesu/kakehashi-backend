@@ -29,6 +29,7 @@
 | [infra-0021](infra-0021-record-metrics.md) | AI の作業の評価は、Claude のジョブから切り離したジョブで、数字だけを Langfuse に送る | 置き換え |
 | [infra-0022](infra-0022-record-tool-usage.md) | AI の作業の評価では、数字に加えて Claude が使った道具と、暗号化して渡したやり取りの文章も、別のジョブから Langfuse に送る | 承認 |
 | [infra-0023](infra-0023-pr-impact.md) | 人間の確認が要るかどうかを、変えたファイルの種類と AI レビューの結果で判定し、ラベルで残す | 承認 |
+| [infra-0024](infra-0024-review-accuracy.md) | AI レビューの指示やモデルを変えるときは、答えの分かっている過去の PR をレビューさせて比べる | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 | [impl-0002](impl-0002-archunit.md) | コードの構造の規則を ArchUnit のテストで確かめる | 承認 |
 

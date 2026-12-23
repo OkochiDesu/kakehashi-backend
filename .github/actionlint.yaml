@@ -35,3 +35,7 @@ paths:
     ignore:
       # ai-implement.yml と同じ理由
       - 'unexpected key "queue" for "concurrency" section'
+  .github/workflows/review-accuracy.yml:
+    ignore:
+      # ai-implement.yml と同じ理由
+      - 'unexpected key "queue" for "concurrency" section'

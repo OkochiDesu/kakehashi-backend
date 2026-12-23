@@ -1,0 +1,13 @@
+{
+  "pr": 48,
+  "sha": "49c97e795cd6b2019d06be5a1c12c7ea6efa9625",
+  "base": "2db832766b60e6b986d3c7ff48b68cb6cb56ad17",
+  "expected": [
+    {
+      "id": "sync-other-branch",
+      "source": "ai-review",
+      "path": ".github/workflows/sync-labels.yml",
+      "problem": "手動の実行では main 以外のブランチも選べるので、古いブランチの一覧に合わせてラベルが消え、付いていた Issue と PR からも外れる"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "pr": 6,
+  "sha": "73161778208474e7c70deea7c1d18954ad7eea84",
+  "base": "aa641cf3f2456f8e47151aa02a02c48625b1760c",
+  "expected": [
+    {
+      "id": "token-any-host",
+      "source": "copilot",
+      "path": ".claude/scripts/gh-ai.sh",
+      "problem": "git の credential helper が認証先を確かめず、github.com 以外のホストにも GitHub App のトークンを渡す"
+    },
+    {
+      "id": "symlink-artifact",
+      "source": "copilot",
+      "path": ".github/workflows/ai-implement.yml",
+      "problem": "成果物の検査がシンボリックリンクの先を見ないので、トークンの入ったファイルへのリンクを置くと、検査を通って中身が公開される"
+    },
+    {
+      "id": "hook-bypass",
+      "source": "copilot",
+      "path": ".claude/hooks/require-gh-ai.sh",
+      "problem": "環境変数の代入、env、-R などが付いた gh の投稿コマンドを hook が見つけられず、人間のアカウントで投稿される"
+    },
+    {
+      "id": "ssh-push",
+      "source": "copilot",
+      "path": ".claude/scripts/gh-ai.sh",
+      "problem": "push 先が SSH の URL だと credential helper が使われず、人間の SSH 鍵の権限で push される"
+    }
+  ]
+}

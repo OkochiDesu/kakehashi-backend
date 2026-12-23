@@ -1,0 +1,29 @@
+# PR: refactor: .github/scripts の試験を、各フォルダの tests/ に移す
+
+## 目的
+
+`.github/scripts/` の各フォルダで、試験（`test-*.sh`）が、試す対象のスクリプトと同じ場所に並んでいる。ファイルの一覧を見ても、どれが試験か分かりにくい。
+
+## 変更内容
+
+- 4つの試験を、それぞれのフォルダの下の `tests/` に移す
+  - `ai-fix/tests/test-ai-fix.sh`、`ai-implement/tests/test-ai-implement.sh`、`ai-review/tests/test-ai-review.sh`、`ci/tests/test-ci.sh`
+- 移した試験の中の、試す対象のスクリプトやワークフローへのパスを、1つ上のフォルダから数えるように直す。先頭のコメントの「このフォルダのスクリプト」と「使い方」も直す
+- CI（`ci.yml`）が試験を探す場所を `.github/scripts/*/tests/test-*.sh` にする
+- 置き方の決まり（`.github/scripts/README.md`）を「同じフォルダの下の `tests/` に置く」に変え、ファイルの表と試し方のコマンドを直す。`.github/workflows/README.md` の CI の表も直す
+
+試験の中身は変えていない。
+
+## 確認したこと
+
+- 移した4つの試験と check-docs が、手元ですべて成功した
+- CI と同じ `git ls-files` で、移した4つの試験がすべて見つかった
+- actionlint は成功
+
+## 注意点
+
+- #37 と #38 も、試験のファイルか CI の同じ行を変えている。このPRは、2つのマージを待ってから `main` に合わせ直してマージする。#37 の hook の試験は、#37 の中で `.claude/hooks/tests/` に移してある
+- `.github/` を変える PR なので、AI だけではマージしない
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+

@@ -146,6 +146,21 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | [build-trace.jq](record-metrics/build-trace.jq)、[build-scores.jq](record-metrics/build-scores.jq) | `send-metrics.sh` | 数字と文章を、Langfuse が受け取る形に直す |
 | [test-record-metrics.sh](record-metrics/tests/test-record-metrics.sh) | なし（CI と手元で実行する） | 上のファイルと、使用量を残す4つのワークフローを試す |
 
+## review-accuracy/
+
+[review-accuracy.yml](../workflows/review-accuracy.yml) が使います。
+
+| ファイル | 呼び出すところ | 内容 |
+| --- | --- | --- |
+| [read-review-config.sh](review-accuracy/read-review-config.sh) | `notice`、`prepare`、`prepare-case.sh` | AI レビューの指示、モデル、上限を `ai-review.yml` から読み取る |
+| [select-target.sh](review-accuracy/select-target.sh) | `prepare` | 試す版と、問題の一覧を決める |
+| [prepare-case.sh](review-accuracy/prepare-case.sh) | `review`（Claude が動く前） | 過去の PR の当時の状態を作り、答えにつながるファイルを消す |
+| [record-score.sh](review-accuracy/record-score.sh) | `review`（Claude が動いた後） | 正解と照らし合わせる材料を作り、結果を点数のファイルにする |
+| [find-baseline.sh](review-accuracy/find-baseline.sh) | `report` | 比べる相手にする、前の結果を探す |
+| [report-results.sh](review-accuracy/report-results.sh) | `report` | 点数をまとめ、前の結果と並べた表を作る |
+| `cases/` | 上のファイル | 問題と正解。中身の説明は [docs/workflows/review-accuracy.md](../../docs/workflows/review-accuracy.md#問題) |
+| [test-review-accuracy.sh](review-accuracy/tests/test-review-accuracy.sh) | なし（CI と手元で実行する） | 上のファイルと、ワークフローを試す |
+
 ## codeql-issues/
 
 [codeql-issues.yml](../workflows/codeql-issues.yml) が使います。

@@ -1,0 +1,25 @@
+{
+  "pr": 24,
+  "sha": "6c315985cee84370e3e9107cc509a6bf8a3c7b45",
+  "base": "c3cf2c93b6e516dc2d2f37fc42f929240afec4c2",
+  "expected": [
+    {
+      "id": "label-overwrite",
+      "source": "copilot",
+      "path": ".github/scripts/ai-implement/set-status.sh",
+      "problem": "ラベルの一覧を読んでから全体を置き換えるので、その間に人間が付け外ししたラベルが、消えるか元に戻る"
+    },
+    {
+      "id": "same-issue-parallel",
+      "source": "copilot",
+      "path": ".github/workflows/ai-implement.yml",
+      "problem": "同じ Issue で実行のラベルを付け直すと、start から finish までが順番に動かず、前の実行の finish が、次の実行の「実行中」の状態を上書きする"
+    },
+    {
+      "id": "initial-label-race",
+      "source": "copilot",
+      "path": ".github/workflows/label-new-issue.yml",
+      "problem": "Issue を作った直後に人間が実行のラベルを付けると、初期のラベルを付ける処理と実装の開始が重なり、「作成中」のラベルも付いたままになる"
+    }
+  ]
+}
