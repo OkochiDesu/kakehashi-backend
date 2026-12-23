@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# record-metrics/ のスクリプトと、使用量を残す4つのワークフローを試す。
+#
+# 目的
+#   数え方が間違っていても、エラーは出ず、間違った数字をもとに AI に任せる範囲を決めてしまう。
+#   PR の文章が、外部のサービスや metrics ブランチに混ざっても気づきにくい。
+#
+# 全体の流れ
+#
+#   きっかけ: ci.yml の check ジョブ、または手元での実行
+#     1. 指摘、質問、CI、コミットを混ぜた PR を1つ作り、数えた結果を確かめる
+#     2. metrics ブランチへの記録と、Langfuse に送る内容を確かめる
+#     3. 4つのワークフローから使用量の式を取り出し、同じ形になることを確かめる
+#   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
+#
+# 使い方: bash .github/scripts/record-metrics/tests/test-record-metrics.sh
+#
+# 前提
+#   - 一時フォルダの中だけで動く。gh と curl は偽のコマンドに置き換え、GitHub にも Langfuse にも送らない
+set -u
+
+scripts=$(cd "$(dirname "$0")/.." && pwd)
+workflows=$(cd "$scripts/../../workflows" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export WORK="$work" GIT_CONFIG_GLOBAL=/dev/null GH_REPO=o/r GITHUB_REPOSITORY_OWNER=owner GITHUB_OUTPUT="$work/output" RUNNER_TEMP="$work"
+failures=0
+
+check() { # check <説明> <期待> <実際>
+  if [ "$2" = "$3" ]; then echo "OK  $1"; else echo "NG  $1（期待: $2、実際: $3）"; failures=$((failures + 1)); fi
+}
+
+mkdir -p "$work/bin"
+cat > "$work/bin/gh" <<'GH'
+#!/usr/bin/env bash
+case "$*" in
+  "api graphql"*) echo "$*" > "$WORK/search"; jq -c '{data: {search: {nodes: .}}}' "$WORK/prs.json" ;;
+  *"/ci.yml/runs?"*) cat "$WORK/ci.json" ;;
+  *"/artifacts?name=usage-pr-7&"*) echo 71 ;;
+  *"/artifacts?name=usage-issue-5&"*) echo 51 ;;
+  *"/artifacts?name="*) ;;
+  *"/artifacts/71/zip") cat "$WORK/71.zip" ;;
+  *"/artifacts/51/zip") cat "$WORK/51.zip" ;;
+  *) echo "想定していない gh: $*" >&2; exit 1 ;;
+esac
+GH
+# zip を作るコマンドはないことがあるので、unzip を偽物にし、中身をそのまま出す
+printf '#!/usr/bin/env bash\ncat "$2"\n' > "$work/bin/unzip"
+cat > "$work/bin/curl" <<'CURL'
+#!/usr/bin/env bash
+echo "$*" >> "$WORK/curl-args"
+while [ $# -gt 1 ]; do
+  case "$1" in
+    -o) out="$2" ;;
+    -H) cp "${2#@}" "$WORK/headers" ;;
+    --data-binary) data="${2#@}" ;;
+  esac
+  shift
+done
+case "$1" in
+  */otel/v1/traces) cp "$data" "$WORK/trace.json"; echo "${TRACE_RESPONSE:-{\}}" > "$out"; printf '%s' "${TRACE_CODE:-200}" ;;
+  */scores) cp "$data" "$WORK/scores.json"; echo '{}' > "$out"; printf '%s' "${SCORE_CODE:-202}" ;;
+esac
+CURL
+chmod +x "$work/bin/"*
+export PATH="$work/bin:$PATH"
+
+git init -q --bare "$work/origin.git"
+git init -q -b main "$work/repo"
+cd "$work/repo" || exit 1
+git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+git remote add origin "$work/origin.git"
+git push -q origin main
+
+echo "--- 数える"
+usage() { # usage <ワークフロー> <終わった時刻> <額>
+  jq -n --arg w "$1" --arg at "$2" --argjson cost "$3" '{workflow: $w, finished_at: $at, turns: 9, cost_usd: $cost, duration_ms: 60500, models: ["claude-opus-5-6"]}'
+}
+usage ai-implement 2026-01-01T01:00:00Z 1.5 > "$work/51.zip"
+usage ai-fix 2026-01-01T03:00:00Z 0.25 > "$work/71.zip"
+jq -n '
+  def c($who; $body): {author: {login: $who}, body: $body};
+  def thread: {comments: {nodes: .}};
+  def commit($who; $message; $parents): {commit: {message: $message, parents: {totalCount: $parents}, author: {name: $who, user: {login: $who}}}};
+  [{number: 7, createdAt: "2026-01-01T02:00:00Z", mergedAt: "2026-01-01T04:30:00Z", headRefName: "ai/issue-5-1", author: {login: "kakehashi-ai"},
+    closingIssuesReferences: {nodes: [{number: 5, createdAt: "2026-01-01T00:00:00Z"}]},
+    commits: {nodes: [commit("kakehashi-ai[bot]"; "feat: 最初"; 1), commit("kakehashi-ai[bot]"; "fix: 自動修正"; 1),
+      commit("kakehashi-ai[bot]"; "Merge main"; 2), commit("kakehashi-ai[bot]"; "docs: 手元\n\nCo-Authored-By: Claude Opus"; 1), commit("owner"; "docs: 人間"; 1)]},
+    reviews: {nodes: [
+      c("owner"; "本文の指摘") + {databaseId: 11, state: "COMMENTED"}, c("owner"; "よいです") + {databaseId: 12, state: "APPROVED"},
+      c("owner"; "") + {databaseId: 13, state: "COMMENTED"}]},
+    comments: {nodes: [
+      c("owner"; "これは何?") + {databaseId: 21},
+      c("kakehashi-ai"; "[レビューの本文](#x)への返信です。\n\n**対応しました**（abc1234）。\n\n<!-- ai-fix:review-11 -->") + {databaseId: 22},
+      c("kakehashi-ai"; "[コメント](#x)への返信です。\n\n**ファイルの変更はありません。**\n\n前に直しています（abc1234）。\n\n<!-- ai-fix:comment-21 -->") + {databaseId: 23},
+      c("owner"; "Claude Code からの返信です。説明") + {databaseId: 24}, c("other"; "通りすがり") + {databaseId: 25}]},
+    reviewThreads: {nodes: [
+      ([c("owner"; "秘密の文章 直して"), c("kakehashi-ai"; "ご指摘のとおりです。変えました（def5678）。")] | thread),
+      ([c("owner"; "決めて"), c("kakehashi-ai"; "**確認させてください。** 案1（abc1234）か案2")] | thread),
+      ([c("kakehashi-reviewer"; "AI の指摘"), c("kakehashi-ai"; "**対応しました**（abc1234）。")] | thread),
+      ([c("kakehashi-reviewer"; "AI の指摘2"), c("kakehashi-ai"; "対応しました（abc1234）。"), c("owner"; "ありがとう")] | thread)]}}]
+  | . + [.[0] | .number = 8 | .headRefName = "docs/x" | .closingIssuesReferences.nodes = [] | (.commits, .reviews, .comments, .reviewThreads).nodes = []]' > "$work/prs.json"
+# 中止した実行と、PR を作る前の実行は数えない
+echo '{"workflow_runs":[{"created_at":"2026-01-01T02:09:00Z","conclusion":"success"},{"created_at":"2026-01-01T02:05:00Z","conclusion":"failure"},
+  {"created_at":"2026-01-01T02:01:00Z","conclusion":"cancelled"},{"created_at":"2025-12-01T00:00:00Z","conclusion":"success"}]}' > "$work/ci.json"
+collect() { rm -rf "$work/out"; DAYS="${1:-3}" RESEND="${2:-false}" OUT="$work/out" bash "$scripts/collect-metrics.sh" > "$work/log" 2>&1; }
+value() { jq -c "$1" "$work/out/7.json"; }
+collect; check "マージされた PR を数える" "0/count=2" "$?/$(tail -n 1 "$GITHUB_OUTPUT")"
+check "AI の PR だけを、マージした日で探す" "author:app/kakehashi-ai merged:>=$(date -u -d '3 days ago' +%F)" "$(grep -oE 'author:.*merged:>=[0-9-]+' "$work/search")"
+check "人間の指摘は、AI がコミットを書いて返信したものだけを数える" 2 "$(value .human_findings)"
+check "変えなかったもの、確認を求めたもの、AI の指摘への感想は、質問に数える" 3 "$(value .human_questions)"
+check "AI レビューの指摘を数える" 2 "$(value .ai_findings)"
+check "最初に終わった CI の結果を使う" false "$(value .first_ci_passed)"
+check "自動修正の push は、取り込みと手元のコミットを除いて数える" 1 "$(value .fix_pushes)"
+check "AI が確認を求めた回数を数える" 1 "$(value .ai_questions)"
+check "人間のコミットと、自動実装の PR を手元で直したコミットを数える" 2 "$(value .manual_commits)"
+check "自動実装は、Issue の登録からの時間を出す" '["auto",5,4.5]' "$(value '[.made_by, .issue, .hours]')"
+check "Issue と PR の使用量を合わせる" '["ai-implement","ai-fix",1.75]' "$(value '[.usage[].workflow, .cost_usd]')"
+check "手元の PR は、作成からの時間を出し、使用量がなければ空にする" '["local",null,2.5,null]' "$(jq -c '[.made_by, .issue, .hours, .cost_usd]' "$work/out/8.json")"
+check "文章を書かない" 0 "$(grep -cE '秘密の文章|自動修正|本文の指摘' "$work/out/7.json")"
+collect x; check "日数が数字でなければ止める" 1 "$?"
+
+echo "--- metrics ブランチに残す"
+save() { bash "$scripts/save-metrics.sh" "$work/out" > "$work/log" 2>&1; }
+saved() { git -C "$work/origin.git" show "metrics:prs/$1.json" | jq -c "$2"; }
+collect; save; check "ブランチがなければ作る" "0/1/prs/7.json prs/8.json" "$?/$(git -C "$work/origin.git" rev-list --count metrics)/$(git -C "$work/origin.git" ls-tree -r --name-only metrics | paste -sd' ')"
+collect; check "記録済みの PR は数えない" count=0 "$(tail -n 1 "$GITHUB_OUTPUT")"
+collect 3 true; save; check "変わっていなければ、コミットを増やさない" "0/1" "$?/$(git -C "$work/origin.git" rev-list --count metrics)"
+jq '.usage = [] | .cost_usd = null | .human_findings = 9' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"; rm "$work/out/8.json"
+save; check "使用量が消えた後に数え直しても、前の使用量とほかの PR を残す" "9 1.75 2 local" "$(saved 7 .human_findings) $(saved 7 .cost_usd) $(git -C "$work/origin.git" rev-list --count metrics) $(saved 8 .made_by | tr -d '"')"
+check "作業フォルダと main には触らない" "/1" "$(git status --short)/$(git -C "$work/origin.git" rev-list --count main)"
+touch "$work/out/x.json"; save; check "番号ではないファイルがあれば止める" 1 "$?"
+
+echo "--- Langfuse に送る"
+collect 3 true; rm "$work/out/8.json"
+export LANGFUSE_BASE_URL=https://example.invalid LANGFUSE_PROJECT_ID=p1 LANGFUSE_SECRET_KEY=sk-lf-test
+send() { rm -f "$work/scores.json"; bash "$scripts/send-metrics.sh" "$work/out" > "$work/log" 2>&1; }
+span() { jq -c ".resourceSpans[0].scopeSpans[0].spans | $1" "$work/trace.json"; }
+send; check "トレースと点数を送る" 0 "$?"
+check "全体の区間の中に、Claude が動いた分を並べる" '["依頼からマージまで","ai-implement","ai-fix"]' "$(span 'map(.name)')"
+check "番号の長さを OpenTelemetry に合わせ、親をつなぐ" '[true,true,true]' "$(span '. as $s | [all(.[]; .traceId | test("^[0-9a-f]{32}$")), (map(.spanId) | all(.[]; test("^[0-9a-f]{16}$")) and (unique | length) == 3), all($s[1:][]; .parentSpanId == $s[0].spanId)]')"
+check "使用量の額を送る" '"{\"total\":1.5}"' "$(span '.[1].attributes[] | select(.key == "langfuse.observation.cost_details").value.stringValue')"
+check "点数の種類を分け、マージの時刻を付ける" '[2,"NUMERIC",0,"BOOLEAN","2026-01-01T04:30:00Z"]' \
+  "$(jq -c '(map({key: .name, value: .}) | from_entries) as $s | [$s.human_findings.value, $s.human_findings.dataType, $s.first_ci_passed.value, $s.first_ci_passed.dataType, $s.hours.timestamp]' "$work/scores.json")"
+check "鍵をコマンドの引数に書かず、ヘッダーで渡す" "0/1" "$(grep -c sk-lf-test "$work/curl-args")/$(grep -c '^Authorization: Bearer sk-lf-test$' "$work/headers")"
+first=$(span '.[0].traceId'); send; check "送り直しても、同じ番号になる" "$first" "$(span '.[0].traceId')"
+TRACE_CODE=401 send; check "トレースを受け付けられなければ、失敗し、点数を送らない" "1/なし" "$?/$([ -e "$work/scores.json" ] && echo あり || echo なし)"
+TRACE_RESPONSE='{"partialSuccess":{"rejectedSpans":"1"}}' send; check "一部だけ受け付けられたときも、失敗する" 1 "$?"
+SCORE_CODE=207 send; check "点数の一部だけ受け付けられたときも、失敗する" 1 "$?"
+LANGFUSE_SECRET_KEY="" send; check "鍵がなければ、登録する場所を知らせて失敗する" "1/1" "$?/$(grep -c 'Environment「langfuse」' "$work/log")"
+
+echo "--- 4つのワークフローの使用量"
+echo '[{"type":"assistant"},{"type":"result","num_turns":3,"total_cost_usd":0.5,"duration_ms":1000,"result":"秘密","modelUsage":{"claude-opus-5-6":{},"sk-ant-x":{}}}]' > "$work/execution.json"
+for name in ai-implement ai-review ai-fix ai-resolve-conflict; do
+  awk '/- name: 使用量を、評価の記録のためにファイルに書く/ { step=1 } step && /run: \|/ { run=1; next } run && NF && !/^          / { exit } run { sub(/^          /, ""); print }' \
+    "$workflows/$name.yml" > "$work/usage.sh"
+  EXECUTION_FILE="$work/execution.json" bash -eo pipefail "$work/usage.sh"
+  check "$name は、数字と決まった語だけを書く" "[\"$name\",3,0.5,1000,[\"claude-opus-5-6\"],6]" "$(jq -c '[.workflow, .turns, .cost_usd, .duration_ms, .models, length]' "$work/usage.json")"
+  check "$name は、集める側が探す名前で残す" 1 "$(grep -cE '^          name: usage-(pr|issue)-\$\{\{' "$workflows/$name.yml")"
+done
+
+if [ "$failures" -gt 0 ]; then
+  echo "${failures} 件が期待と違います"
+  exit 1
+fi
+echo "すべて期待どおりです"

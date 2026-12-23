@@ -1,0 +1,134 @@
+# マージされた PR ごとに、AI の作業の評価に使う数字を毎日数え、metrics ブランチと Langfuse に記録する。
+#
+# 目的
+#   AI に任せる範囲を広げてよいかを、感覚で決めると、悪くなっても気づけない。
+#   人間の指摘の数、最初の CI の成否、やり直しの回数、時間と使用量を同じ数え方で残し、数字で判断できるようにする。
+#
+# 全体の流れ（図と設計の理由は docs/workflows/record-metrics.md）
+#
+#   きっかけ: 毎日 10時（日本時間）。または手動の実行
+#     │
+#   [collect]  PR を集めて数える。Claude は動かさない。権限は読み取りだけ
+#     1. リポジトリを取得する
+#     2. まだ記録していない PR を1件ずつ数え、ファイルにする … scripts/record-metrics/collect-metrics.sh
+#     │ PR ごとの数字のファイル。1件もなければ、次の2つは動かない
+#   次の2つは同時に動く
+#   [save]     metrics ブランチに残す。権限はリポジトリへの書き込み
+#     1. 数字のファイルを足して push する                … scripts/record-metrics/save-metrics.sh
+#   [send]     Langfuse に送る。Langfuse の鍵を使えるのは、このジョブだけ
+#     1. トレースと点数にして送る                        … scripts/record-metrics/send-metrics.sh
+#
+# 前提
+#   - main からしか使えない Environment「langfuse」に、鍵とプロジェクトの ID を登録する（手順は docs/notes/github-actions.md）
+#   - send だけが失敗したときは、実行ログの「Re-run failed jobs」でやり直す。次の日の実行は、save が記録した PR を数えない
+#   - 公開のリポジトリで60日間 push がないと、GitHub が毎日の実行を止める。そのときは Actions の画面で有効にし直す
+
+name: Daily - Record metrics
+
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "何日前までにマージされた PR を数えるか"
+        type: number
+        default: 3
+      resend:
+        description: "記録済みの PR も数え直し、Langfuse にも送り直す"
+        type: boolean
+        default: false
+
+# 権限はジョブごとに、必要な分だけ付ける
+permissions: {}
+
+# metrics ブランチへの push が重ならないように、1つずつ動かす
+concurrency:
+  group: record-metrics
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      count: ${{ steps.collect.outputs.count }}
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: マージされた PR を数える
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # 1日動かない日があっても抜けないように、3日分を見る
+          DAYS: ${{ inputs.days || 3 }}
+          RESEND: ${{ inputs.resend || false }}
+          OUT: ${{ runner.temp }}/metrics
+        run: bash .github/scripts/record-metrics/collect-metrics.sh
+
+      - name: 数字のファイルを次のジョブに渡す
+        if: steps.collect.outputs.count != '0'
+        uses: actions/upload-artifact@v7
+        with:
+          name: metrics
+          path: ${{ runner.temp }}/metrics
+          if-no-files-found: error
+          retention-days: 7
+
+  save:
+    needs: collect
+    if: needs.collect.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # push するので、認証を残す。このジョブでは、main のスクリプトだけを動かす
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+
+      - name: 数字のファイルを受け取る
+        uses: actions/download-artifact@v8
+        with:
+          name: metrics
+          path: ${{ runner.temp }}/metrics
+
+      - name: metrics ブランチに残す
+        run: bash .github/scripts/record-metrics/save-metrics.sh "$RUNNER_TEMP/metrics"
+
+  send:
+    needs: collect
+    if: needs.collect.outputs.count != '0'
+    environment: langfuse
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 数字のファイルを受け取る
+        uses: actions/download-artifact@v8
+        with:
+          name: metrics
+          path: ${{ runner.temp }}/metrics
+
+      - name: Langfuse に送る
+        env:
+          LANGFUSE_BASE_URL: https://jp.cloud.langfuse.com
+          LANGFUSE_PROJECT_ID: ${{ vars.LANGFUSE_PROJECT_ID }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          GH_REPO: ${{ github.repository }}
+        run: bash .github/scripts/record-metrics/send-metrics.sh "$RUNNER_TEMP/metrics"

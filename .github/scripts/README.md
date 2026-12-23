@@ -123,6 +123,19 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | [report-failures.sh](report-failures/report-failures.sh) | `main` で失敗したワークフローを調べ、ワークフローごとに Issue を作る |
 | [test-report-failures.sh](report-failures/tests/test-report-failures.sh) | 上のスクリプトを試す |
 
+## record-metrics/
+
+[record-metrics.yml](../workflows/record-metrics.yml) が使います。
+
+| ファイル | 呼び出すところ | 内容 |
+| --- | --- | --- |
+| [collect-metrics.sh](record-metrics/collect-metrics.sh) | `collect` | マージされた PR を集め、1件ずつ数える |
+| [summarize-pr.jq](record-metrics/summarize-pr.jq) | `collect-metrics.sh` | PR の1件を、評価に使う数字にまとめる |
+| [save-metrics.sh](record-metrics/save-metrics.sh) | `save` | 数字を `metrics` ブランチに残す |
+| [send-metrics.sh](record-metrics/send-metrics.sh) | `send` | 数字を Langfuse に送る |
+| [build-trace.jq](record-metrics/build-trace.jq)、[build-scores.jq](record-metrics/build-scores.jq) | `send-metrics.sh` | 数字を、Langfuse が受け取る形に直す |
+| [test-record-metrics.sh](record-metrics/tests/test-record-metrics.sh) | なし（CI と手元で実行する） | 上のファイルと、使用量を残す4つのワークフローを試す |
+
 ## codeql-issues/
 
 [codeql-issues.yml](../workflows/codeql-issues.yml) が使います。
