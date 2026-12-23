@@ -139,19 +139,20 @@ jobs:
           PR_NUMBER: ${{ inputs.pr_number }}
         run: bash .github/scripts/review-accuracy/select-target.sh
 
-      - name: 試す版を target/ に取得する
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ steps.target.outputs.sha }}
-          path: target
-          persist-credentials: false
-
-      # 今の main と違う指示で測った古い結果を、比べる相手にしないため
+      # 今の main と違う指示で測った古い結果を、比べる相手にしないため。
+      # PR の中のコードを動かすおそれをなくすため、PR 全体は取得せず、読む2つのファイルだけを取る
       - name: AI レビューの設定の値を、試す版と main で計算する
         id: config
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
+          for file in .github/workflows/ai-review.yml .claude/skills/tech-writing/SKILL.md; do
+            mkdir -p "$RUNNER_TEMP/files/$(dirname "$file")"
+            gh api -H "Accept: application/vnd.github.raw" "repos/${GITHUB_REPOSITORY}/contents/${file}?ref=${TARGET_SHA}" > "$RUNNER_TEMP/files/$file"
+          done
           read_config=.github/scripts/review-accuracy/read-review-config.sh
-          bash "$read_config" target "$RUNNER_TEMP/target"
+          bash "$read_config" "$RUNNER_TEMP/files" "$RUNNER_TEMP/target"
           bash "$read_config" . "$RUNNER_TEMP/main"
           echo "target=$(cat "$RUNNER_TEMP/target/id")" >> "$GITHUB_OUTPUT"
           echo "main=$(cat "$RUNNER_TEMP/main/id")" >> "$GITHUB_OUTPUT"
