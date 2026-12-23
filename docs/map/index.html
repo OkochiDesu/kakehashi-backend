@@ -84,7 +84,7 @@ h2 { font-size: 24px; line-height: 1.35; }
 dt { color: var(--soft); }
 .impact { margin-top: 16px; font-weight: 700; }
 
-/* つながりの図。左から、きっかけ、呼び出し元、選んだ部品、使うもの */
+/* つながりの図。左から、きっかけ、呼び出し元、選んだ部品、使っているもの */
 #deps { position: relative; display: flex; gap: 36px; margin-top: 6px; padding: 16px; border-radius: 6px; background: var(--ground); overflow-x: auto; }
 #deps svg { position: absolute; left: 0; top: 0; pointer-events: none; }
 #deps path { fill: none; stroke: var(--soft); stroke-width: 1.5; opacity: .6; }
@@ -138,8 +138,8 @@ footer { padding: 20px 16px 40px; color: var(--soft); font-size: 13px; text-alig
 <body>
 <header>
   <h1>kakehashi-backend の地図</h1>
-  <p class="lead">人間が頼み、GitHub の自動処理と Claude が作業を進め、最後に人間が確かめてマージします。</p>
-  <p class="lead">部品を直すときは、<a href="#parts">部品のつながり</a>で、どこから呼ばれているかを確かめられます。</p>
+  <p class="lead">人間が作業を依頼すると、GitHub の自動処理と Claude が実装とレビューを進めます。最後に人間が確認してマージします。</p>
+  <p class="lead">部品を直すときは、<a href="#parts">部品のつながり</a>で、どこから呼ばれているかを確認できます。</p>
 </header>
 <main>
   <section id="flow" aria-label="仕事の流れ">
@@ -210,11 +210,11 @@ else {
 
   // 2. 部品の一覧。決まった並びにない区画の中のグループも、後ろに並べる
   const regions = {
-    app: 'アプリケーション', 'wf-ai': 'Claude が動くワークフロー', github: 'GitHub の設定ときっかけ', 'wf-check': 'PR を検査するワークフロー',
-    'wf-state': '状態をそろえる・知らせるワークフロー', scripts: 'ワークフローが呼ぶシェル', claude: 'Claude Code の設定', env: '開発環境', docs: '文書'
+    app: 'アプリケーション', 'wf-ai': 'Claude が動くワークフロー', github: 'GitHub の設定とイベント', 'wf-check': 'PR を検査するワークフロー',
+    'wf-state': '状態の更新・通知・記録のワークフロー', scripts: 'ワークフローが呼ぶスクリプト', claude: 'Claude Code の設定', env: '開発環境', docs: '文書'
   };
-  const groups = { github: ['人間', 'きっかけ', '守り', '鍵と名前', 'ひな形と一覧'], claude: ['動く場所', '決まり', '道具'],
-    app: ['設計', ...data.layers, '動くもの', '確かめるもの', '組み立て'] };
+  const groups = { github: ['人間', 'イベント', '保護と検査', '鍵・変数・bot', 'テンプレートと定義'], claude: ['実行場所', 'ルールと設定', 'スキル・hook など'],
+    app: ['設計', ...data.layers, 'アプリ本体', 'テスト', 'ビルド'] };
   const parts = new Map(); let current = null;
   function list(nodes, detail) {
     return add(el('ul'), ...nodes.map(n => {
@@ -282,7 +282,7 @@ else {
     const sort = (keys, near, other) => { const rank = k => { const at = wires.filter(w => w[near] === k).map(w => columns.flatMap(c => c.keys).indexOf(w[other])).filter(i => i >= 0); return at.reduce((a, b) => a + b, 0) / (at.length || 1); }; return keys.map(k => [rank(k), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); };
     for (let n = 1, k; (k = level(before, n)).length; n++) columns.unshift({ title: n === 1 ? '呼び出し元' : 'その呼び出し元', keys: sort(k, 'a', 'b') });
     if (start.size) columns.unshift({ title: 'きっかけ', keys: sort([...start].map(k => 'start ' + k), 'a', 'b') });
-    for (let n = 1, k; (k = level(after, n)).length; n++) columns.push({ title: n === 1 ? '使うもの、動かすもの' : 'その先で使うもの', keys: sort(k, 'b', 'a') });
+    for (let n = 1, k; (k = level(after, n)).length; n++) columns.push({ title: n === 1 ? '使っているもの' : 'その先で使っているもの', keys: sort(k, 'b', 'a') });
     return { columns, wires, flows: [...before.keys()].filter(isFlow) };
   }
   let redraw = () => {};
@@ -326,13 +326,13 @@ else {
     const refs = n.refs || [], from = new Set(callers.map(e => byId.get(e.from).path)), own = n.tests || [];
     const tested = [...new Set([...own, ...refs.filter(r => r.kind === 'test').map(r => r.path)])];
     const others = refs.filter(r => r.kind !== 'test' && !(r.kind === 'code' && from.has(r.path)));
-    const left = add(el('div'), ...uses(isFlow(n.id) ? 'これを動かすもの' : '呼び出している場所', callers, 'from'),
-      ...section('一緒に確かめる試験', tested.map(t => add(el('li'), file(t, t.split('/').pop()), own.includes(t) ? '' : el('span', 'note', '（名前が出てくる）')))));
+    const left = add(el('div'), ...uses(isFlow(n.id) ? '起動のきっかけ' : '呼び出している場所', callers, 'from'),
+      ...section('関連するテスト', tested.map(t => add(el('li'), file(t, t.split('/').pop()), own.includes(t) ? '' : el('span', 'note', '（名前が出てくる）')))));
     if (others.length) {
       const more = add(el('details'), el('summary', '', `${others.length}行を見る`), ...others.map(quote)); more.open = others.length <= 6;
       add(left, el('h3', '', 'ほかに名前が書かれている場所'), el('p', 'note', 'コメントや文書です。「変えるときは一緒に直す」と書いてあることがあります。'), more);
     }
-    const right = add(el('div'), ...uses('これが使うもの、動かすもの', outOf(n.id), 'to'));
+    const right = add(el('div'), ...uses('使っているもの', outOf(n.id), 'to'));
     if (n.facts?.length) add(right, add(el('dl'), ...n.facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', v)])));
     for (const s of n.sections || []) {
       const box = el('div', s.title === '目的' ? '' : 'steps');

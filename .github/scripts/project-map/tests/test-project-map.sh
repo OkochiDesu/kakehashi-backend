@@ -60,9 +60,9 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   check "このリポジトリの地図を作れる" 0 0
   w=.github/workflows s=.github/scripts
   check "ワークフローから、呼び出すシェルへ、ジョブの名前付きで矢印を引く" select "$(edge "$real" $w/ai-fix.yml $s/ai-fix/select-findings.sh)"
-  check "workflow_run を、ワークフローの間の矢印にする" "動いたことを知らせる" "$(edge "$real" $w/ci.yml $w/ai-review.yml)"
-  check "repository_dispatch を、ワークフローの間の矢印にする" "頼む" "$(edge "$real" $w/pr-conflict-scan.yml $w/ai-resolve-conflict.yml)"
-  check "マージに必須の検査へ、main の保護から矢印を引く" "成功を求める" "$(edge "$real" main-rule $w/ci.yml)"
+  check "workflow_run を、ワークフローの間の矢印にする" "実行後に起動" "$(edge "$real" $w/ci.yml $w/ai-review.yml)"
+  check "repository_dispatch を、ワークフローの間の矢印にする" "依頼" "$(edge "$real" $w/pr-conflict-scan.yml $w/ai-resolve-conflict.yml)"
+  check "マージに必須の検査へ、main の保護から矢印を引く" "成功が必須" "$(edge "$real" main-rule $w/ci.yml)"
   check "同じフォルダのシェルを、名前だけで呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/ai-implement/confirm-start.sh $s/ai-implement/set-status.sh)"
   check "ほかのフォルダのシェルを呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/codeql-issues/sync-issues.sh $s/ai-implement/set-status.sh)"
   check "sh ではない道具（awk、jq）にも、矢印を引く" "使う 使う" "$(edge "$real" .claude/hooks/require-gh-ai.sh .claude/hooks/strip-text.awk) $(edge "$real" $s/project-map/build-map.sh $s/project-map/collect.jq)"
