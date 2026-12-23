@@ -19,4 +19,13 @@ class HealthEndpointTests(
             jsonPath("$.status") { value("UP") }
         }
     }
+
+    @Test
+    fun healthDoesNotExposeInternalInformation() {
+        mockMvc.get("/actuator/health").andExpect {
+            status { isOk() }
+            jsonPath("$.components") { doesNotHaveJsonPath() }
+            jsonPath("$.details") { doesNotHaveJsonPath() }
+        }
+    }
 }
