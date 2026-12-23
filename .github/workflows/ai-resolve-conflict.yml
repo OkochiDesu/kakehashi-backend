@@ -271,7 +271,8 @@ jobs:
           # shellcheck disable=SC2016 # ` は、ファイル名を囲む文字
           extra=$(grep -vxF -f "$RUNNER_TEMP/conflicts.txt" "$RUNNER_TEMP/edited-config.txt" | sed 's/.*/`&`/' | paste -sd, | sed 's/,/、/g' || true)
           if [ -n "$extra" ]; then
-            RESULT=$(jq -nc --arg files "$extra" '{resolved: false, summary: "競合していない設定のファイル（\($files)）も書き換えたため、push しませんでした。"}')
+            # Claude が解消できないと答えていれば、その理由を残して、後ろに足す
+            RESULT=$(jq -c --arg files "$extra" '{resolved: false, summary: ((if .resolved then "" else .summary + "\n\n" end) + "競合していない設定のファイル（\($files)）も書き換えたため、push しませんでした。")}' <<< "$RESULT")
           fi
           printf '%s\n' "$RESULT" > "$out/result.json"
           cp "$RUNNER_TEMP/conflicts.txt" "$out/conflicts.txt"

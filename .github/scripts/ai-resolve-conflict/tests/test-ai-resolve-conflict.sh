@@ -133,13 +133,14 @@ printf '1\n2\n3\n4\n5\n6\n7\n8\n9\n' | tee a.txt CLAUDE.md mise.toml > .github/x
 # CLAUDE.md は競合し、mise.toml は別の行なので Git が自動で合わせる。.github/x は変わらない
 git switch -qc pr; sed -i 's/^1$/PR/' a.txt CLAUDE.md mise.toml; git commit -qam pr
 git switch -q main; sed -i 's/^1$/main/' a.txt CLAUDE.md; sed -i 's/^9$/main/' mise.toml; git commit -qam main
-collect() { # collect <解消の後に行う変更（シェルの命令）> : 競合を解消し、まとめた結果の resolved と summary を出す
+collect() { # collect <解消の後に行う変更（シェルの命令）> [Claude の答え] : 競合を解消し、まとめた結果の resolved と summary を出す
   git switch -qf --detach pr; git clean -qfd
   git merge -q --no-commit main > /dev/null 2>&1
   rm -rf "$work/collected"; mkdir -p "$work/collected"
   git diff --name-only --diff-filter=U > "$work/collected/conflicts.txt"
   echo 解消 > a.txt; echo 解消 > CLAUDE.md; eval "$1"
-  RESULT='{"resolved": true, "summary": "合わせた"}' NONE="" HEAD_SHA=$(git rev-parse pr) MAIN_SHA=$(git rev-parse main) RUNNER_TEMP="$work/collected" \
+  local answer='{"resolved": true, "summary": "合わせた"}'
+  RESULT="${2:-$answer}" NONE="" HEAD_SHA=$(git rev-parse pr) MAIN_SHA=$(git rev-parse main) RUNNER_TEMP="$work/collected" \
     bash -eo pipefail "$work/collect.sh" > "$work/out" 2>&1
   local status=$?
   git merge --abort 2> /dev/null
@@ -150,6 +151,9 @@ check "競合した設定を解消し、Git が自動で合わせた設定があ
 check "競合していない、設定ではないファイルの変更は止めない" "true 合わせた" "$(collect 'echo x > src.txt')"
 check "競合していない設定を書き換えていれば、名前を書いて、解消できなかったことにする" \
   "false 競合していない設定のファイル（\`.github/x\`）も書き換えたため、push しませんでした。" "$(collect 'echo x > .github/x')"
+check "Claude が解消できないと答えていれば、その理由を残して、書き換えたことを後ろに足す" \
+  "false 目的が反する 競合していない設定のファイル（\`.github/x\`）も書き換えたため、push しませんでした。" \
+  "$(collect 'echo x > .github/x' '{"resolved": false, "summary": "目的が反する"}' | tr -s '\n' ' ' | sed 's/ $//')"
 check "設定のファイルを足したときも、消したときも同じ" "false/false" "$(collect 'echo x > .github/new' | cut -d' ' -f1)/$(collect 'rm .github/x' | cut -d' ' -f1)"
 check "Git が自動で合わせた設定を、後から書き換えたときも同じ" false "$(collect 'echo x > mise.toml' | cut -d' ' -f1)"
 check "一覧のスクリプトを空にされても、main の版で調べる" false "$(collect ': > .github/scripts/config-files/filter-config-files.sh' | cut -d' ' -f1)"
