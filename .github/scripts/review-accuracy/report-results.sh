@@ -9,6 +9,7 @@
 #   きっかけ: review-accuracy.yml の report ジョブ。すべてのレビューが終わった後
 #     1. 点数のファイルを集め、見つけた数、問題のない差分への指摘の数、使用量を数える
 #     2. 比べる相手があれば、同じ数字を並べる
+#     3. PR を試したときは、合格か要確認かを書く。基準は docs/workflows/review-accuracy.md の「合格の基準」。測れなかった回があるか、比べる相手がなければ判定しない
 #   結果: 出力先に result.json（次の比較に使う）と report.md（PR に書く文章）を書く。1つも測れていなければ終了コード 1
 #
 # 使い方: bash .github/scripts/review-accuracy/report-results.sh <点数のフォルダ> <比べる相手の result.json> <出力先のフォルダ>
@@ -44,6 +45,13 @@ jq -r --slurpfile baseline "$baseline" --arg url "$RUN_URL" '
     | if .measured == 0 then "測れず" else "\(.found) / \(.measured)（\(100 * .found / .measured | round)%）" end;
   def wrong: "\([.clean[].findings] | add) 件（\([.clean[].measured] | add) 回）";
   def cost: "$\(.cost_usd * 100 | round / 100)";
+  def verdict($before):
+    (([$before.problems[].found] | add) - ([.problems[].found] | add)) as $lost
+    | (([.clean[].findings] | add) - ([$before.clean[].findings] | add)) as $more
+    | [ (if $lost >= 3 then "見つけた回数が \($lost) 回減りました" else empty end),
+        (if $more >= 2 then "問題のない差分への指摘が \($more) 件増えました" else empty end) ]
+    | if . == [] then "**判定: 合格**（見つけた回数の減りが2回以内で、問題のない差分への指摘の増えが1件以内）"
+      else "**判定: 要確認**（\(join("。"))）。マージは止まりません。下の表で、何が変わったかを確かめてください。" end;
   . as $now | $baseline[0] as $before
   | (if $before then "| \($before.sha[:7]) |" else "| なし |" end) as $head
   | "## AI レビューの精度テスト",
@@ -51,6 +59,9 @@ jq -r --slurpfile baseline "$baseline" --arg url "$RUN_URL" '
     "`\(.sha[:7])` の AI レビューに、過去の PR を \($now.runs) 回ずつレビューさせた結果です（[実行ログ](\($url))）。",
     (if .missing > 0 then "", "> [!WARNING]", "> \(.missing) 回は途中で失敗し、測れていません。下の数字には入っていません。" else empty end),
     (if $before then empty else "", "比べる相手（`main` の結果）がありません。良くなったか悪くなったかは、この結果だけでは分かりません。" end),
+    (if .pr == null then empty
+      elif $before == null or .missing > 0 then "", "**判定: なし**（比べる相手がないか、測れていない回があるため）"
+      else "", verdict($before) end),
     "",
     "| 項目 | 変える前 | この版 |", "| --- | --- | --- |",
     "| 版 \($head) `\(.sha[:7])` |",

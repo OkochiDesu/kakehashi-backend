@@ -190,6 +190,19 @@ check "悪くなった結果を、前の結果と並べる" "0 1" "$(report 7) $
 check "問題のない差分への指摘を数える" 1 "$(grep -cF '| 0 件（4 回） | 4 件（4 回） |' "$work/report/report.md")"
 check "測れなかった回があれば知らせる" "1 7" "$(grep -c '1 回は途中で失敗し' "$work/report/report.md") $(value .pr "$work/report/result.json")"
 check "表に、実行ログへのリンクを書く" 1 "$(grep -cF '（[実行ログ](https://example.com/1)）' "$work/report/report.md")"
+check "測れなかった回があれば、PR でも判定しない" "**判定: なし**" "$(grep -oF '**判定: なし**' "$work/report/report.md")"
+verdict() { # verdict <見つけた回数の減り> <問題のない差分への指摘の増え> [PR の番号]
+  scores true 0
+  jq --argjson n "$1" '.found |= .[$n:]' "$work/scores/pr-6-1.json" > "$work/s" && mv "$work/s" "$work/scores/pr-6-1.json"
+  jq --argjson n "$2" '.findings = $n' "$work/scores/pr-86-1.json" > "$work/s" && mv "$work/s" "$work/scores/pr-86-1.json"
+  report "${3-7}" > /dev/null
+  grep -oE '^\*\*判定: [^*]+' "$work/report/report.md" | cut -d' ' -f2
+}
+check "減りが2回、余計な指摘の増えが1件までは合格" 合格 "$(verdict 2 1)"
+check "3回減れば要確認" 要確認 "$(verdict 3 0)"
+check "余計な指摘が2件増えれば要確認" 要確認 "$(verdict 0 2)"
+check "main を測った結果は判定しない" "" "$(verdict 3 2 "")"
+rm "$work/before.json"; check "比べる相手がなければ判定しない" なし "$(verdict 0 0)"
 rm "$work"/scores/*; check "1つも測れなければ失敗する" 1 "$(report 7)"
 
 # --- 問題のファイルと、ワークフロー ---
