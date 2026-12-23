@@ -99,9 +99,8 @@ AI レビューの分は作った（[review-accuracy.md](workflows/review-accura
 
 ### 5. 自動マージ
 
-影響レベル小の PR を自動でマージする仕組みは作った（[auto-merge.md](workflows/auto-merge.md)、[infra-0026](adr/infra-0026-auto-merge.md)）。
+影響レベル小の PR を自動でマージする仕組みを作り、2026-12-23 に有効にした（[auto-merge.md](workflows/auto-merge.md)、[infra-0026](adr/infra-0026-auto-merge.md)）。
 
-- [ ] 人間が[準備](workflows/auto-merge.md#準備)（App、Environment、`main` の保護、変数）を行い、始める
 - [ ] GitHub 上で、次を確認する
   - `kakehashi-merger` が承認なしでマージでき、`main` の保護のほかの条件は飛ばせないこと。App の権限が Contents だけで足りること
   - マージで Issue が閉じ、`main` への push で動くワークフローが始まること
