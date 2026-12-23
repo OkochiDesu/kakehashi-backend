@@ -33,7 +33,7 @@ uses: anthropics/claude-code-action@v1
 
 | 作者 | 指定 | 今使っているもの |
 | --- | --- | --- |
-| GitHub（`actions/`）と Anthropic（`anthropics/`） | ラベル | `actions/checkout`、`actions/upload-artifact`、`actions/download-artifact`、`actions/create-github-app-token`、`actions/upload-pages-artifact`、`actions/deploy-pages`、`anthropics/claude-code-action` |
+| GitHub（`actions/`）と Anthropic（`anthropics/`） | ラベル | `actions/checkout`、`actions/cache`、`actions/upload-artifact`、`actions/download-artifact`、`actions/create-github-app-token`、`actions/upload-pages-artifact`、`actions/deploy-pages`、`anthropics/claude-code-action` |
 | そのほか（個人、OSS、ベンチャーなど） | コミット ID。後ろに版をコメントで書く | `jdx/mise-action`、`devcontainers/ci`、`marocchino/sticky-pull-request-comment`、`crazy-max/ghaction-github-labeler` |
 
 ```yaml
