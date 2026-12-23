@@ -22,7 +22,7 @@ flowchart TD
 | `human_questions` | 人間のコメントのうち、ファイルを変えなかったもの |
 | `ai_findings` | AI レビューが、行かファイルに付けた指摘の数 |
 | `first_ci_passed` | PR を作った後の最初の CI が成功したか。やり直した CI は、1回目の結果を使う |
-| `judged_human_review_needed` | [確認が要るかどうかの判定](pr-impact.md)。要確認なら `true`、確認不要なら `false` |
+| `judged_human_review_needed` | [確認が要るかどうかの判定](pr-impact.md)。一度でも確認不要と判定したら `false`、要確認だけなら `true` |
 | `fix_pushes` | 自動修正が push した回数 |
 | `ai_questions` | AI が「確認させてください」と返して止まった回数 |
 | `manual_commits` | 人間のコミットと、自動実装の PR を手元の Claude が直したコミットの数 |
@@ -69,6 +69,7 @@ Claude とのやり取りを、Langfuse でだけ読めます。GitHub には、
 
 ### 比べるときの注意
 
+- `judged_human_review_needed` が `false` なのに、`human_findings` か `manual_commits` が1以上の PR は、判定が外れたものです。
 - `auto` と `local` は分けて比べます。手元の PR は会話の中で直してから作るので、指摘が少なく出るためです。
 - 使用量に、手元の Claude の分は入りません。数えられなかった項目は、0 ではなく空（`null`）にします。
 
