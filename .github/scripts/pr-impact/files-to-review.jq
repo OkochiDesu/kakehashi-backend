@@ -4,8 +4,9 @@
 # 分け方と理由は docs/workflows/pr-impact.md
 def level:
   (.status | IN("added", "modified")) as $written
-  # 名前を変えると、元の場所のファイルが消える。元の場所はここでは分からないので、大にする
-  | if .status == "renamed" or (.filename | test("(^|/)CLAUDE\\.md$")) then "大"
+  # 名前を変えると、元の場所のファイルが消える。元の場所はここでは分からないので、大にする。
+  # Claude Code は、下のフォルダにある CLAUDE.md と .claude/ も指示として読むので、docs/ の中でも大にする
+  | if .status == "renamed" or (.filename | test("(^|/)(CLAUDE(\\.local)?\\.md$|\\.claude/)")) then "大"
     elif .filename | test("^docs/(rules|adr)/") then "中"
     elif $written and (.filename | test("^(docs/.+\\.md|README\\.md|SECURITY\\.md)$")) then "小"
     elif $written and (.filename | test("^\\.github/(labels\\.yml|ISSUE_TEMPLATE/[^/]+\\.yml|pull_request_template\\.md|followup-issue\\.md)$")) then "小"

@@ -16,7 +16,8 @@
 #          - 確認不要の条件                                  … check-review-needed.sh
 #          - 今の版で、CI（check）と、人間の作業の検査（human-tasks）が成功している
 #          - 解決していない会話がない
-#     4. 調べた版のままなら、マージ専用の App でマージし、取り消し方をコメントする
+#     4. 調べた版のままなら、マージ専用の App でマージし、取り消し方をコメントする。
+#        失敗が返ったときは、マージされていないと確かめられたときだけ、目印のラベルを外す
 #   結果: PR ごとに、マージしたか、しない理由を表示する。GitHub からの読み取りか、マージに失敗したら、終了コード 1
 #
 # 使い方: bash .github/scripts/pr-impact/merge-small-prs.sh
@@ -98,6 +99,16 @@ while read -r number sha; do
   gh pr edit "$number" --add-label "$AUTO_LABEL" || { failed=1; continue; }
   # sha を渡すと、調べた後に push されていれば GitHub が拒否する
   if ! GH_TOKEN="$MERGE_TOKEN" gh api -X PUT "repos/${GH_REPO}/pulls/${number}/merge" -f sha="$sha" -f merge_method=merge --silent; then
+    # 通信が切れると、マージできていても失敗が返る。目印を外すと、取り消しても止まらなくなるので、確かめてから外す
+    merged=$(gh api "repos/${GH_REPO}/pulls/${number}" --jq .merged) || merged=unknown
+  else
+    merged=true
+  fi
+  if [ "$merged" = unknown ]; then
+    echo "::error::#${number}: マージできたか確かめられませんでした。PR を開き、マージされていなければ、ラベル「${AUTO_LABEL}」を外してください"
+    failed=1
+    continue
+  elif [ "$merged" != true ]; then
     echo "::error::#${number}: マージできませんでした。上のエラーを確かめてください。App の権限か、main の保護の設定が足りないときは docs/workflows/auto-merge.md の「準備」を見てください"
     gh pr edit "$number" --remove-label "$AUTO_LABEL" || true
     failed=1

@@ -72,7 +72,7 @@ check "新しいテストは頼める" "0 1 1" "$(change src/test/kotlin/B.kt ad
 check "今あるテストの変更は頼めない" "1 0 0" "$(change src/test/kotlin/A.kt modified)"
 check "今あるテストを「追加」と書いても頼めない" "1 0 0" "$(change src/test/kotlin/A.kt added)"
 check "ない文書の「変更」は頼めない" "1 0 0" "$(change docs/notes/c.md modified)"
-for path in docs/rules/x.md docs/adr/x.md docs/TODO.md .github/x.md src/main/kotlin/A.kt CLAUDE.md docs/../CLAUDE.md docs/../.github/x.md docs//rules/x.md docs//adr/y.md; do
+for path in docs/.claude/rules/x.md docs/rules/x.md docs/adr/x.md docs/TODO.md .github/x.md src/main/kotlin/A.kt CLAUDE.md docs/../CLAUDE.md docs/../.github/x.md docs//rules/x.md docs//adr/y.md; do
   check "範囲の外は頼めない: $path" "1 0 0" "$(change "$path" added)"
 done
 check "/ を重ねても、今ある設計判断の変更は頼めない" "1 0 0" "$(change docs//adr/x.md modified)"

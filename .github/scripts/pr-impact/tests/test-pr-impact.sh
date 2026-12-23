@@ -37,6 +37,7 @@ case "$*" in
   *"/check-runs?check_name="*) all="$*"; name="${all#*check_name=}"; jq -r --arg name "${name%%&*}" '.[$name] // "なし"' "$WORK/checks.json" ;;
   "api graphql"*) jq '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}' "$WORK/conversations.json" ;;
   "api -X PUT repos/o/r/pulls/7/merge"*) [ -n "${FAIL_MERGE:-}" ] && exit 1; echo "merge($GH_TOKEN) ${*:5:2}" >> "$WORK/log" ;;
+  "api repos/o/r/pulls/7 --jq .merged") [ -n "${MERGED:-}" ] || exit 1; echo "$MERGED" ;;
   "pr comment 7"*) echo comment >> "$WORK/log" ;;
   *"/pulls/7/files?"*) [ -n "${FAIL_READ:-}" ] && exit 1; cat "$WORK/files.json" ;;
   "api repos/o/r/pulls/7 --jq .changed_files") echo "${TOTAL:-$(jq length "$WORK/files.json")}" ;;
@@ -64,7 +65,7 @@ for file in modified:docs/rules/testing.md added:docs/adr/infra-9999-a.md modifi
   files modified:docs/TODO.md "$file"
   check "影響レベル中: $file" "中 ${file#*:}" "$(listed)"
 done
-for file in added:docs/CLAUDE.md added:docs/rules/CLAUDE.md renamed:docs/notes/a.md renamed:src/test/kotlin/ATests.kt added:src/main/kotlin/A.kt added:src/main/docs/a.md modified:build.gradle.kts \
+for file in added:docs/CLAUDE.md added:docs/CLAUDE.local.md added:docs/.claude/rules/x.md added:docs/.claude/skills/x/SKILL.md added:src/test/.claude/rules/x.md added:docs/rules/CLAUDE.md renamed:docs/notes/a.md renamed:src/test/kotlin/ATests.kt added:src/main/kotlin/A.kt added:src/main/docs/a.md modified:build.gradle.kts \
   removed:.github/labels.yml modified:.github/README.md modified:.github/workflows/ci.yml modified:.github/scripts/ci/check-docs.sh modified:.github/dependabot.yml \
   modified:.claude/skills/adr/SKILL.md modified:.githooks/pre-push modified:.devcontainer/Dockerfile modified:mise.toml modified:CLAUDE.md added:x/README.md; do
   files modified:docs/TODO.md "$file"
@@ -155,7 +156,9 @@ for name in check human-tasks; do
 done
 ready; echo '[{"isResolved": true}, {"isResolved": false}]' > "$work/conversations.json"; merging "解決していない会話があれば、マージしない" ""
 ready; FAIL_READ=1 merging "読み取れなければ、マージせずに失敗する" "" 1
-ready; FAIL_MERGE=1 merging "マージに失敗したら、目印を外して失敗する" "--add-label PR_自動マージ --remove-label PR_自動マージ" 1
+ready; FAIL_MERGE=1 MERGED=false merging "マージに失敗したら、目印を外して失敗する" "--add-label PR_自動マージ --remove-label PR_自動マージ" 1
+ready; FAIL_MERGE=1 MERGED=true merging "応答だけが失敗し、マージできていれば、目印を残して成功にする" "--add-label PR_自動マージ comment"
+ready; FAIL_MERGE=1 merging "マージできたか分からなければ、目印を残して失敗する" "--add-label PR_自動マージ" 1
 
 echo "--- 取り消しの後に止まる"
 for state in OPEN MERGED; do
