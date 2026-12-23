@@ -16,7 +16,7 @@ GitHub Actions のワークフロー本体。15あります。
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
 | [codeql-issues.yml](codeql-issues.yml) | 毎日9時30分（日本時間） / 手動実行 | CodeQL のアラートごとに Issue を作り、アラートが閉じたら Issue も閉じる |
-| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の開始と終了（PR の作成と push では CI が始まる） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
+| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 | [project-map.yml](project-map.yml) | `main` への push / 手動実行 | 構成の地図（[docs/map](../../docs/map/README.md)）を作り直し、GitHub Pages に公開する |
 
@@ -146,7 +146,7 @@ Claude の返信とは、`kakehashi-ai` の投稿か、持ち主のアカウン�
 
 ### ラベルの動き
 
-- push すると、新しい版の CI がまだないので外れます。CI、AI レビュー、指摘への対応が終わると、また付きます。
+- push すると、競合の確認が終わったとき（目安は1分以内）に、新しい版の CI がまだ成功していないので外れます。CI、AI レビュー、指摘への対応が終わると、また付きます。
 - 条件を満たす PR が複数あれば、すべてに付きます。
 - GitHub から読み取れなかった PR のラベルは変えず、実行を失敗にします。
 - 下書きに戻しただけでは CI が動かないので、次のきっかけ（コメントなど）までラベルが残ります。
@@ -158,7 +158,9 @@ Claude の返信とは、`kakehashi-ai` の投稿か、持ち主のアカウン�
 | --- | --- |
 | 毎回、開いている PR をすべて調べ直す | AI レビューや自動修正の終了（`workflow_run`）からは、どの PR のことかが分からないため。PR は数件なので、短く終わる |
 | 下書きを解除したら、CI からやり直す | 下書きの間は AI レビューが飛ばされるため。CI の成功をきっかけに、AI レビューが動く |
-| CI などの開始と終了（`workflow_run`）で動かす | `main` の版で動くので、PR の版のワークフローに書き込みをさせずに済むため。CI の開始で、新しい版のラベルをすぐに外せる |
+| CI などの終了（`workflow_run`）で動かす | `main` の版で動くので、PR の版のワークフローに書き込みをさせずに済むため |
+| CI などの開始では動かさない | 判定に使う情報は、終わったときに決まるため。開始でも動かすと、結果の変わらない実行が増え、Actions の一覧でほかの失敗を見つけにくくなる |
+| push の後は、`pr-conflict-scan.yml` の終了でラベルを外す | CI の開始で動き、たいてい CI より先に終わるため |
 | `pull_request_target` は使わない | 公開リポジトリでは、GitHub が既定でブロックするため |
 | `main` への push では、`pr-conflict-scan.yml` の終了を待つ | push の直後は、GitHub が競合を計算し終えていないため |
 | 人間の指摘は数えない | 人間がレビューの中で確かめるため |

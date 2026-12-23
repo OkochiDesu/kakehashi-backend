@@ -10,7 +10,7 @@
 #   きっかけ: ci.yml の check ジョブ、または手元での実行
 #     1. 偽の gh を用意し、PR、CI の結果、レビュー、行への指摘、コメントを、一時フォルダのファイルで返す
 #     2. 場面ごとにファイルを変えて update-pr-ready.sh を動かし、ラベルの付け外しを期待と比べる
-#     3. pr-ready.yml と ai-review.yml の設定が同じかを比べる
+#     3. pr-ready.yml と ai-review.yml の設定が同じかを比べ、push の後に古いラベルを外すきっかけがつながっているかを確かめる
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
 # 使い方: bash .github/scripts/pr-ready/tests/test-pr-ready.sh
@@ -126,5 +126,9 @@ echo "--- ai-review.yml との食い違い"
 for name in REVIEWER MAX_REVIEWS MANUAL_MARKER; do
   check "$name が ai-review.yml と同じ" "$(grep -m1 -E "^ +${name}:" "$workflows/ai-review.yml" | sed 's/^ *//')" "$(grep -m1 -E "^ +${name}:" "$workflows/pr-ready.yml" | sed 's/^ *//')"
 done
+
+echo "--- push の後に、古いラベルを外すきっかけ"
+check "競合の確認が、CI の開始で動く" 1 "$(grep -A1 -xF '    workflows: [CI]' "$workflows/pr-conflict-scan.yml" | grep -cxF '    types: [requested]')"
+check "競合の確認が終わると、ラベルを調べ直す" 1 "$(grep -A1 -F "$(sed -n 's/^name: //p' "$workflows/pr-conflict-scan.yml")" "$workflows/pr-ready.yml" | grep -cxF '    types: [completed]')"
 
 if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi

@@ -33,6 +33,7 @@ on:
     branches: [main]
   # PR への push で競合が生まれたとき、競合が解消したときのため。workflow_run は main の版で動く
   workflow_run:
+    # この実行の終了で、pr-ready.yml が、push された PR の古いラベルを外す。きっかけを変えるときは pr-ready.yml も直す
     workflows: [CI]
     types: [requested]
   # 解消できなかった PR を、やり直すとき
