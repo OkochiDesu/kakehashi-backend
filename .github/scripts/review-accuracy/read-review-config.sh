@@ -7,7 +7,7 @@
 #
 # 全体の流れ
 #
-#   きっかけ: review-accuracy.yml の notice ジョブと、prepare-case.sh
+#   きっかけ: review-accuracy.yml の notice ジョブと prepare ジョブ、prepare-case.sh
 #     1. ai-review.yml の「id: claude」のステップから、prompt と claude_args を取り出す
 #     2. 指示の中の ${{ steps.writing.outputs.rules }} を、tech-writing スキルの「必ず守ること」に置き換える
 #     3. claude_args から、モデル、effort、やり取りの上限、返す形（JSON スキーマ）を取り出し、使ってよい値か確かめる

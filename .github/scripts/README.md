@@ -152,7 +152,7 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 
 | ファイル | 呼び出すところ | 内容 |
 | --- | --- | --- |
-| [read-review-config.sh](review-accuracy/read-review-config.sh) | `notice`、`prepare-case.sh` | AI レビューの指示、モデル、上限を `ai-review.yml` から読み取る |
+| [read-review-config.sh](review-accuracy/read-review-config.sh) | `notice`、`prepare`、`prepare-case.sh` | AI レビューの指示、モデル、上限を `ai-review.yml` から読み取る |
 | [select-target.sh](review-accuracy/select-target.sh) | `prepare` | 試す版と、問題の一覧を決める |
 | [prepare-case.sh](review-accuracy/prepare-case.sh) | `review`（Claude が動く前） | 過去の PR の当時の状態を作り、答えにつながるファイルを消す |
 | [record-score.sh](review-accuracy/record-score.sh) | `review`（Claude が動いた後） | 正解と照らし合わせる材料を作り、結果を点数のファイルにする |

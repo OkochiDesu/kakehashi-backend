@@ -141,7 +141,7 @@ cases_id() { # cases_id <sed の式>
 }
 same=$(cases_id "")
 check "採点に関係ない変更では、問題の一覧の値は変わらない" "$same" "$(cases_id "s/retention-days: 90/retention-days: 80/")"
-check "採点のモデルを変えると、問題の一覧の値が変わる" 1 "$([ -n "$same" ] && [ "$same" != "$(cases_id "s/--model claude-opus-5-6/--model claude-opus-6/")" ] && echo 1)"
+check "採点のモデルを変えると、問題の一覧の値が変わる" 1 "$([ -n "$same" ] && [ "$same" != "$(cases_id "s/--model claude-.*/--model claude-test/")" ] && echo 1)"
 check "採点の指示を変えると、問題の一覧の値が変わる" 1 "$([ "$same" != "$(cases_id "s/## 同じ問題とみなす条件/## 条件/")" ] && echo 1)"
 check "番号があれば PR の最新の版を試す" prsha "$(target 7)"
 check "fork の PR は試さない" 失敗 "$(FORK=true target 7)"
