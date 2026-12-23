@@ -39,6 +39,9 @@ def hours($from; $to): (($to | fromdate) - ($from | fromdate)) / 360 | round / 1
     human_questions: ([$talks[] | select(. | not)] | length),
     ai_findings: ([.reviewThreads.nodes[].comments.nodes[0] | select(. != null and login == "kakehashi-reviewer")] | length),
     first_ci_passed: (if $first_ci == null then null else $first_ci == "success" end),
+    # pr-impact/update-impact-label.sh が付けたラベル。人間がコメントすると要確認に変わるので、最後のラベルでは判定の外れが分からない。
+    # 一度でも確認不要と判定したら false にする（自動でマージするなら、その時点でマージしていたため）。判定がなければ null
+    judged_human_review_needed: ([.timelineItems.nodes[]?.label.name] | if index("PR_影響小") then false elif index("PR_要確認") then true else null end),
     # 手元の Claude のコミットには Co-Authored-By が付く。付いていない2つ目以降が、自動修正の push
     fix_pushes: ([.commits.nodes[1:][].commit | select(.author.user.login == "kakehashi-ai[bot]" or .author.name == "kakehashi-ai[bot]")
       | select(.parents.totalCount == 1 and (.message | contains("Co-Authored-By: Claude") | not))] | length),

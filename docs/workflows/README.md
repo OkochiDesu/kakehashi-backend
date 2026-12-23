@@ -8,6 +8,7 @@
 | [ai-review.md](ai-review.md) | `ai-review.yml` | AI レビューの対象、回数、重大度の決め方を調べる・変えるとき |
 | [ai-fix.md](ai-fix.md) | `ai-fix.yml`、`review-submitted.yml` | 指摘や CI の失敗を AI が直す条件を調べる・変えるとき |
 | [conflict.md](conflict.md) | `pr-conflict-scan.yml`、`ai-resolve-conflict.yml` | `main` との競合を AI が解消する条件を調べる・変えるとき |
+| [pr-impact.md](pr-impact.md) | `pr-ready.yml` | 人間の確認が要るかどうかの判定の条件を調べる・変えるとき |
 | [record-metrics.md](record-metrics.md) | `record-metrics.yml` | AI の作業の評価に使う数字の、数え方と記録先を調べる・変えるとき |
 
 ワークフローの動きを変えたら、ここの説明も同じ PR で直します。ファイルを足すのは、`.github/workflows/README.md` の節が長くなり、分けたほうが読みやすいときだけです。

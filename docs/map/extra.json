@@ -93,7 +93,7 @@
         { "at": ".github/workflows/ci.yml", "text": "書き方、スクリプト、文書、ビルドを検査する。" },
         { "at": "build.gradle.kts", "text": "アプリをビルドし、テストを動かす。" },
         { "at": ".github/workflows/ai-review.yml", "lane": "claude", "text": "CI が成功すると、Claude がレビューする（1つの PR で2回まで）。" },
-        { "at": ".github/workflows/pr-ready.yml", "text": "人間が見てよい状態になると、「PR_確認待ち」ラベルを付ける。" },
+        { "at": ".github/workflows/pr-ready.yml", "text": "人間が見てよい状態になると、「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける。" },
         { "at": "owner", "text": "差分を見て、承認する。" },
         { "at": "main-rule", "text": "検査と承認がそろっていれば、マージできる。" }
       ]

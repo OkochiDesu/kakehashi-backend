@@ -56,11 +56,13 @@ case "$*" in
     echo submit >> "$WORK/calls"; [ "$FAIL" != submit ] || exit 1
     jq -c . "$6" >> "$WORK/submitted.jsonl" ;;
   "api --method DELETE repos/o/r/pulls/7/reviews/"*) echo "delete:${4##*/}" >> "$WORK/calls" ;;
-  *"/pulls/7/files?"*) echo '[{"filename":"日本語.txt"},{"filename":"image.png"},{"filename":"new.txt","status":"renamed","previous_filename":"old.txt","patch":"@@ -5,2 +5,2 @@\n e\n-f\n+F"}]' ;;
+  *"/pulls/7/files?"*) if [ -n "${CHANGED:-}" ]; then echo "[{\"filename\": \"$CHANGED\", \"status\": \"modified\"}]"; exit; fi
+    echo '[{"filename":"日本語.txt"},{"filename":"image.png"},{"filename":"new.txt","status":"renamed","previous_filename":"old.txt","patch":"@@ -5,2 +5,2 @@\n e\n-f\n+F"}]' ;;
   *"/reviews?"*) cat "$WORK/reviews.json" ;;
   *"/issues/7/comments?"*) if [ -f "$WORK/issue-comments.json" ]; then cat "$WORK/issue-comments.json"; else echo "[]"; fi ;;
   *"/comments?"*) cat "$WORK/comments.json" ;;
   "api repos/o/r/pulls/7 --jq .commits") echo "$COMMITS" ;;
+  "api repos/o/r/pulls/7 --jq .changed_files") if [ -n "${CHANGED:-}" ]; then echo 1; else echo 3; fi ;;
   *) echo "想定していない gh: $*" >&2; exit 1 ;;
 esac
 GH
@@ -102,6 +104,7 @@ pr '.state = "MERGED"'; selected "手動でも、閉じた PR は見ない" go=f
 pr '.headRefName = "ai/issue-5-1"'; : > "$GITHUB_OUTPUT"; COMMITS=1 HEAD_BRANCH=feat/a HEAD_SHA=new GITHUB_EVENT_NAME=workflow_run bash "$scripts/select-pr.sh" > /dev/null 2>&1
 check "自動実装が作ったばかりの PR は見ない" "0 go=false pr=7 notice<<NOTICE_END" "$? $(head -n 3 "$GITHUB_OUTPUT" | paste -sd' ')"
 check "自動実装が作ったばかりの PR では、PR に書く理由と、確かめた版と実行ログを出す" "1/1/NOTICE_END" "$(grep -c '別の Claude によるレビュー' "$GITHUB_OUTPUT")/$(grep -cF '確かめた版: `new`（[実行ログ](https://github.com/o/r/actions/runs/1)）' "$GITHUB_OUTPUT")/$(tail -n 1 "$GITHUB_OUTPUT")"
+CHANGED=docs/a.md COMMITS=1 selected "自動実装が作ったばかりでも、人間が確かめるファイルがなければ見る" "$(go 1)"
 COMMITS=2 selected "自動実装の PR も、直した後は見る" "$(go 1)"
 
 echo "--- 材料を集める"

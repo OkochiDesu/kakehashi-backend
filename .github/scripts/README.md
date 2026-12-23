@@ -106,6 +106,16 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | [update-pr-ready.sh](pr-ready/update-pr-ready.sh) | 開いている PR を調べ、人間がレビューしてよい PR に、ラベル「PR_確認待ち」を付ける（複数の PR に付く）。条件を満たさなくなった PR からは外す |
 | [test-pr-ready.sh](pr-ready/tests/test-pr-ready.sh) | 上のスクリプトと、`ai-review.yml` との食い違いを試す |
 
+## pr-impact/
+
+人間の確認が要るかどうかを判定します（[条件](../../docs/workflows/pr-impact.md)）。
+
+| ファイル | 呼び出すところ | 内容 |
+| --- | --- | --- |
+| [list-files-to-review.sh](pr-impact/list-files-to-review.sh) | `ai-review/select-pr.sh`、`pr-ready/update-pr-ready.sh`、下のスクリプト | PR が変えたファイルから、人間が確かめるものを選ぶ |
+| [update-impact-label.sh](pr-impact/update-impact-label.sh) | `pr-ready.yml` | 判定のラベルを付け外しする |
+| [test-pr-impact.sh](pr-impact/tests/test-pr-impact.sh) | なし（CI と手元で実行する） | 上のスクリプトと、`ai-review.yml` との食い違いを試す |
+
 ## sync-labels/
 
 [sync-labels.yml](../workflows/sync-labels.yml) のための試験だけを置きます。ラベルを合わせる処理は、外部の Action が行います。

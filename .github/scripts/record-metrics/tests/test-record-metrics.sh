@@ -83,7 +83,7 @@ jq -n '
   def c($who; $body): {author: {login: $who}, body: $body};
   def thread: {comments: {nodes: .}};
   def commit($who; $message; $parents): {commit: {message: $message, parents: {totalCount: $parents}, author: {name: $who, user: {login: $who}}}};
-  [{number: 7, createdAt: "2026-01-01T02:00:00Z", mergedAt: "2026-01-01T04:30:00Z", headRefName: "ai/issue-5-1", author: {login: "kakehashi-ai"},
+  [{number: 7, createdAt: "2026-01-01T02:00:00Z", mergedAt: "2026-01-01T04:30:00Z", headRefName: "ai/issue-5-1", author: {login: "kakehashi-ai"}, timelineItems: {nodes: [{label: {name: "PR_確認待ち"}}, {label: {name: "PR_影響小"}}, {label: {name: "PR_要確認"}}]},
     closingIssuesReferences: {nodes: [{number: 5, createdAt: "2026-01-01T00:00:00Z"}]},
     commits: {nodes: [commit("kakehashi-ai[bot]"; "feat: 最初"; 1), commit("kakehashi-ai[bot]"; "fix: 自動修正"; 1),
       commit("kakehashi-ai[bot]"; "Merge main"; 2), commit("kakehashi-ai[bot]"; "docs: 手元\n\nCo-Authored-By: Claude Opus"; 1), commit("owner"; "docs: 人間"; 1)]},
@@ -100,18 +100,23 @@ jq -n '
       ([c("owner"; "決めて"), c("kakehashi-ai"; "**確認させてください。** 案1（abc1234）か案2")] | thread),
       ([c("kakehashi-reviewer"; "AI の指摘"), c("kakehashi-ai"; "**対応しました**（abc1234）。")] | thread),
       ([c("kakehashi-reviewer"; "AI の指摘2"), c("kakehashi-ai"; "対応しました（abc1234）。"), c("owner"; "ありがとう")] | thread)]}}]
-  | . + [.[0] | .number = 8 | .headRefName = "docs/x" | .closingIssuesReferences.nodes = [] | (.commits, .reviews, .comments, .reviewThreads).nodes = []]' > "$work/prs.json"
+  | . + [.[0] | .number = 9 | .timelineItems.nodes = [{label: {name: "PR_要確認"}}]]
+  | . + [.[0] | .number = 8 | .headRefName = "docs/x" | .timelineItems.nodes = [] | .closingIssuesReferences.nodes = [] | (.commits, .reviews, .comments, .reviewThreads).nodes = []]' > "$work/prs.json"
 # 中止した実行と、PR を作る前の実行は数えない
 echo '{"workflow_runs":[{"run_attempt":1,"created_at":"2026-01-01T02:09:00Z","conclusion":"success"},{"run_attempt":1,"created_at":"2026-01-01T02:05:00Z","conclusion":"failure"},
   {"run_attempt":1,"created_at":"2026-01-01T02:01:00Z","conclusion":"cancelled"},{"run_attempt":1,"created_at":"2025-12-01T00:00:00Z","conclusion":"success"}]}' > "$work/ci.json"
 collect() { rm -rf "$work/out"; DAYS="${1:-3}" RESEND="${2:-false}" OUT="$work/out" bash "$scripts/collect-metrics.sh" > "$work/log" 2>&1; }
 value() { jq -c "$1" "$work/out/7.json"; }
-collect; check "マージされた PR を数える" "0/count=2" "$?/$(tail -n 1 "$GITHUB_OUTPUT")"
+collect; check "マージされた PR を数える" "0/count=3" "$?/$(tail -n 1 "$GITHUB_OUTPUT")"
 check "AI の PR だけを、マージした日で探す" "author:app/kakehashi-ai merged:>=$(date -u -d '3 days ago' +%F)" "$(grep -oE 'author:.*merged:>=[0-9-]+' "$work/search")"
 check "人間の指摘は、AI がコミットを書いて返信したものだけを数える" 2 "$(value .human_findings)"
 check "変えなかったもの、確認を求めたもの、AI の指摘への感想は、質問に数える" 3 "$(value .human_questions)"
 check "AI レビューの指摘を数える" 2 "$(value .ai_findings)"
 check "最初に終わった CI の結果を使う" false "$(value .first_ci_passed)"
+check "確認不要の後に、人間のコメントで要確認に変わっても、確認不要と記録する" false "$(value .judged_human_review_needed)"
+check "要確認だけなら要確認と記録し、判定がなければ空にする" "true null" "$(jq .judged_human_review_needed "$work/out/9.json") $(jq .judged_human_review_needed "$work/out/8.json")"
+rm "$work/out/9.json"
+jq 'map(select(.number != 9))' "$work/prs.json" > "$work/p.json" && mv "$work/p.json" "$work/prs.json"
 check "自動修正の push は、取り込みと手元のコミットを除いて数える" 1 "$(value .fix_pushes)"
 check "AI が確認を求めた回数を数える" 1 "$(value .ai_questions)"
 check "人間のコミットと、自動実装の PR を手元で直したコミットを数える" 2 "$(value .manual_commits)"

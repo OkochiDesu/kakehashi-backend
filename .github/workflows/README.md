@@ -17,7 +17,7 @@ GitHub Actions のワークフロー本体。16あります。
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
 | [codeql-issues.yml](codeql-issues.yml) | 毎日9時30分（日本時間） / 手動実行 | CodeQL のアラートごとに Issue を作り、アラートが閉じたら Issue も閉じる |
 | [record-metrics.yml](record-metrics.yml) | 毎日10時（日本時間） / 手動実行 | マージされた PR ごとに、人間の指摘の数や使用量を数え、`metrics` ブランチと Langfuse に記録する |
-| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルを付ける |
+| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 | [project-map.yml](project-map.yml) | `main` への push / 手動実行 | 構成の地図（[docs/map](../../docs/map/README.md)）を作り直し、GitHub Pages に公開する |
 
@@ -127,6 +127,8 @@ CodeQL のアラートごとに Issue を作ります。本文は Issue のフ�
 
 人間がレビューしてよい PR に、ラベル「PR_確認待ち」を付けます。PR の一覧をこのラベルで絞ると、今レビューしてよい PR だけが出ます（リンクは [README](../../README.md) の「人間が行うこと」）。
 
+あわせて、確認が要るかどうかの判定のラベルも付けます（[判定の条件](../../docs/workflows/pr-impact.md)）。
+
 ### ラベルが付く条件
 
 次をすべて満たす PR に付け、満たさなくなったら外します。
@@ -136,7 +138,7 @@ CodeQL のアラートごとに Issue を作ります。本文は Issue のフ�
 | 下書きではない | |
 | `main` と競合していない | GitHub が競合を計算し終えていないときは、競合していないとみなす |
 | 今の版で、CI が成功している | `ci.yml` のジョブ「check」 |
-| 今の版の AI レビューが終わっている | 自動のレビューが上限（2回）に達した PR と、自動実装が作ったばかりの PR も含む。Dependabot の PR は、AI レビューが動かないので待たない |
+| 今の版の AI レビューが終わっている | 自動のレビューが上限（2回）に達した PR と、自動実装が作ったばかりの PR（文書とテストの追加だけのものを除く）も含む。Dependabot の PR は、AI レビューが動かないので待たない |
 | AI レビューの指摘に、すべて返信が付いている | 下の「返信が付いている」の決め方を参照 |
 
 「返信が付いている」とみなすのは、次の場合です。

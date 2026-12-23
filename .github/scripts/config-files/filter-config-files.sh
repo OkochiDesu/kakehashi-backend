@@ -33,6 +33,7 @@ human_only=(
   '\.github/scripts/ai-review/select-pr\.sh'
   '\.github/scripts/pr-conflict-scan/scan-conflicts\.sh'
   '\.github/scripts/human-tasks/check-human-tasks\.sh'
+  '\.github/scripts/pr-impact/.*'
   '(\.github/|docs/)?CODEOWNERS'
   # Claude Code に許す操作、操作を止める hook、起動する外部のプログラム、GitHub App の鍵の使い方
   '(.*/)?\.claude/settings[^/]*\.json'
