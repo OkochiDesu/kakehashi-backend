@@ -1,0 +1,25 @@
+# PR: ci: 地図の道順の担当（lane）の書き間違いで CI を失敗させ、shellcheck の警告 SC2336 をなくす
+
+## 目的
+
+- 構成の地図の `docs/map/extra.json` で、道順の担当（`lane`）を書き間違えても CI が成功し、崩れた図が公開されます。#89 の AI レビューで見つかり、直していなかった[指摘](https://github.com/OkochiDesu/kakehashi-backend/pull/89#discussion_r5016560131)です。
+- 新しい版の shellcheck（0.12.0）は、`cp -r` に警告 SC2336 を出します。CI の shellcheck が新しくなると、CI が失敗するおそれがあります。
+
+## 変更内容
+
+| ファイル | 変更 |
+| --- | --- |
+| `project-map/collect.jq` | `lane` が `human`、`auto`、`claude` 以外なら、間違った値と直すファイルを出して失敗させる |
+| `project-map/tests/test-project-map.sh` | `lane` が間違っているとき、正しいとき、ないときの試験を足す |
+| `ai-implement/tests/test-ai-implement.sh` | `cp -r` を `cp -R` に変える |
+
+どれも `.github/scripts/` の中のファイルです。
+
+## 確認したこと
+
+- 変更した2つの試験が、すべて成功した
+- 今の `docs/map/extra.json` で、地図を作れる
+- shellcheck 0.12.0 で、リポジトリのすべての `.sh` に警告が出ない
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
