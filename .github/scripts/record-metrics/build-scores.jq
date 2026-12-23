@@ -3,7 +3,7 @@
 # 数えられなかった項目（null）は送らない。0 と区別するため
 
 . as $pr
-| [ "human_findings", "human_questions", "ai_findings", "first_ci_passed", "fix_pushes", "ai_questions", "manual_commits", "hours", "cost_usd" ]
+| [ "human_findings", "human_questions", "ai_findings", "first_ci_passed", "judged_human_review_needed", "fix_pushes", "ai_questions", "manual_commits", "hours", "cost_usd" ]
 | map(. as $name | $pr[$name] | select(. != null)
     | {id: "\($trace)-\($name)", traceId: $trace, name: $name, environment: "github", timestamp: $pr.merged_at}
       + if type == "boolean" then {value: (if . then 1 else 0 end), dataType: "BOOLEAN"} else {value: ., dataType: "NUMERIC"} end)

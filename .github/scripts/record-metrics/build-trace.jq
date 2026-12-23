@@ -33,7 +33,7 @@ def tool_id($run; $n): $trace[12:21] + ($run | tostring | "000"[length:] + .) + 
           attributes: ($common + [
             text("langfuse.observation.type"; "span"),
             text("langfuse.observation.input"; {pr: "https://github.com/\($repo)/pull/\(.pr)", issue: (if .issue then "https://github.com/\($repo)/issues/\(.issue)" else null end), made_by} | tojson),
-            text("langfuse.observation.output"; {human_findings, human_questions, ai_findings, first_ci_passed, fix_pushes, ai_questions, manual_commits, hours, cost_usd} | tojson)])}]
+            text("langfuse.observation.output"; {human_findings, human_questions, ai_findings, first_ci_passed, judged_human_review_needed, fix_pushes, ai_questions, manual_commits, hours, cost_usd} | tojson)])}]
         + [.usage | to_entries[] | .key as $i | .value | (.finished_at | fromdate) as $end | (.tools // []) as $tools | (.transcript // {}) as $transcript
           | "\($end - (.duration_ms / 1000 | floor))000000000" as $start
           | {traceId: $trace, spanId: span_id($i + 1), parentSpanId: span_id(0), name: .workflow, kind: 1,

@@ -13,7 +13,8 @@
 #          - PR が閉じている、main 向けではない、fork から作られた、Dependabot が作った
 #          - CI の後に新しい push があった（新しい方の CI が終わったときにレビューする）
 #          - 下書きである、同じ版をレビュー済み、自動レビューの上限に達した
-#          - 自動実装が作ったばかりの PR（PR を作る前に goldfish-review が確かめている）
+#          - 自動実装が作ったばかりの PR（PR を作る前に goldfish-review が確かめている）。
+#            ただし、人間が確かめるファイルがない PR はレビューする。「確認不要」と判定する根拠にするため … pr-impact/list-files-to-review.sh
 #        手動の実行では、最後の2行は確かめない。人間が必要と判断しているため
 #        自動実装が作ったばかりの PR のときだけ、PR に書く理由（notice）を出す。ほかの理由は、人間がレビューを待つ場面ではないため出さない
 #        手動の実行のレビューは、自動のレビューの回数に数えない。人間が頼んだ分で、自動の分が減らないようにするため
@@ -48,6 +49,9 @@ skip_with_notice() { # skip_with_notice <ログに書く理由> <PR に書く理
   } >> "$GITHUB_OUTPUT"
   exit 0
 }
+
+# 読み取れなければ、レビューする側に倒す
+list_files_to_review() { bash "$(dirname "$0")/../pr-impact/list-files-to-review.sh" "$number" || true; }
 
 fields=number,state,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,author
 manual=0
@@ -85,7 +89,7 @@ if [ "$manual" = 0 ]; then
   [ "$count" -lt "$MAX_REVIEWS" ] || skip "自動レビューの上限（${MAX_REVIEWS}回）に達しました"
   case "$(get .headRefName)" in
     ai/issue-*)
-      if [ "$(gh api "repos/${GH_REPO}/pulls/${number}" --jq .commits)" = 1 ]; then
+      if [ "$(gh api "repos/${GH_REPO}/pulls/${number}" --jq .commits)" = 1 ] && [ -n "$(list_files_to_review)" ]; then
         skip_with_notice "自動実装が作ったばかりの PR です（作る前に確かめています）" \
           "この版には AI レビューを行いません。自動実装が作った最初の版で、PR を作る前に、別の Claude が変更を確かめているためです。結果は、PR の本文の「別の Claude によるレビュー」にあります。この後に push があれば、AI レビューが動きます。"
       fi

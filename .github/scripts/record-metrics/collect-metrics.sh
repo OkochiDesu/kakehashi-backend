@@ -53,7 +53,7 @@ query='query($search: String!, $endCursor: String) {
   search(type: ISSUE, query: $search, first: 10, after: $endCursor) {
     pageInfo { hasNextPage endCursor }
     nodes { ... on PullRequest {
-      number createdAt mergedAt headRefName author { login }
+      number createdAt mergedAt headRefName author { login } labels(first: 50) { nodes { name } }
       closingIssuesReferences(first: 1) { nodes { number createdAt } }
       commits(first: 100) { nodes { commit { message parents { totalCount } author { user { login } name } } } }
       reviews(first: 100) { nodes { databaseId state body author { login } } }
