@@ -7,7 +7,7 @@
 #
 # 全体の流れ
 #
-#   きっかけ: record-metrics.yml の collect ジョブ。毎日1回と、手動の実行
+#   きっかけ: record-metrics.yml の collect ジョブ。main への push（マージのたび）、毎日1回、手動の実行
 #     1. 直近の DAYS 日にマージされた、kakehashi-ai[bot] の PR を集める
 #     2. metrics ブランチに記録済みの PR を除く。RESEND が true なら除かない
 #     3. PR ごとに、最初の CI の結果と、Claude を動かしたジョブの使用量を読む。
