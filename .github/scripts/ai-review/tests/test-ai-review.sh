@@ -61,7 +61,8 @@ case "$*" in
   *"/reviews?"*) cat "$WORK/reviews.json" ;;
   *"/issues/7/comments?"*) if [ -f "$WORK/issue-comments.json" ]; then cat "$WORK/issue-comments.json"; else echo "[]"; fi ;;
   *"/comments?"*) cat "$WORK/comments.json" ;;
-  "api repos/o/r/pulls/7 --jq .commits") echo "$COMMITS" ;;
+  "api repos/o/r/pulls/7") jq --argjson commits "$COMMITS" '{head: {ref: .headRefName}, body, commits: $commits}' "$WORK/pr.json" ;;
+  *"/issues/7/timeline?"*) [ -n "${FAIL_TIMELINE:-}" ] && exit 1; echo "[{\"event\": \"${EVENT:-committed}\"}]" ;;
   "api repos/o/r/pulls/7 --jq .changed_files") if [ -n "${CHANGED:-}" ]; then echo 1; else echo 3; fi ;;
   *) echo "想定していない gh: $*" >&2; exit 1 ;;
 esac
@@ -101,11 +102,17 @@ pr '.isCrossRepository = true'; selected "fork の PR は見ない" go=false
 selected "手動でも、fork の PR は見ない" go=false workflow_dispatch
 pr '.author.login = "app/dependabot"'; selected "Dependabot の PR は見ない" go=false
 pr '.state = "MERGED"'; selected "手動でも、閉じた PR は見ない" go=false workflow_dispatch
-pr '.headRefName = "ai/issue-5-1"'; : > "$GITHUB_OUTPUT"; COMMITS=1 HEAD_BRANCH=feat/a HEAD_SHA=new GITHUB_EVENT_NAME=workflow_run bash "$scripts/select-pr.sh" > /dev/null 2>&1
+first='.headRefName = "ai/issue-5-1" | .body = "本文\n\n## 別の Claude によるレビュー\n\n1回行いました"'
+pr "$first"; : > "$GITHUB_OUTPUT"; COMMITS=1 HEAD_BRANCH=feat/a HEAD_SHA=new GITHUB_EVENT_NAME=workflow_run bash "$scripts/select-pr.sh" > /dev/null 2>&1
 check "自動実装が作ったばかりの PR は見ない" "0 go=false pr=7 notice<<NOTICE_END" "$? $(head -n 3 "$GITHUB_OUTPUT" | paste -sd' ')"
+check "確かめる見出しが、自動実装の指示にある" 1 "$(grep -c '要約の「別の Claude によるレビュー」には' "$scripts/../../workflows/ai-implement.yml")"
 check "自動実装が作ったばかりの PR では、PR に書く理由と、確かめた版と実行ログを出す" "1/1/NOTICE_END" "$(grep -c '別の Claude によるレビュー' "$GITHUB_OUTPUT")/$(grep -cF '確かめた版: `new`（[実行ログ](https://github.com/o/r/actions/runs/1)）' "$GITHUB_OUTPUT")/$(tail -n 1 "$GITHUB_OUTPUT")"
 CHANGED=docs/a.md COMMITS=1 selected "自動実装が作ったばかりでも、人間が確かめるファイルがなければ見る" "$(go 1)"
 COMMITS=2 selected "自動実装の PR も、直した後は見る" "$(go 1)"
+EVENT=head_ref_force_pushed COMMITS=1 selected "コミットを作り直して1つのままにした版は見る" "$(go 1)"
+FAIL_TIMELINE=1 COMMITS=1 selected "履歴を読み取れなければ見る" "$(go 1)"
+pr "$first"' | .body = "> 要約を書かずに終わりました。別の Claude によるレビューの結果も確かめられません"'; COMMITS=1 selected "作る前のレビューの結果がない PR は見る" "$(go 1)"
+pr "$first"' | .headRefName = "feat/a"'; COMMITS=1 selected "自動実装のブランチでなければ、見出しがあっても見る" "$(go 1)"
 
 echo "--- 材料を集める"
 export GITHUB_EVENT_NAME=workflow_run
