@@ -41,13 +41,13 @@ uses: <作者>/<リポジトリの名前>@<40桁のコミット ID> # v4.0.0
 ```
 
 - GitHub の「すべての Action をコミット ID で指定しないと動かない」設定は使えません。ラベルの Action も止まるためです。代わりに、使ってよい Action の一覧へ、そのほかの Action をコミット ID 付きで登録します。
-- 使ってよい Action の一覧は、Settings > Actions > General にあります。`oven-sh/setup-bun` も登録しています。`claude-code-action` が中で使うためです。
-- コミット ID を更新するときは、使ってよい Action の一覧も更新します。一覧にない ID の Action は動かず、CI が失敗します。
+- 使ってよい Action の一覧は、[infra/github/actions.tf](../../infra/github/actions.tf) にあります（[変え方](terraform-github.md)）。`oven-sh/setup-bun` も登録しています。`claude-code-action` が中で使うためです。
+- コミット ID を更新するときは、使ってよい Action の一覧も更新し、適用します。一覧にない ID の Action は動かず、CI が失敗します。
 - 更新の PR は、Dependabot が月1回作ります（`.github/dependabot.yml`）。
 
 ## main の保護
 
-Settings > Rules > Rulesets で設定しています。自動マージの[準備](../workflows/auto-merge.md#準備)をすると、「main の保護」と「人間の承認」の2つに分かれます。
+[infra/github/rulesets.tf](../../infra/github/rulesets.tf) で、「main の保護」と「人間の承認」の2つに分けて設定しています（[変え方](terraform-github.md)）。
 
 - PR を通さない変更、強制 push、削除を禁止する
 - マージには、1人の承認、すべての指摘の解決、CI（`ci.yml` の `check` ジョブ）と、人間の作業の検査（`human-tasks.yml` の `human-tasks` ジョブ）の成功が必要
@@ -59,7 +59,7 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 
 ## Environment の作り方
 
-リポジトリの Settings > Environments で、次の5つを作ります。どれも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
+次の5つを、[infra/github/environments.tf](../../infra/github/environments.tf) で作っています。どれも `main` のワークフローからだけ使えます。シークレットと変数は、Settings > Environments で登録します。
 
 | Environment | シークレット | 使うジョブ |
 | --- | --- | --- |

@@ -58,7 +58,7 @@ Claude が動く場所は3つある。「共通」はすべてで、ほかの章
 - 「Issue_Workflows実行依頼」ラベルは人間が付ける。AI は、どのアカウントでも付けない。
 
 ### PR の作り方
-- 設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`CLAUDE.md`、`mise.toml`）とビジネスロジックは、必ず別の PR にする。
+- 設定（`.github/`、`.claude/`、`.githooks/`、`.devcontainer/`、`infra/`、`CLAUDE.md`、`mise.toml`）とビジネスロジックは、必ず別の PR にする。
 - ビジネスロジックは、1つの Issue につき1つの PR にする。関連する小さな設定変更は、1つの PR にまとめる。
 - 関係のない変更は、ほかの PR のマージを待たず、`main` から分岐して進める。
 - `--assignee` に、作業を頼んだ人の GitHub のアカウント名を指定する。

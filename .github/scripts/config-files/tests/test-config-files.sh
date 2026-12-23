@@ -40,7 +40,7 @@ for path in .github/workflows/ci.yml .github/actions/setup-toolchain/action.yml 
 done
 for path in .github/scripts/ci/check-docs.sh .github/scripts/ai-implement/read-issue.sh .github/labels.yml .github/dependabot.yml .github/README.md \
   .claude/skills/adr/SKILL.md .claude/agents/goldfish-review.md .claude/rules/workflow.md .githooks/pre-push .devcontainer/Dockerfile \
-  CLAUDE.md src/CLAUDE.md mise.toml; do
+  infra/github/rulesets.tf CLAUDE.md src/CLAUDE.md mise.toml; do
   check "設定だが、Claude に任せる: $path" "config" "$(kind "$path")"
 done
 for path in src/main/kotlin/A.kt docs/workflows/ai-fix.md docs/notes/github-actions.md build.gradle.kts README.md docs/CLAUDE.md.txt x/mise.toml; do

@@ -46,7 +46,7 @@ human_only=(
 )
 config=(
   "${human_only[@]}"
-  '(\.github|\.claude|\.githooks|\.devcontainer)/.*'
+  '(\.github|\.claude|\.githooks|\.devcontainer|infra)/.*'
   '(.*/)?CLAUDE\.md'
   'mise\.toml'
 )
