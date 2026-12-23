@@ -77,6 +77,8 @@ for path in docs/rules/x.md docs/adr/x.md docs/TODO.md .github/x.md src/main/kot
 done
 check "/ を重ねても、今ある設計判断の変更は頼めない" "1 0 0" "$(change docs//adr/x.md modified)"
 check "/ を重ねても、TODO の変更は頼めない" "1 0 0" "$(change docs//TODO.md modified)"
+mkdir -p "$work/repo/.github"; touch "$work/repo/.github/labels.yml"
+check "任せてよいファイルでも、文書とテスト以外は頼めない" "1 0 0" "$(change .github/labels.yml modified)"
 check "範囲の中と外が混ざれば頼めない" "1 0 0" "$(create '.changes += [{path: "mise.toml", status: "modified", what: "w"}]')"
 check "変えるファイルがなければ頼めない" "1 0 0" "$(create '.changes = []')"
 check "題名が空なら頼めない" "1 0 0" "$(create '.title = " "')"

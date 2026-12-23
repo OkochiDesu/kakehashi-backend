@@ -1,7 +1,7 @@
 {
   "nodes": [
     { "id": "owner", "region": "github", "group": "人間", "label": "人間（ユーザ）", "summary": "作業を依頼し、できた PR を確認して、承認とマージをする。実装中の作業には関わらない。" },
-    { "id": "main-rule", "region": "github", "group": "保護と検査", "label": "main の保護", "summary": "main への直接の push を禁止し、検査の成功と承認がそろうまでマージできないようにする GitHub の設定（ruleset）。", "doc": "docs/notes/github-actions.md" },
+    { "id": "main-rule", "region": "github", "group": "保護と検査", "label": "main の保護", "summary": "main への直接の push を禁止し、検査の成功と承認がそろうまでマージできないようにする GitHub の設定（ruleset）。承認だけは、マージ専用の App が影響の小さい PR で飛ばせる。", "doc": "docs/notes/github-actions.md" },
     { "id": "codeql", "region": "github", "group": "保護と検査", "label": "CodeQL", "summary": "コードの脆弱性を GitHub が自動で調べ、Security タブに知らせる。", "doc": "docs/notes/security-settings.md" },
     { "id": "claude-actions", "region": "claude", "group": "実行場所", "label": "Actions の Claude", "summary": "GitHub Actions の中で動く Claude。担当はファイルの変更と指摘の作成まで。commit、push、投稿は、後続のジョブのスクリプトが行う。" },
     { "id": "claude-local", "region": "claude", "group": "実行場所", "label": "手元の Claude", "summary": "人間と会話しながら動く Claude Code。Claude への制限を決めるファイル（.github/workflows/ など）の変更は、こちらで行う。" }
@@ -20,16 +20,20 @@
     "ai-publish": "push、PR の作成、返信をするジョブだけが使える鍵の置き場所。",
     "ai-review": "PR に指摘を書くジョブだけが使える鍵の置き場所。",
     "langfuse": "評価の数字を Langfuse に送るジョブだけが使える鍵の置き場所。",
+    "auto-merge": "影響の小さい PR をマージするジョブだけが使える鍵の置き場所。",
     "github-pages": "この地図を GitHub Pages に公開するジョブが使う場所。鍵は入っていない。"
   },
   "variables": {
+    "AUTO_MERGE": "on なら、影響の小さい PR を自動でマージする。消すと止まる。",
+    "KAKEHASHI_MERGER_CLIENT_ID": "マージ専用の App の ID。Environment「auto-merge」に登録する。",
     "CLAUDE_MAX_PARALLEL": "同時に動く Claude の数の上限。未設定なら1。",
     "LANGFUSE_PROJECT_ID": "評価の数字を送る先の、Langfuse のプロジェクトの ID。Environment「langfuse」に登録する。",
     "TRANSCRIPT_CERTIFICATE": "Claude とのやり取りの文章を暗号化する証明書。開ける鍵は Environment「langfuse」にある。未設定なら、文章を残さない。"
   },
   "apps": {
     "KAKEHASHI_AI_PRIVATE_KEY": { "id": "app-kakehashi-ai", "label": "kakehashi-ai", "summary": "commit、push、PR の作成、返信をするときの bot の名前（GitHub App）。" },
-    "KAKEHASHI_REVIEWER_PRIVATE_KEY": { "id": "app-kakehashi-reviewer", "label": "kakehashi-reviewer", "summary": "AI レビューの指摘を書くときの bot の名前（GitHub App）。承認はしない。" }
+    "KAKEHASHI_REVIEWER_PRIVATE_KEY": { "id": "app-kakehashi-reviewer", "label": "kakehashi-reviewer", "summary": "AI レビューの指摘を書くときの bot の名前（GitHub App）。承認はしない。" },
+    "KAKEHASHI_MERGER_PRIVATE_KEY": { "id": "app-kakehashi-merger", "label": "kakehashi-merger", "summary": "影響の小さい PR をマージするときの bot の名前（GitHub App）。人間の承認だけを飛ばせる。" }
   },
   "architecture": {
     "style": "",
@@ -96,6 +100,7 @@
         { "at": "build.gradle.kts", "text": "アプリをビルドし、テストを動かす。" },
         { "at": ".github/workflows/ai-review.yml", "lane": "claude", "text": "CI が成功すると、Claude がレビューする（1つの PR で2回まで）。自動実装が作った直後の PR は、原則として省く。" },
         { "at": ".github/workflows/pr-ready.yml", "text": "指摘への対応が終わると、「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける。" },
+        { "at": ".github/scripts/pr-impact/merge-small-prs.sh", "text": "影響の小さい PR なら、人間の承認なしでマージして終わる。自動でマージした PR が取り消されていれば、マージしない。" },
         { "at": "owner", "text": "差分を確認し、承認する。直してほしいことがあれば、指摘を書く。" },
         { "at": "main-rule", "text": "検査の成功と承認がそろうと、人間がマージできる。" }
       ]

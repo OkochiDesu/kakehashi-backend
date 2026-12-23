@@ -42,12 +42,12 @@ mkdir -p "$work/bin"
 cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
-  "api repos/o/"*"/rulesets --jq"*) echo 1 ;;
-  "api repos/o/r/rulesets/1")
-    echo '{"rules":[{"type":"pull_request","parameters":{"required_approving_review_count":1,"required_review_thread_resolution":true}},
-      {"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"check"}]}}]}' ;;
-  # 一覧は読めても、中身を読めないリポジトリ
-  "api repos/o/broken/rulesets/1") exit 1 ;;
+  # 保護を「検査」と「承認」の2つに分けたリポジトリ
+  "api repos/o/r/rules/branches/main")
+    echo '[{"type":"deletion"},{"type":"pull_request","parameters":{"required_approving_review_count":0,"required_review_thread_resolution":true}},
+      {"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"check"}]}},
+      {"type":"pull_request","parameters":{"required_approving_review_count":1,"required_review_thread_resolution":false}}]' ;;
+  "api repos/o/broken/rules/branches/main") exit 1 ;;
   *) echo "想定していない gh: $*" >&2; exit 1 ;;
 esac
 GH
@@ -64,6 +64,7 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   check "開始時に動く workflow_run（types が requested だけ）は、ラベルを分ける" "開始時に起動" "$(edge "$real" $w/ci.yml $w/pr-conflict-scan.yml)"
   check "repository_dispatch を、ワークフローの間の矢印にする" "依頼" "$(edge "$real" $w/pr-conflict-scan.yml $w/ai-resolve-conflict.yml)"
   check "マージに必須の検査へ、main の保護から矢印を引く" "成功が必須" "$(edge "$real" main-rule $w/ci.yml)"
+  check "保護が2つに分かれていても、承認の数と指摘の解決を出す" "1人 すべて解決するまでマージできない" "$(map "$real" '[.nodes[] | select(.id == "main-rule") | .facts[1:][][1]] | join(" ")')"
   check "同じフォルダのシェルを、名前だけで呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/ai-implement/confirm-start.sh $s/ai-implement/set-status.sh)"
   check "ほかのフォルダのシェルを呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/codeql-issues/sync-issues.sh $s/ai-implement/set-status.sh)"
   check "sh ではない道具（awk、jq）にも、矢印を引く" "使う 使う" "$(edge "$real" .claude/hooks/require-gh-ai.sh .claude/hooks/strip-text.awk) $(edge "$real" $s/project-map/build-map.sh $s/project-map/collect.jq)"

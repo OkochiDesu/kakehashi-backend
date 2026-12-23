@@ -43,10 +43,9 @@ git ls-files -- .github .claude .devcontainer .githooks docs src build.gradle.kt
       esac
     done | jq -s . > "$work/files.json"
 
-# main に効いている ruleset の中身。公開のリポジトリなら、読み取りの権限だけで読める
-if id=$(gh api "repos/${repo}/rulesets" --jq '[.[] | select(.target == "branch")][0].id // empty' 2> /dev/null) && [ -n "$id" ] \
-  && gh api "repos/${repo}/rulesets/${id}" > "$work/ruleset.json" 2> /dev/null; then
-  :
+# main に効いている決まり。保護（ruleset）が複数に分かれていても、まとめて返る。公開のリポジトリなら、読み取りの権限だけで読める
+if rules=$(gh api "repos/${repo}/rules/branches/main" 2> /dev/null) && jq -e 'length > 0' <<< "$rules" > /dev/null; then
+  jq '{rules: .}' <<< "$rules" > "$work/ruleset.json"
 else
   echo "main の保護の設定を読めなかったので、必須の検査は地図に出しません" >&2
   echo null > "$work/ruleset.json"

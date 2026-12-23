@@ -119,13 +119,15 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 
 ## pr-impact/
 
-人間の確認が要るかどうかを判定します（[条件](../../docs/workflows/pr-impact.md)）。
+人間の確認が要るかどうかを判定し（[条件](../../docs/workflows/pr-impact.md)）、要らない PR をマージします（[自動マージ](../../docs/workflows/auto-merge.md)）。
 
 | ファイル | 呼び出すところ | 内容 |
 | --- | --- | --- |
-| [list-files-to-review.sh](pr-impact/list-files-to-review.sh) | `ai-review/select-pr.sh`、`pr-ready/update-pr-ready.sh`、下のスクリプト | PR が変えたファイルから、人間が確かめるものを選ぶ |
-| [files-to-review.jq](pr-impact/files-to-review.jq) | 上のスクリプト、`daily-improve/create-issue.sh` | 任せてよいファイルの条件 |
+| [list-files-to-review.sh](pr-impact/list-files-to-review.sh) | `ai-review/select-pr.sh`、`pr-ready/update-pr-ready.sh`、`check-review-needed.sh` | PR が変えたファイルから、人間が確かめるものを選ぶ |
+| [files-to-review.jq](pr-impact/files-to-review.jq) | 上のスクリプト、`daily-improve/create-issue.sh` | 影響レベルの分け方 |
+| [check-review-needed.sh](pr-impact/check-review-needed.sh) | 下の2つのスクリプト | 1つの PR について、人間の確認が要るかを判定する |
 | [update-impact-label.sh](pr-impact/update-impact-label.sh) | `pr-ready.yml` | 判定のラベルを付け外しする |
+| [merge-small-prs.sh](pr-impact/merge-small-prs.sh) | `pr-ready.yml` | 影響の小さい PR をマージする。取り消された PR があれば止まる |
 | [test-pr-impact.sh](pr-impact/tests/test-pr-impact.sh) | なし（CI と手元で実行する） | 上のスクリプトと、`ai-review.yml` との食い違いを試す |
 
 ## sync-labels/

@@ -2,14 +2,15 @@
 # 人間の確認が要るかどうかの判定（pr-impact/）を試す。
 #
 # 目的
-#   判定を間違えると、将来、人間が見るべき PR が見られないままマージされる。条件ごとに、正しく判定することを確かめる。
+#   判定を間違えると、人間が見るべき PR が、見られないままマージされる。条件ごとに、正しく判定し、マージすることを確かめる。
 #
 # 全体の流れ
 #
 #   きっかけ: ci.yml の check ジョブ、または手元での実行
 #     1. 偽の gh を用意し、PR、変えたファイル、レビュー、コメントを、一時フォルダのファイルで返す
 #     2. 場面ごとにファイルを変えてスクリプトを動かし、選んだファイルと、ラベルの付け外しを期待と比べる
-#     3. pr-ready.yml と ai-review.yml の設定、レビューの見出しの書き方が、判定と合っているかを確かめる
+#     3. 一時フォルダに Git の履歴を作り、マージする条件と、取り消しの後に止まることを確かめる
+#     4. pr-ready.yml と ai-review.yml の設定、レビューの見出しの書き方が、判定と合っているかを確かめる
 #   結果: 1つでも期待と違えば、すべて試した後で終了コード 1 にする
 #
 # 使い方: bash .github/scripts/pr-impact/tests/test-pr-impact.sh
@@ -20,7 +21,7 @@ workflows="$scripts/../../workflows"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
-export GH_REPO=o/r READY_LABEL=PR_確認待ち SKIP_LABEL=PR_影響小 NEEDED_LABEL=PR_要確認 REVIEWER="kakehashi-reviewer[bot]" MAX_REVIEWS=2 WORK="$work"
+export GH_REPO=o/r READY_LABEL=PR_確認待ち SKIP_LABEL=PR_影響小 NEEDED_LABEL=PR_要確認 REVIEWER="kakehashi-reviewer[bot]" MAX_REVIEWS=2 WORK="$work" GITHUB_OUTPUT="$work/output" AUTO_LABEL=PR_自動マージ GH_TOKEN=read MERGE_TOKEN=merge
 failures=0
 
 check() { # check <説明> <期待> <実際>
@@ -30,7 +31,13 @@ check() { # check <説明> <期待> <実際>
 cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
+  "pr list --state all"*) cat "$WORK/all.json" ;;
   "pr list"*) cat "$WORK/prs.json" ;;
+  "api repos/o/r/pulls/7") jq --arg sha "${HEAD_NOW:-new}" '.[0] | {user: {login: (.author.login | sub("^app/(?<n>.*)$"; "\(.n)[bot]"))}, head: {sha: $sha}}' "$WORK/prs.json" ;;
+  *"/check-runs?check_name="*) all="$*"; name="${all#*check_name=}"; jq -r --arg name "${name%%&*}" '.[$name] // "なし"' "$WORK/checks.json" ;;
+  "api graphql"*) jq '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}' "$WORK/conversations.json" ;;
+  "api -X PUT repos/o/r/pulls/7/merge"*) [ -n "${FAIL_MERGE:-}" ] && exit 1; echo "merge($GH_TOKEN) ${*:5:2}" >> "$WORK/log" ;;
+  "pr comment 7"*) echo comment >> "$WORK/log" ;;
   *"/pulls/7/files?"*) [ -n "${FAIL_READ:-}" ] && exit 1; cat "$WORK/files.json" ;;
   "api repos/o/r/pulls/7 --jq .changed_files") echo "${TOTAL:-$(jq length "$WORK/files.json")}" ;;
   *"/pulls/7/reviews?"*) cat "$WORK/reviews.json" ;;
@@ -49,13 +56,19 @@ files() { # files <状態:パス...>
 listed() { bash "$scripts/list-files-to-review.sh" 7 2> /dev/null | paste -sd' '; }
 
 echo "--- 人間が確かめるファイル"
-files modified:docs/TODO.md added:docs/notes/a.md modified:README.md modified:SECURITY.md added:src/test/kotlin/ATests.kt
-check "文書の追加と変更、テストの追加は任せる" "" "$(listed)"
-for file in modified:docs/rules/testing.md added:docs/adr/infra-9999-a.md added:docs/CLAUDE.md modified:docs/map/extra.json removed:docs/TODO.md renamed:docs/notes/a.md \
-  modified:src/test/kotlin/ATests.kt removed:src/test/kotlin/ATests.kt added:src/test/resources/application.properties \
-  added:src/main/kotlin/A.kt added:src/main/docs/a.md modified:build.gradle.kts modified:.github/labels.yml modified:.github/README.md modified:CLAUDE.md added:x/README.md; do
+files modified:docs/TODO.md added:docs/notes/a.md modified:README.md modified:SECURITY.md added:src/test/kotlin/ATests.kt \
+  modified:.github/labels.yml modified:.github/ISSUE_TEMPLATE/ai-task.yml modified:.github/pull_request_template.md modified:.github/followup-issue.md
+check "文書の追加と変更、テストの追加、ラベルの一覧、ひな形は任せる" "" "$(listed)"
+for file in modified:docs/rules/testing.md added:docs/adr/infra-9999-a.md modified:docs/map/extra.json removed:docs/TODO.md \
+  modified:src/test/kotlin/ATests.kt removed:src/test/kotlin/ATests.kt added:src/test/resources/application.properties; do
   files modified:docs/TODO.md "$file"
-  check "人間が確かめる: $file" "${file#*:}" "$(listed)"
+  check "影響レベル中: $file" "中 ${file#*:}" "$(listed)"
+done
+for file in added:docs/CLAUDE.md added:docs/rules/CLAUDE.md renamed:docs/notes/a.md renamed:src/test/kotlin/ATests.kt added:src/main/kotlin/A.kt added:src/main/docs/a.md modified:build.gradle.kts \
+  removed:.github/labels.yml modified:.github/README.md modified:.github/workflows/ci.yml modified:.github/scripts/ci/check-docs.sh modified:.github/dependabot.yml \
+  modified:.claude/skills/adr/SKILL.md modified:.githooks/pre-push modified:.devcontainer/Dockerfile modified:mise.toml modified:CLAUDE.md added:x/README.md; do
+  files modified:docs/TODO.md "$file"
+  check "影響レベル大: $file" "大 ${file#*:}" "$(listed)"
 done
 files modified:docs/TODO.md; TOTAL=2 bash "$scripts/list-files-to-review.sh" 7 > /dev/null 2>&1; check "一部のファイルしか読み取れなければ、失敗する" 1 "$?"
 
@@ -72,21 +85,27 @@ comment() { # comment <ファイル> <書いた人> <種類> <本文>
 }
 reset() { pr; files modified:docs/TODO.md; reviews new:0; echo '[]' > "$work/comments.json"; echo '[]' > "$work/threads.json"; }
 judged() { # judged <説明> <期待するラベルの操作> [期待する終了コード]
-  : > "$work/log"
+  : > "$work/log"; : > "$work/output"
   bash "$scripts/update-impact-label.sh" > "$work/out" 2>&1
   check "$1" "${3:-0}/$2" "$?/$(paste -sd' ' "$work/log")"
 }
 reset; judged "任せてよいファイルだけで、指摘がなければ確認不要" "--add-label PR_影響小"
+check "確認不要の PR があれば、マージするジョブを動かす" "found=true" "$(cat "$work/output")"
+HEAD_NOW=newer judged "判定の途中で push されたら要確認" "--add-label PR_要確認"
+check "確認不要の PR がなければ、マージするジョブを動かさない" "found=false" "$(cat "$work/output")"
 reviews old:2 new:0; judged "1回目の指摘を直し、2回目で指摘がなければ確認不要" "--add-label PR_影響小"
 reviews old:2 new:1; judged "2回目にも指摘があれば要確認" "--add-label PR_要確認"
 reviews a:2 b:1 new:0; judged "3回目で指摘がなくなっても要確認" "--add-label PR_要確認"
 reviews old:0; judged "今の版をレビューしていなければ要確認" "--add-label PR_要確認"
 reviews; judged "レビューが1回もなければ要確認" "--add-label PR_要確認"
 reset; files modified:docs/TODO.md modified:src/main/A.kt; judged "人間が確かめるファイルがあれば要確認" "--add-label PR_要確認"
+check "理由に、レベルを書く" 1 "$(grep -c "影響レベル大: src/main/A.kt など、人間が確かめるファイルが1件" "$work/out")"
 reset; pr '.[0].author.login = "o"'; judged "人間が作った PR は要確認" "--add-label PR_要確認"
 pr '.[0].author.login = "app/dependabot"'; judged "Dependabot の PR は要確認" "--add-label PR_要確認"
 reset; comment comments o User "ここは?"; judged "会話欄に人間のコメントがあれば要確認" "--add-label PR_要確認"
 reset; comment threads o User "直して"; judged "行に人間のコメントがあれば要確認" "--add-label PR_要確認"
+reset; jq -n '[{user: {login: "o", type: "User"}, state: "CHANGES_REQUESTED", body: ""}]' > "$work/r.json"; jq -s add "$work/reviews.json" "$work/r.json" > "$work/r2.json"; mv "$work/r2.json" "$work/reviews.json"
+judged "変更を求めるレビューは、本文がなくても要確認" "--add-label PR_要確認"
 reset; comment comments o User "Claude Code からの返信です。直しました"; judged "人間のアカウントで投稿した Claude の返信は、人間のコメントに数えない" "--add-label PR_影響小"
 reset; comment comments kakehashi-ai[bot] Bot "対応しました"; judged "bot のコメントは、人間のコメントに数えない" "--add-label PR_影響小"
 
@@ -99,7 +118,67 @@ reset; pr '.[0].isCrossRepository = true'; judged "fork の PR は調べない" 
 reset; pr '.[0].labels += [{name: "PR_影響小"}]'; FAIL_READ=1 judged "読み取れなければ、確認不要のままにしない" "--remove-label PR_影響小 --add-label PR_要確認" 1
 reset; FAIL_EDIT=1 judged "ラベルを付けられなければ失敗する" "" 1
 
+echo "--- 自動マージ"
+repo="$work/repo"
+git init -q -b main "$repo"
+git -C "$repo" config user.name t; git -C "$repo" config user.email t@example.com; git -C "$repo" config commit.gpgsign false
+commit() { git -C "$repo" commit -q --allow-empty -m "$1"; }
+commit 最初
+git -C "$repo" switch -q -c work; commit "PR の1つ目のコミット"; inner=$(git -C "$repo" rev-parse HEAD); commit "PR の2つ目のコミット"
+git -C "$repo" switch -q main; git -C "$repo" merge -q --no-ff -m "PR 5 のマージ" work; merged=$(git -C "$repo" rev-parse HEAD)
+start=$merged
+all() { # all <自動マージのラベルを付けるなら true> [足す PR の JSON]
+  jq -n --arg oid "$merged" --argjson auto "$1" --argjson more "${2:-[]}" '[{number: 5, state: "MERGED", body: "本文", mergeCommit: {oid: $oid}, labels: (if $auto then [{name: "PR_自動マージ"}] else [] end)}] + $more' > "$work/all.json"
+}
+ready() {
+  reset; pr '.[0] |= (.labels += [{name: "PR_影響小"}] | .isDraft = false)'; all true
+  echo '{"check": "success", "human-tasks": "success"}' > "$work/checks.json"; echo '[{"isResolved": true}]' > "$work/conversations.json"
+  git -C "$repo" reset -q --hard "$start"
+}
+merging() { # merging <説明> <期待する gh の操作> [期待する終了コード]
+  : > "$work/log"
+  (cd "$repo" && bash "$scripts/merge-small-prs.sh") > "$work/out" 2>&1
+  check "$1" "${3:-0}/$2" "$?/$(paste -sd" " "$work/log")"
+}
+done_log="--add-label PR_自動マージ merge(merge) -f sha=new comment"
+ready; merging "条件を満たせば、目印を付け、マージ専用のトークンで、調べた版だけをマージする" "$done_log"
+for label in PR_確認待ち PR_影響小; do
+  ready; pr ".[0] |= (.labels = [{name: \"$label\"}] | .isDraft = false)"; merging "$label だけでは、マージしない" ""
+done
+ready; pr '.[0] |= (.labels += [{name: "PR_影響小"}] | .isDraft = true)'; merging "下書きは、マージしない" ""
+ready; files modified:docs/TODO.md modified:.github/workflows/ci.yml; merging "ラベルが付いていても、人間が確かめるファイルがあれば、マージしない" ""
+ready; comment comments o User "待って"; merging "ラベルが付いた後に人間がコメントしたら、マージしない" ""
+ready; HEAD_NOW=newer merging "ラベルが付いた後に push されたら、マージしない" ""
+for name in check human-tasks; do
+  ready; jq --arg name "$name" '.[$name] = "failure"' "$work/checks.json" > "$work/c.json"; mv "$work/c.json" "$work/checks.json"; merging "検査「$name」が失敗していれば、マージしない" ""
+  jq --arg name "$name" 'del(.[$name])' "$work/checks.json" > "$work/c.json"; mv "$work/c.json" "$work/checks.json"; merging "検査「$name」の結果がなければ、マージしない" ""
+done
+ready; echo '[{"isResolved": true}, {"isResolved": false}]' > "$work/conversations.json"; merging "解決していない会話があれば、マージしない" ""
+ready; FAIL_READ=1 merging "読み取れなければ、マージせずに失敗する" "" 1
+ready; FAIL_MERGE=1 merging "マージに失敗したら、目印を外して失敗する" "--add-label PR_自動マージ --remove-label PR_自動マージ" 1
+
+echo "--- 取り消しの後に止まる"
+for state in OPEN MERGED; do
+  ready; all true "[{\"number\": 6, \"state\": \"$state\", \"body\": \"Reverts o/r#5\", \"labels\": [], \"mergeCommit\": null}]"; merging "取り消しの PR が $state なら、ほかの PR もマージしない" ""
+done
+check "止めた理由と、再開の仕方を書く" 1 "$(grep -c "取り消された PR: #5。再開するときは" "$work/out")"
+ready; all true '[{"number": 6, "state": "CLOSED", "body": "Reverts o/r#5", "labels": [], "mergeCommit": null}]'; merging "取り消しの PR をマージせずに閉じたら、止めない" "$done_log"
+ready; all true '[{"number": 60, "state": "MERGED", "body": "Reverts o/r#50", "labels": [], "mergeCommit": {"oid": "x"}}]'; merging "番号の先頭が同じだけの、別の PR の取り消しでは止めない" "$done_log"
+ready; commit "取り消し
+
+This reverts commit $merged, reversing
+changes made to abc."; merging "マージのコミットを取り消したら、止める" ""
+all false; merging "人間が目印を外したら、再開する" "$done_log"
+ready; commit "取り消し
+
+This reverts commit $inner."; merging "PR の中のコミットを1つ取り消しても、止める" ""
+ready; commit "取り消し
+
+This reverts commit $(git -C "$repo" rev-parse "$merged^1")."; merging "自動でマージしていないコミットの取り消しでは、止めない" "$done_log"
+ready; git clone -q --depth 1 "file://$repo" "$work/shallow"; full="$repo"; repo="$work/shallow"; merging "履歴が足りなければ、マージせずに失敗する" "" 1; repo="$full"
+
 echo "--- ほかのファイルとの食い違い"
+check "マージするジョブは、変数で止められる" 1 "$(grep -cF "if: vars.AUTO_MERGE == 'on' && " "$workflows/pr-ready.yml")"
 for name in REVIEWER MAX_REVIEWS; do
   check "$name が ai-review.yml と同じ" "$(grep -m1 -E "^ +${name}:" "$workflows/ai-review.yml" | sed 's/^ *//')" "$(grep -E "^ +${name}:" "$workflows/pr-ready.yml" | sed 's/^ *//' | sort -u)"
 done
