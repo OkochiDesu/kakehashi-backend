@@ -103,7 +103,7 @@ result; apply "競合の印が残っていれば、知らせて終わる" 0 mark
 check "印が残っているときは、push せずにラベルを付ける" "$HEAD_SHA/あり" "$(pushed rev-parse ai/b7)/$(has "--add-label")"
 apply "Claude に変えさせないファイルを main と違う中身にしていれば、知らせて終わる" 0 workflow
 check "変えていたときは、push せずにラベルを付ける" "$HEAD_SHA/あり" "$(pushed rev-parse ai/b7)/$(has 'AI に変更させないファイル（`.github/workflows/x.yml`）')"
-apply "ほかの設定は、main と違う中身でも push する" 0 config
+apply "ほかの設定は、main と違う中身でも push する（競合していない設定かは、まとめるときに調べる）" 0 config
 check "解消した設定を push している" z "$(pushed show ai/b7:.github/x)"
 result ".summary = \"$fake_token\""; apply "トークンの形があれば、失敗にする" 1 good
 check "トークンがあるときは、push せずにラベルを付ける" "$HEAD_SHA/あり" "$(pushed rev-parse ai/b7)/$(has "--add-label")"
@@ -123,6 +123,36 @@ printf '#!/bin/sh\necho "denied" >&2\nexit 1\n' > "$hook"
 apply "ほかの理由で拒否されたら、知らせてから失敗にする" 1 good
 check "ほかの理由のときも、ラベルを付ける" あり "$(has "push が拒否されました")"
 rm -f "$hook"
+
+echo "--- 解消した結果をまとめる（ai-resolve-conflict.yml の中のスクリプト）"
+awk '/- name: 解消した結果をファイルにまとめる/ { step=1 } step && /run: \|/ { run=1; next } run && NF && !/^          / { exit } run { sub(/^          /, ""); print }' \
+  "$workflows/ai-resolve-conflict.yml" > "$work/collect.sh"
+git init -q -b main "$work/collect"; cd "$work/collect" || exit 1
+mkdir -p .github/scripts/config-files; cp "$scripts/../config-files/filter-config-files.sh" .github/scripts/config-files/
+printf '1\n2\n3\n4\n5\n6\n7\n8\n9\n' | tee a.txt CLAUDE.md mise.toml > .github/x; git add -A; git commit -qm init
+# CLAUDE.md は競合し、mise.toml は別の行なので Git が自動で合わせる。.github/x は変わらない
+git switch -qc pr; sed -i 's/^1$/PR/' a.txt CLAUDE.md mise.toml; git commit -qam pr
+git switch -q main; sed -i 's/^1$/main/' a.txt CLAUDE.md; sed -i 's/^9$/main/' mise.toml; git commit -qam main
+collect() { # collect <解消の後に行う変更（シェルの命令）> : 競合を解消し、まとめた結果の resolved と summary を出す
+  git switch -qf --detach pr; git clean -qfd
+  git merge -q --no-commit main > /dev/null 2>&1
+  rm -rf "$work/collected"; mkdir -p "$work/collected"
+  git diff --name-only --diff-filter=U > "$work/collected/conflicts.txt"
+  echo 解消 > a.txt; echo 解消 > CLAUDE.md; eval "$1"
+  RESULT='{"resolved": true, "summary": "合わせた"}' NONE="" HEAD_SHA=$(git rev-parse pr) MAIN_SHA=$(git rev-parse main) RUNNER_TEMP="$work/collected" \
+    bash -eo pipefail "$work/collect.sh" > "$work/out" 2>&1
+  local status=$?
+  git merge --abort 2> /dev/null
+  [ "$status" = 0 ] || { echo "終了コード $status"; return; }
+  jq -r '"\(.resolved) \(.summary)"' "$work/collected/handoff/result.json"
+}
+check "競合した設定を解消し、Git が自動で合わせた設定があっても、解消できたことにする" "true 合わせた" "$(collect true)"
+check "競合していない、設定ではないファイルの変更は止めない" "true 合わせた" "$(collect 'echo x > src.txt')"
+check "競合していない設定を書き換えていれば、名前を書いて、解消できなかったことにする" \
+  "false 競合していない設定のファイル（\`.github/x\`）も書き換えたため、push しませんでした。" "$(collect 'echo x > .github/x')"
+check "設定のファイルを足したときも、消したときも同じ" "false/false" "$(collect 'echo x > .github/new' | cut -d' ' -f1)/$(collect 'rm .github/x' | cut -d' ' -f1)"
+check "Git が自動で合わせた設定を、後から書き換えたときも同じ" false "$(collect 'echo x > mise.toml' | cut -d' ' -f1)"
+check "一覧のスクリプトを空にされても、main の版で調べる" false "$(collect ': > .github/scripts/config-files/filter-config-files.sh' | cut -d' ' -f1)"
 
 echo "--- ワークフローとスクリプトの食い違い"
 step() { awk '/- name: 成果物にトークンが含まれていないか/ { p=1 } /- name: publish ジョブに渡す/ { p=0 } p' "$workflows/$1"; }

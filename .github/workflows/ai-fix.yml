@@ -247,8 +247,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Claude への許可と hook（.claude/settings.json、.claude/hooks/）を変える PR は対象にしていないので、どちらも main に入ったことのあるもの。
-      # CLAUDE.md とスキルは PR の版を使う（理由は docs/adr/infra-0020-ai-config-changes.md）
+      # .claude/settings.json と .claude/hooks/ を変える PR は対象にしていないので、この2つは main に入ったことのあるもの。
+      # CLAUDE.md、スキル、エージェントは PR の版を使う。スキルとエージェントの先頭に書いた許可と hook も、PR の版が効く（理由は docs/adr/infra-0020-ai-config-changes.md）
       - name: PR の版を取得する
         uses: actions/checkout@v7
         with:
