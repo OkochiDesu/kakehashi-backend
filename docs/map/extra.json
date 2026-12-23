@@ -91,7 +91,7 @@
       "title": "PR ができてからマージまで",
       "steps": [
         { "at": "event:pull_request", "text": "PR ができるか、push される。" },
-        { "at": ".github/workflows/ci.yml", "text": "書き方、スクリプト、文書、ビルドを検査する。失敗すると、AI が作った PR では自動修正が直す（2回まで）。" },
+        { "at": ".github/workflows/ci.yml", "text": "書き方、スクリプト、文書、ビルドを検査する。AI が作り、設定（.github/ など）を変えない PR で、文書かビルドの検査だけが失敗すると、自動修正が直す（2回まで）。AI が作った PR の失敗を直さないときは、「PR_AI対応不可」ラベルを付ける。" },
         { "at": "build.gradle.kts", "text": "アプリをビルドし、テストを動かす。" },
         { "at": ".github/workflows/ai-review.yml", "lane": "claude", "text": "CI が成功すると、Claude がレビューする（1つの PR で2回まで）。自動実装が作った直後の PR は、原則として省く。" },
         { "at": ".github/workflows/pr-ready.yml", "text": "指摘への対応が終わると、「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける。" },
