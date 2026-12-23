@@ -11,6 +11,9 @@ def span_id($n): $trace[:12] + ($n + 1 | tostring | "0000"[length:] + .);
 def reply_id($run; $n): $trace[22:31] + ($run | tostring | "000"[length:] + .) + ($n | tostring | "0000"[length:] + .);
 def tool_id($run; $n): $trace[12:21] + ($run | tostring | "000"[length:] + .) + ($n | tostring | "0000"[length:] + .);
 
+# 別の Claude の動きは、その Claude を呼び出した道具の下に置く。番号がない古い記録では、ワークフローの下に置く
+def parent_id($run; $parent): if ($parent | type) == "number" then tool_id($run; $parent) else span_id($run + 1) end;
+
 . as $pr
 # Langfuse は、トレースの項目で絞り込めるように、すべての区間に同じ項目を付けることを求めている
 | ([ text("langfuse.trace.name"; "PR #\(.pr)"),
@@ -56,19 +59,20 @@ def tool_id($run; $n): $trace[12:21] + ($run | tostring | "000"[length:] + .) + 
             # 道具を1回使うごとに、1つの区間にする
             ($tools | to_entries[] | .key as $n | .value
               | (if .started_at then .started_at | nano else $start end) as $from
-              | {traceId: $trace, spanId: tool_id($i; $n), parentSpanId: span_id($i + 1), kind: 1,
-                 name: (.name + (if .command then ": \(.command)" else "" end)),
+              | {traceId: $trace, spanId: tool_id($i; $n), parentSpanId: parent_id($i; .parent), kind: 1,
+                 name: (.name + (if .command // .agent then ": \(.command // .agent)" else "" end)),
                  startTimeUnixNano: $from, endTimeUnixNano: (if .ended_at then .ended_at | nano else $from end),
                  attributes: ($common + [
-                   text("langfuse.observation.type"; "tool"),
+                   text("langfuse.observation.type"; if .name == "Agent" or .name == "Task" then "agent" else "tool" end),
                    text("langfuse.observation.level"; {error: "ERROR", denied: "WARNING"}[.status] // "DEFAULT"),
                    text("langfuse.observation.metadata.status"; .status),
                    text("langfuse.observation.metadata.subagent"; .subagent)]
-                   + ($transcript.inputs[$n] // {} | if . == {} then [] else [text("langfuse.observation.input"; tojson)] end))}),
+                   + ($transcript.inputs[$n] // {} | if . == {} then [] else [text("langfuse.observation.input"; tojson)] end)
+                   + optional("langfuse.observation.output"; $transcript.answers[$n]?))}),
             # Claude が途中で書いた文章も、1つずつ区間にする
             ($transcript.replies // [] | to_entries[] | .key as $n | .value
               | ([.at | strings | try nano catch empty][0] // $start) as $from
-              | {traceId: $trace, spanId: reply_id($i; $n), parentSpanId: span_id($i + 1), kind: 1, name: "返答",
+              | {traceId: $trace, spanId: reply_id($i; $n), parentSpanId: parent_id($i; .parent), kind: 1, name: "返答",
                  startTimeUnixNano: $from, endTimeUnixNano: $from,
                  attributes: ($common + [
                    text("langfuse.observation.type"; "event"),
