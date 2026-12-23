@@ -1,10 +1,10 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。17あります。
+GitHub Actions のワークフロー本体。18あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
-| [ai-implement.yml](ai-implement.yml) | Issueに「Issue_Workflows実行依頼」ラベルを付ける / 手動実行 | Issueの内容をClaude Codeが実装し、PRを作る |
+| [ai-implement.yml](ai-implement.yml) | Issueに「Issue_Workflows実行依頼」ラベルを付ける / `daily-improve.yml` / 手動実行 | Issueの内容をClaude Codeが実装し、PRを作る |
 | [ai-review.yml](ai-review.yml) | CIの成功 / 手動実行 | PRをClaudeがレビューし、指摘をコメントする |
 | [review-submitted.yml](review-submitted.yml) | PRのレビューの送信 | 次の `ai-fix.yml` を始めるきっかけを作る |
 | [ai-fix.yml](ai-fix.yml) | `review-submitted.yml` の成功 / PR の会話欄へのコメント / CI の終了 / 手動実行 | PRの指摘と CI の失敗をClaudeが直し、返信する |
@@ -16,6 +16,7 @@ GitHub Actions のワークフロー本体。17あります。
 | [human-tasks.yml](human-tasks.yml) | すべてのPR（本文の編集を含む） | PRの本文の「マージ前に人間がすること」が終わるまで失敗する |
 | [report-failures.yml](report-failures.yml) | 毎日9時（日本時間） / 手動実行 | `main` で失敗したワークフローがあれば、Issueを作る |
 | [codeql-issues.yml](codeql-issues.yml) | 毎日9時30分（日本時間） / 手動実行 | CodeQL のアラートごとに Issue を作り、アラートが閉じたら Issue も閉じる |
+| [daily-improve.yml](daily-improve.yml) | 毎日6時（日本時間） / 手動実行 | Claudeが文書か足りないテストの改善を1つ選んでIssueを作り、`ai-implement.yml` を始める |
 | [record-metrics.yml](record-metrics.yml) | `main` への push / 毎日10時（日本時間） / 手動実行 | マージされた PR ごとに、人間の指摘の数や使用量を数え、`metrics` ブランチと Langfuse に記録する |
 | [review-accuracy.yml](review-accuracy.yml) | AI レビューの指示かモデルを変えるPR（案内だけ） / 手動実行 | 問題が分かっている過去の PR を AI にレビューさせ、見つけられた数を変える前と比べる |
 | [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける |
@@ -30,14 +31,16 @@ GitHub Actions のワークフロー本体。17あります。
 - [競合の解消（pr-conflict-scan.yml、ai-resolve-conflict.yml）](../../docs/workflows/conflict.md)
 - [評価の記録（record-metrics.yml）](../../docs/workflows/record-metrics.md)
 - [AI レビューの精度テスト（review-accuracy.yml）](../../docs/workflows/review-accuracy.md)
+- [毎日の改善（daily-improve.yml）](../../docs/workflows/daily-improve.md)
 
 ## 起動できる人
 
-次の6つのうち、手動の実行があるものは、リポジトリの持ち主だけが動かせます。
+次の7つのうち、手動の実行があるものは、リポジトリの持ち主だけが動かせます。
 
 | ワークフロー | 自動で動く条件 |
 | --- | --- |
-| `ai-implement.yml` | リポジトリの持ち主が「Issue_Workflows実行依頼」ラベルを付けた |
+| `ai-implement.yml` | リポジトリの持ち主が「Issue_Workflows実行依頼」ラベルを付けた。または、`daily-improve.yml` が Issue を作った |
+| `daily-improve.yml` | 毎日6時になった |
 | `ai-review.yml` | リポジトリの持ち主か `kakehashi-ai[bot]` が push した PR で、CI が成功した |
 | `ai-fix.yml` | リポジトリの持ち主か `kakehashi-reviewer[bot]` が、PR にレビューを書いた |
 | `pr-conflict-scan.yml` | `main` に push された。または、このリポジトリのブランチから作った PR の CI が始まった |

@@ -31,6 +31,11 @@
   color: "#c2e0c6"
   description: "PR ができた。続きは PR で確認する"
 
+# Issue の種類
+- name: "Issue_毎日の改善"
+  color: "#bfdadc"
+  description: "毎日の改善で AI が作った Issue。実装は自動で始まる"
+
 # PR の状態（pr-ready.yml、ai-fix.yml、pr-conflict-scan.yml、ai-resolve-conflict.yml）
 - name: "PR_確認待ち"
   color: "#0e8a16"

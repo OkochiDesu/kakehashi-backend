@@ -34,6 +34,7 @@ human_only=(
   '\.github/scripts/pr-conflict-scan/scan-conflicts\.sh'
   '\.github/scripts/human-tasks/check-human-tasks\.sh'
   '\.github/scripts/pr-impact/.*'
+  '\.github/scripts/daily-improve/.*'
   # AI レビューの問題と採点。変えられると、指示を悪くしても点数を高く見せられる
   '\.github/scripts/review-accuracy/.*'
   '(\.github/|docs/)?CODEOWNERS'

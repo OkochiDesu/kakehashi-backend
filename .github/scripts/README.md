@@ -22,6 +22,16 @@
 | [create-followup-issues.sh](ai-implement/create-followup-issues.sh) | `publish`（`create-pr.sh` から） | Claude の報告から確認用の Issue を作る |
 | [test-ai-implement.sh](ai-implement/tests/test-ai-implement.sh) | なし（CI と手元で実行する） | 上の5つと、成果物の検査を試す |
 
+## daily-improve/
+
+[daily-improve.yml](../workflows/daily-improve.yml) が使います。
+
+| ファイル | 呼び出すジョブ | 内容 |
+| --- | --- | --- |
+| [select-day.sh](daily-improve/select-day.sh) | `select` | 前の改善の Issue が開いていないかを確かめ、前に出した改善の一覧を作る |
+| [create-issue.sh](daily-improve/create-issue.sh) | `create` | Claude が選んだ改善が範囲の中かを確かめ、Issue を作って自動実装を始める |
+| [test-daily-improve.sh](daily-improve/tests/test-daily-improve.sh) | なし（CI と手元で実行する） | 上の2つと、`ai-implement.yml` との食い違いを試す |
+
 ## ai-review/
 
 [ai-review.yml](../workflows/ai-review.yml) が使います。
@@ -114,6 +124,7 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | ファイル | 呼び出すところ | 内容 |
 | --- | --- | --- |
 | [list-files-to-review.sh](pr-impact/list-files-to-review.sh) | `ai-review/select-pr.sh`、`pr-ready/update-pr-ready.sh`、下のスクリプト | PR が変えたファイルから、人間が確かめるものを選ぶ |
+| [files-to-review.jq](pr-impact/files-to-review.jq) | 上のスクリプト、`daily-improve/create-issue.sh` | 任せてよいファイルの条件 |
 | [update-impact-label.sh](pr-impact/update-impact-label.sh) | `pr-ready.yml` | 判定のラベルを付け外しする |
 | [test-pr-impact.sh](pr-impact/tests/test-pr-impact.sh) | なし（CI と手元で実行する） | 上のスクリプトと、`ai-review.yml` との食い違いを試す |
 

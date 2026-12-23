@@ -4,7 +4,7 @@ Issue に「Issue_Workflows実行依頼」ラベルを付けると、Claude が�
 
 ```mermaid
 flowchart TD
-    Start(["「Issue_Workflows実行依頼」ラベルが付く\nor 手動実行(issue_number指定)"]) --> B0{"起動できる人?"}
+    Start(["「Issue_Workflows実行依頼」ラベルが付く\nor 手動実行(issue_number指定)\nor 毎日の改善"]) --> B0{"起動できる人?"}
     B0 -- はい --> A0{"ジョブ: start\n(issues: write)\n開いている PR がなく、\n1分以内にラベルが\n外されていない?"}
     A0 -- いいえ --> Skip
     A0 -- はい --> A1["ラベルを「Issue_Workflows実行中」にする"]
@@ -58,6 +58,7 @@ flowchart TD
 | 決めたこと | 理由 |
 | --- | --- |
 | ラベルを付けた人（手動のときは実行した人）が、許可した人かを確かめる | 許可した人が、Issue を読んでからラベルを付ける運用のため。Issue を書いた人は問わない |
+| 毎日の改善（`daily-improve.yml`）の Issue だけは、人間のラベルなしで始める | 人間が PR だけを見ればよいようにするため。GitHub Actions が作り、ラベル「Issue_毎日の改善」が付いた、開いている Issue かを確かめる（[infra-0025](../adr/infra-0025-daily-improve.md)） |
 | ラベルを付けた時点のタイトルと本文を Claude に渡す | 後から Issue を書き換えられても、影響しないようにするため |
 | 1分待ってから始める | 始まると Claude の利用枠を使い、不要な PR もできるため。待つ間にラベルを外せば始まらない |
 | その Issue から作った PR が開いていれば、始めない | 同じ Issue の PR が重ならないようにするため |

@@ -11,5 +11,6 @@
 | [pr-impact.md](pr-impact.md) | `pr-ready.yml` | 人間の確認が要るかどうかの判定の条件を調べる・変えるとき |
 | [record-metrics.md](record-metrics.md) | `record-metrics.yml` | AI の作業の評価に使う数字の、数え方と記録先を調べる・変えるとき |
 | [review-accuracy.md](review-accuracy.md) | `review-accuracy.yml` | AI レビューの指示やモデルを変えるとき、精度テストの結果を読むとき |
+| [daily-improve.md](daily-improve.md) | `daily-improve.yml` | 毎日の改善で AI に頼む範囲を調べる・変えるとき、止めるとき |
 
 ワークフローの動きを変えたら、ここの説明も同じ PR で直します。ファイルを足すのは、`.github/workflows/README.md` の節が長くなり、分けたほうが読みやすいときだけです。

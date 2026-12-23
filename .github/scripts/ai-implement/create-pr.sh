@@ -115,7 +115,7 @@ body="$RUNNER_TEMP/pr-body.md"
   echo "この PR は GitHub Actions 上の Claude Code が作成しました（[実行ログ](${run_url})）。マージ前に内容を確認してください。"
 } > "$body"
 
-pr_url=$(gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "AI: ${title}" --body-file "$body" --assignee "$GITHUB_TRIGGERING_ACTOR")
+pr_url=$(gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "AI: ${title}" --body-file "$body" --assignee "$GITHUB_REPOSITORY_OWNER")
 echo "pr_url=${pr_url}" >> "$GITHUB_OUTPUT"
 gh issue comment "$ISSUE_NUMBER" --body "PR を作成しました: ${pr_url}"
 

@@ -8,13 +8,26 @@
 # 全体の流れ
 #
 #   きっかけ: ai-implement.yml の start ジョブ。ラベルを「Issue_Workflows実行中」に変える前
-#     1. この Issue から作った PR が開いていれば、始めずに Issue で知らせる
-#     2. ラベルで始まったときは少し待ち、その間に人間がラベルを外していれば、始めない
+#     1. GitHub Actions が始めた実行（毎日の改善）なら、daily-improve.yml が作った、開いている Issue かを確かめる。違えば始めない
+#     2. この Issue から作った PR が開いていれば、始めずに Issue で知らせる
+#     3. ラベルで始まったときは少し待ち、その間に人間がラベルを外していれば、始めない
 #   結果: ステップの出力 go に true か false を書く
 #
 # 使い方: bash .github/scripts/ai-implement/confirm-start.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、ISSUE_NUMBER、START_LABEL（始めるときのラベル）、WAIT_SECONDS（待つ秒数）と、GitHub Actions が用意する GITHUB_*
+# 使う環境変数: GH_TOKEN、GH_REPO、ISSUE_NUMBER、START_LABEL（始めるときのラベル）、WAIT_SECONDS（待つ秒数）、DAILY_LABEL（毎日の改善の Issue のラベル）と、GitHub Actions が用意する GITHUB_*
 set -euo pipefail
+
+# 人間のラベルなしで始めてよいのは、毎日の改善の Issue だけ（docs/adr/infra-0025-daily-improve.md）。
+# やり直した人ではなく、最初に始めた人（GITHUB_ACTOR）で見分ける
+if [ "$GITHUB_ACTOR" = "github-actions[bot]" ]; then
+  daily=$(gh issue view "$ISSUE_NUMBER" --json author,labels,state \
+    | jq --arg label "$DAILY_LABEL" '.author.login == "app/github-actions" and .state == "OPEN" and any(.labels[]; .name == $label)')
+  if [ "$daily" != true ]; then
+    echo "go=false" >> "$GITHUB_OUTPUT"
+    echo "::error::毎日の改善の Issue ではないため、実装を始めませんでした"
+    exit 1
+  fi
+fi
 
 # ブランチの名前は ai-implement.yml の publish ジョブで決めている
 pr_url=$(gh pr list --state open --limit 200 --json headRefName,isCrossRepository,url \
