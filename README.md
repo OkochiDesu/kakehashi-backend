@@ -235,11 +235,15 @@ JDK のバージョンは [mise.toml](mise.toml) で定義し、手元の devcon
 
 ### ビルドとテスト
 
+`./gradlew build` は PostgreSQL のコンテナを起動するテストも行うので、Docker が動いている必要があります。devcontainer には Docker が入っているので、追加の設定は要りません。
+
 リポジトリの一番上で、次のコマンドを実行します。コンパイル、テスト、実行可能な jar の作成まで行います。
 
 ```
 ./gradlew build
 ```
+
+Docker のエラーで失敗したときの対処は、[PostgreSQL を使うテストの動かし方](docs/notes/postgresql-testcontainers.md)にあります。
 
 Gradle は Wrapper が 9.9.4 を取得します。JDK 25 は `mise.toml` のものを使い、見つからないときは Gradle の toolchain が探します。
 
