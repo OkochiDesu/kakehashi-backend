@@ -30,6 +30,9 @@
 - name: "Issue_PR作成済み"
   color: "#c2e0c6"
   description: "PR ができた。続きは PR で確認する"
+- name: "Issue_引き継ぎ済み"
+  color: "#c5def5"
+  description: "ファイルを変えずに終わり、続きを別の Issue に引き継いだ。引き継ぎ先はコメントにある"
 
 # Issue の種類
 - name: "Issue_毎日の改善"

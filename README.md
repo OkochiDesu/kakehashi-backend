@@ -41,7 +41,7 @@ flowchart TD
     RULE["main の CLAUDE.md と\n.claude/ の設定・スキル"] -.読む.-> D
     D["Claude Code が実装\n（Issue のタイトルと本文を読む。\nファイルの作成・編集のみ）"]
     D --> E{"ファイルの変更は\nあった?"}
-    E -- いいえ --> F["元の Issue にコメントして終了"]
+    E -- いいえ --> F["元の Issue にコメントして終了\n（続きを別の Issue に引き継いだら、\n元の Issue は自動で閉じる）"]
     E -- はい --> H["スクリプトがコミットして push し、\nPR を作成"]
     H --> CI["CI が検査し、成功したら\n別の Claude がレビューして\n指摘をコメントする"]
     CI --> I{"人間: PR を確認"}
