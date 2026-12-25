@@ -11,7 +11,7 @@ Kotlin で書くバックエンド。GitHub Issue を起点に Claude Code が�
 ├── .claude/         Claude Code の共通設定（権限・スキル・hook・スクリプト・特定のファイルを扱うときの案内）
 ├── .devcontainer/   人間が開発するための VS Code devcontainer 定義
 ├── .githooks/       git フック（main への直接 push と、種類のないコミットメッセージを止める）
-├── .github/         CI/CD と、Issue → AI 実装の自動化ワークフロー
+├── .github/         CI/CD と、Issue → AI 実装の自動化ワークフロー。その説明の文書
 ├── gradle/          Gradle Wrapper（Gradle の版を固定する）
 ├── src/             アプリのソースコードとテスト（Kotlin）
 ├── docs/            開発のルール・TODO・設計判断の記録（ADR）・技術的な備忘録・構成の地図
@@ -81,13 +81,13 @@ flowchart TD
 - 直さない PR には、理由を PR のコメントで知らせます。手元の Claude Code に頼みます。
 - PR の会話欄に持ち主が書いたコメントにも、自動で答えます。質問や連絡（お礼など）にも返信が付き、そのたびに Claude の利用枠を使います。
 
-文書の変更など影響の小さい PR は、AI レビューの指摘がなければ、人間の承認なしでマージします。リポジトリの変数 `AUTO_MERGE` が `on` のときだけ動きます（[対象と、取り消し方](docs/workflows/auto-merge.md)）。
+文書の変更など影響の小さい PR は、AI レビューの指摘がなければ、人間の承認なしでマージします。リポジトリの変数 `AUTO_MERGE` が `on` のときだけ動きます（[対象と、取り消し方](.github/docs/auto-merge.md)）。
 
 ### Claude の権限と、従うルール
 
-- Claude Code を動かすジョブには読み取り専用のトークンだけを渡し、`git commit` / `git push` / `gh` コマンドの実行も禁止しています。コミット・push・PR 作成・Issue 操作は、すべて別ジョブのスクリプトが行います（詳細: [自動実装の説明](docs/workflows/ai-implement.md)）。
+- Claude Code を動かすジョブには読み取り専用のトークンだけを渡し、`git commit` / `git push` / `gh` コマンドの実行も禁止しています。コミット・push・PR 作成・Issue 操作は、すべて別ジョブのスクリプトが行います（詳細: [自動実装の説明](.github/docs/ai-implement.md)）。
 - PR を出す前に、変更を作った経緯を知らない別の Claude が変更を確かめます（最大2往復）。結果は PR の「別の Claude によるレビュー」に書かれます。PR を作った後の AI レビューとは別に行います。
-- PR は、自動実装が作った最初の版も含めて、CI が成功した後に Claude がレビューし、`kakehashi-reviewer[bot]` の名前で指摘を書きます。1つの PR で2回までで、承認はしません（詳細: [AI レビューの説明](docs/workflows/ai-review.md)）。
+- PR は、自動実装が作った最初の版も含めて、CI が成功した後に Claude がレビューし、`kakehashi-reviewer[bot]` の名前で指摘を書きます。1つの PR で2回までで、承認はしません（詳細: [AI レビューの説明](.github/docs/ai-review.md)）。
 - 自動実装の Claude は、`main` にある [CLAUDE.md](CLAUDE.md) に従います。マージ前の変更は反映されません。手元の Claude Code は、開いているブランチの CLAUDE.md に従います。
 
 ## Issue の使い方
@@ -120,7 +120,7 @@ flowchart TD
 | 作業の依頼 | 人間 | Issue_作成中 |
 | 作業の依頼 | 手元の Claude Code。チャットで相談した内容を Issue にする | Issue_確認待ち |
 | 確認用（「要確認:」） | スクリプト。Claude が判断できなかったこと、今回は対応しなかったこと、見つけたバグを、1件ずつ Issue にする | Issue_確認待ち |
-| 毎日の改善（ラベル「Issue_毎日の改善」） | スクリプト。Claude が毎日1つ選んだ、文書か足りないテストの改善（[仕組み](docs/workflows/daily-improve.md)） | Issue_確認待ち。すぐに実装が始まる |
+| 毎日の改善（ラベル「Issue_毎日の改善」） | スクリプト。Claude が毎日1つ選んだ、文書か足りないテストの改善（[仕組み](.github/docs/daily-improve.md)） | Issue_確認待ち。すぐに実装が始まる |
 
 ### Issue と PR の状態
 

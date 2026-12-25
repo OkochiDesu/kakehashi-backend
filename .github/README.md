@@ -7,6 +7,7 @@ CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付ける�
 ├── workflows/                 GitHub Actions のワークフロー本体（一覧は workflows/README.md）
 ├── actionlint.yaml            ワークフローの検査で、対象から外すもの
 ├── labels.yml                 リポジトリのラベルの一覧（sync-labels.yml が GitHub に合わせる）
+├── docs/                      ワークフローの説明（流れ、図、設計の理由、使い方）
 ├── status.md                  Issue と PR の状態（ラベルの意味、移り変わり、次に行うこと）
 ├── dependabot.yml             外部の Action と Gradle の依存関係の更新を月1回調べる設定
 ├── followup-issue.md          自動実装が後で対応すべきことを Issue にするときの形式
@@ -18,6 +19,7 @@ CI/CD と、「Issue に『Issue_Workflows実行依頼』ラベルを付ける�
 
 詳しくはサブフォルダの README を参照してください。
 
+- [docs/README.md](docs/README.md) — ワークフローの説明
 - [status.md](status.md) — Issue と PR の状態
 - [workflows/README.md](workflows/README.md) — ワークフローの一覧と、起動できる人
 - [actions/setup-toolchain/README.md](actions/setup-toolchain/README.md)

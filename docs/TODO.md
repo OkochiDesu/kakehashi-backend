@@ -73,31 +73,31 @@
 
 ### 2. 影響度の判定
 
-判定のラベル（[pr-impact.md](workflows/pr-impact.md)、[infra-0023](adr/infra-0023-pr-impact.md)）は、自動実装の3つの PR で正しく付いた。文書の変更（#113）とテストの追加（#114）は自動マージの対象、今あるテストの変更（#116）は人間が確認する方だった（今のラベルの名前は [status.md](../.github/status.md)）。
+判定のラベル（[pr-impact.md](../.github/docs/pr-impact.md)、[infra-0023](adr/infra-0023-pr-impact.md)）は、自動実装の3つの PR で正しく付いた。文書の変更（#113）とテストの追加（#114）は自動マージの対象、今あるテストの変更（#116）は人間が確認する方だった（今のラベルの名前は [status.md](../.github/status.md)）。
 
 - [ ] 判定のラベルが、push で外れることを確認する
 - [ ] AI レビューの1回目に指摘があり、直した版の2回目が「指摘なし」の PR に、「PR_確認不要」が付くことを確認する
 
 ### 3. AI の精度テスト
 
-AI レビューの分は作った（[review-accuracy.md](workflows/review-accuracy.md)、[infra-0024](adr/infra-0024-review-accuracy.md)）。
+AI レビューの分は作った（[review-accuracy.md](../.github/docs/review-accuracy.md)、[infra-0024](adr/infra-0024-review-accuracy.md)）。
 
 2026-12-23 に `main` を測った結果（[実行ログ](https://github.com/OkochiDesu/kakehashi-backend/actions/runs/51264048606)）は、20 / 34（59%）だった。1回目と2回目の繰り返しは、どちらも17件中10件だった。
 
 問題のない差分を入れ替えた後の `main` は 19 / 34（56%）、指示に観点を4つ足した #108 は 25 / 34（74%）だった（[実行ログ](https://github.com/OkochiDesu/kakehashi-backend/actions/runs/51276446826)）。#108 でも、#6、#13、#24、#53 の1件ずつを2回とも見落とした。
 
-- [ ] アプリの実装の PR で見つかった不具合を、精度テストの問題に足す（[入れ替え方](workflows/review-accuracy.md#問題の入れ替え)）。最初の機能ができた後に行う
+- [ ] アプリの実装の PR で見つかった不具合を、精度テストの問題に足す（[入れ替え方](../.github/docs/review-accuracy.md#問題の入れ替え)）。最初の機能ができた後に行う
 - [ ] 自動実装の精度テストを作るかを決める
 
 ### 4. 1日1回の改善
 
-仕組みは作った（[daily-improve.md](workflows/daily-improve.md)、[infra-0025](adr/infra-0025-daily-improve.md)）。文書とテストの追加だけを対象にしている。
+仕組みは作った（[daily-improve.md](../.github/docs/daily-improve.md)、[infra-0025](adr/infra-0025-daily-improve.md)）。文書とテストの追加だけを対象にしている。
 
 - [ ] 10件ほどの PR の質を見て、設定とスクリプトに範囲を広げるかを決める。AI への指示を変える PR には、3 の精度テストの結果を載せる
 
 ### 5. 自動マージ
 
-影響レベル小の PR を自動でマージする仕組みを作り、2026-12-23 に有効にした（[auto-merge.md](workflows/auto-merge.md)、[infra-0026](adr/infra-0026-auto-merge.md)）。
+影響レベル小の PR を自動でマージする仕組みを作り、2026-12-23 に有効にした（[auto-merge.md](../.github/docs/auto-merge.md)、[infra-0026](adr/infra-0026-auto-merge.md)）。
 
 - [ ] GitHub 上で、次を確認する
   - `kakehashi-merger` が、`main` の保護のうち承認のほかの条件を飛ばせないこと。承認なしでマージできることは確認済み（#126）

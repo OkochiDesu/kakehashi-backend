@@ -11,7 +11,7 @@
 - 前の改善の Issue が開いている間は、次を始めません。
 - PR の確認とマージは、今までどおり人間が行います。
 
-仕組みは [daily-improve.md](../workflows/daily-improve.md) にあります。
+仕組みは [daily-improve.md](../../.github/docs/daily-improve.md) にあります。
 
 ## 背景
 

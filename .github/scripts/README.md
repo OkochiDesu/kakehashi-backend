@@ -95,7 +95,7 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 
 | ファイル | 内容 |
 | --- | --- |
-| [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` の目次への載せ忘れを調べる |
+| [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` と `.github/docs/` の目次への載せ忘れを調べる |
 | [test-ci.sh](ci/tests/test-ci.sh) | 上のスクリプトを試す |
 
 ## human-tasks/
@@ -118,7 +118,7 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 
 ## pr-impact/
 
-人間の確認が要るかどうかを判定し（[条件](../../docs/workflows/pr-impact.md)）、要らない PR をマージします（[自動マージ](../../docs/workflows/auto-merge.md)）。
+人間の確認が要るかどうかを判定し（[条件](../docs/pr-impact.md)）、要らない PR をマージします（[自動マージ](../docs/auto-merge.md)）。
 
 | ファイル | 呼び出すところ | 内容 |
 | --- | --- | --- |
@@ -174,7 +174,7 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | [record-score.sh](review-accuracy/record-score.sh) | `review`（Claude が動いた後） | 正解と照らし合わせる材料を作り、結果を点数のファイルにする |
 | [find-baseline.sh](review-accuracy/find-baseline.sh) | `report` | 比べる相手にする、前の結果を探す |
 | [report-results.sh](review-accuracy/report-results.sh) | `report` | 点数をまとめ、前の結果と並べた表を作る |
-| `cases/` | 上のファイル | 問題と正解。中身の説明は [docs/workflows/review-accuracy.md](../../docs/workflows/review-accuracy.md#問題) |
+| `cases/` | 上のファイル | 問題と正解。中身の説明は [.github/docs/review-accuracy.md](../docs/review-accuracy.md#問題) |
 | [test-review-accuracy.sh](review-accuracy/tests/test-review-accuracy.sh) | なし（CI と手元で実行する） | 上のファイルと、ワークフローを試す |
 
 ## codeql-issues/

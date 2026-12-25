@@ -1,6 +1,6 @@
 # 影響の小さい PR の自動マージ（pr-ready.yml）
 
-影響レベル小の PR を、人間の承認なしでマージする仕組みです。[pr-ready.yml](../../.github/workflows/pr-ready.yml) の `merge` ジョブが行います。リポジトリの変数 `AUTO_MERGE` が `on` のときだけ動きます。
+影響レベル小の PR を、人間の承認なしでマージする仕組みです。[pr-ready.yml](../workflows/pr-ready.yml) の `merge` ジョブが行います。リポジトリの変数 `AUTO_MERGE` が `on` のときだけ動きます。
 
 ```mermaid
 flowchart TD
@@ -39,7 +39,7 @@ flowchart TD
 
 ### 1. マージ専用の GitHub App を作る
 
-[App の作成画面](https://github.com/settings/apps/new)で、`kakehashi-merger` を作ります。手順は [Claude 用の App](../notes/github-app.md#作り方) と同じで、権限だけが違います。
+[App の作成画面](https://github.com/settings/apps/new)で、`kakehashi-merger` を作ります。手順は [Claude 用の App](../../docs/notes/github-app.md#作り方) と同じで、権限だけが違います。
 
 | 項目 | 設定 |
 | --- | --- |
@@ -94,4 +94,4 @@ gh variable set AUTO_MERGE --body on
 | 止まったことを、別の場所に記録しない | 取り消しの記録とラベルから毎回調べれば、記録とのずれが起きないため |
 | 止まっているときも、実行は失敗にしない | 止めた人間は知っているため。失敗にすると、PR が動くたびに失敗が増える |
 
-方法を選んだ理由は [infra-0026](../adr/infra-0026-auto-merge.md) にあります。
+方法を選んだ理由は [infra-0026](../../docs/adr/infra-0026-auto-merge.md) にあります。

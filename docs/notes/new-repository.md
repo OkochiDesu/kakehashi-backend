@@ -6,6 +6,8 @@
 
 2026-12-25 に、この手順で [kakehashi-frontend](https://github.com/OkochiDesu/kakehashi-frontend)（Nuxt）を作り、Issue からの自動実装、AI レビュー、自動マージが動くことを確かめました。Langfuse、毎日の改善、AI による指摘への修正は、そのリポジトリではまだ試していません（未確認）。
 
+自動化を作った後に、このリポジトリで直したものを取り込む手順は「[6. 後から直した自動化を取り込む](#6-後から直した自動化を取り込む)」にあります。
+
 ## 全体の順番
 
 | 順番 | 作業 | 行う方法 |
@@ -15,6 +17,7 @@
 | 3 | リポジトリの設定を作る | スクリプト |
 | 4 | 鍵と変数を登録する | GitHub の画面か `gh` |
 | 5 | 動きを確かめてから、自動マージを始める | Issue と PR |
+| 6 | このリポジトリで自動化を直したら、取り込む | Git と PR |
 
 2 を 3 より先に行うのは、`kakehashi-merger` がないと「人間の承認」を作れないためです。3 を 4 より先に行うのは、鍵の置き場所（Environment）をスクリプトが作るためです。
 
@@ -29,13 +32,20 @@
 
 | コピーするもの | 内容 |
 | --- | --- |
-| `.github/`、`.claude/`、`.githooks/`、`CLAUDE.md` | 自動化の本体と、AI へのルール |
-| `docs/` | ルール、手順、設計判断。`docs/TODO.md` は作り直す |
+| `.github/`、`.claude/`、`.githooks/`、`CLAUDE.md` | 自動化の本体と、その説明（`.github/docs/`、`.github/status.md`）、AI へのルール |
+| `docs/` | ルール、GitHub の設定の手順、設計判断。`docs/TODO.md` は作り直す |
 | `.devcontainer/`、`mise.toml` | 開発環境 |
 | `.gitignore` | AI の作業用ファイルと鍵を、コミットから外す |
 | `.gitattributes` | シェルスクリプトの改行を LF にそろえる |
 
 `.gitignore` を別に作るときも、`.ai/`、`*.pem`、`.claude/settings.local.json` の行は必ず残します。`.ai/` がないと、AI が読む Issue の写しなどが PR に入ります。
+
+コピーしたら、このリポジトリのどの版からコピーしたかを、新しいリポジトリの `docs/TODO.md` に書きます。後から直した自動化を取り込むとき（6）の基準になります。
+
+```bash
+# コピーする元のフォルダで実行する
+git rev-parse HEAD
+```
 
 ### 書き換える値
 
@@ -47,7 +57,7 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 
 | 値 | 主な場所 |
 | --- | --- |
-| 持ち主とリポジトリの名前、公開先の URL | `.claude/scripts/gh-ai.sh`、`README.md`、`docs/` |
+| 持ち主とリポジトリの名前、公開先の URL | `.claude/scripts/gh-ai.sh`、`project-map/build-map.sh`、`record-metrics/build-trace.jq`、`README.md`、`docs/`、`.github/docs/` |
 | App `kakehashi-ai` の Client ID | `ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml`、`.claude/scripts/gh-ai.sh` |
 | App `kakehashi-reviewer` の Client ID | `ai-review.yml` |
 | bot の名前 `kakehashi-ai`、`kakehashi-reviewer` | ワークフロー、スクリプト、`.claude/`。App の名前を変えるときだけ |
@@ -71,19 +81,23 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 | `.github/scripts/*/tests/` | 試験が例に使う、アプリのファイルの名前 | `test/` の `.test.ts` など |
 | `ai-*.yml` の `known(` の行 | 記録に名前を出すコマンドの一覧 | `pnpm` と `node` を足す |
 | `CLAUDE.md`、`README.md`、`docs/rules/testing.md` | アプリの説明と、テストの決まり | Kotlin と DB の説明を外す |
+| `.github/docs/` の `ci.md`、`dependency-cache.md`、`pr-impact.md` | 開発ツール、ライブラリの配布元、テストの場所の説明 | Gradle と `src/test/` の説明を、pnpm と `test/` に変える |
 
 次のものは消します。
 
 - **AI レビューの精度テスト**: 問題が、このリポジトリの過去の PR のため（消すファイルは下）
 - **アプリの言語だけに関わる ADR と文書**: 新しいリポジトリには当てはまらないため
 
-残した ADR にある `#80` のような番号は、このリポジトリの Issue と PR を指します。そのことを、新しいリポジトリの `docs/adr/README.md` に書きます。
+`#80` のような番号は、このリポジトリの Issue と PR を指します。
+
+- **ADR の中の番号**: 番号の意味を、新しいリポジトリの `docs/adr/README.md` に書きます。ADR の本文は変えません。
+- **コードのコメントの番号**: `kakehashi-backend#80` のように、リポジトリの名前を付けます。
 
 精度テストは、一部だけ消すと CI か地図の公開が失敗します。次のファイルを消し、`git grep review-accuracy` で出る場所から、精度テストに関わる部分だけを消します。
 
 - `.github/workflows/review-accuracy.yml`
 - `.github/scripts/review-accuracy/`
-- `docs/workflows/review-accuracy.md`
+- `.github/docs/review-accuracy.md`
 - `docs/adr/infra-0024-review-accuracy.md`
 
 次の3つのファイルは、出た行だけをそのまま消すと、残すべき設定や試験が壊れます。
@@ -207,12 +221,13 @@ gh workflow disable record-metrics.yml --repo <リポジトリ>
 次の順に確かめます。前のものが動かないと、後のものも動きません。
 
 1. PR を1つ作り、CI が成功し、AI レビューが付く
-2. Issue に「Issue_Workflows実行依頼」を付けると、PR ができる
+2. Issue に「Issue_Workflows実行依頼」を付けると、PR ができ、最初の版から AI レビューが付く
 3. PR の行にコメントすると、AI が直して返信する
-4. CI とレビューが終わった PR に、「PR_確認待ち」か「PR_確認不要」と、影響レベルのラベルが付く
-5. 「PR_確認不要」が正しく付くことを数件で確かめてから、`gh variable set AUTO_MERGE --body on` で自動マージを始める
+4. CI とレビューが終わった PR に、「PR_確認待ち」か「PR_確認不要」と、影響レベルのラベルが付く（[ラベルの意味](../../.github/status.md#pr-の状態)）
+5. その PR をマージすると、確認中のラベルが外れ、影響レベルと「PR_人間マージ」が残る
+6. 「PR_確認不要」が正しく付くことを数件で確かめてから、`gh variable set AUTO_MERGE --body on` で自動マージを始める
 
-最初の push の後に止めた2つのワークフローは、使う鍵を登録してから、`gh workflow enable` で動かします。`daily-improve.yml` は、`CLAUDE_CODE_OAUTH_TOKEN` と、PR を作るための `KAKEHASHI_AI_PRIVATE_KEY` を使います。`record-metrics.yml` は、 `langfuse` の鍵を使います。
+最初の push の後に止めた2つのワークフローは、使う鍵を登録してから、`gh workflow enable` で動かします。`daily-improve.yml` は、`CLAUDE_CODE_OAUTH_TOKEN` と、PR を作るための `KAKEHASHI_AI_PRIVATE_KEY` を使います。`record-metrics.yml` は、`langfuse` の鍵を使います。
 
 ### うまくいかないとき
 
@@ -222,5 +237,37 @@ gh workflow disable record-metrics.yml --repo <リポジトリ>
 | 「A JSON web token could not be decoded」と出て、投稿や push が失敗する | 別の App の `.pem` を登録したか、鍵を消した | ファイルの名前の先頭が App の名前と同じことを確かめ、登録し直す |
 | Issue にラベルを付けても、実装が始まらない | 似た名前の「Issue_Workflows実行中」を付けた | 外して、「Issue_Workflows実行依頼」を付ける |
 | Action を更新する PR で「is not allowed」と出る | 新しい版が、使ってよい Action の一覧にない | [更新の手順](github-actions.md#ワークフローと-action)のとおり、一覧に足して検査をやり直す |
-| 自動実装の PR に、AI レビューが付かない | 最初の版は、PR を作る前に別の Claude が確かめている | 何もしない。次の push からは AI レビューが動く |
+| PR に、AI レビューが付かない | CI が失敗している、下書きのまま、または自動のレビューの上限（2回）に達した | [レビューする条件](../../.github/docs/ai-review.md#自動でレビューする-pr)を確かめる。もう一度見てほしいときは手動で動かす |
 | CodeQL が、地図のページ（`docs/map/index.html`）の `js/xss-through-dom` を指摘する | JavaScript を調べるリポジトリでだけ出る。リンク先の先頭は `https://github.com/` に固定なので、悪用できない | 「誤検知」として閉じる |
+
+## 6. 後から直した自動化を取り込む
+
+コピーした後は、このリポジトリで自動化を直しても、ほかのリポジトリには反映されません。取り込むときは、**コピーした時点**、**今のこのリポジトリ**、**取り込む先**の3つを Git に比べさせます。取り込む先で書き換えた値を残したまま、変わった所だけを入れられます。
+
+1. 取り込む先のフォルダで、新しいブランチを作る。未コミットの変更がないことを確かめる
+2. 次のコマンドを実行する。`<前の版>` は、`docs/TODO.md` に書いた、最後にコピーか取り込みをした版
+
+   ```bash
+   git remote add backend https://github.com/OkochiDesu/kakehashi-backend.git
+   git fetch --no-tags backend main
+   # 3つを比べた結果を作る。競合したファイルの一覧も出る
+   git merge-tree --write-tree --name-only --merge-base=<前の版> HEAD backend/main
+   # 1行目に出た ID の内容を、作業フォルダに反映する
+   git read-tree --reset -u <1行目の ID>
+   ```
+
+3. 競合を直す。`git grep -nE '^(<<<<<<<|>>>>>>>)'` で場所を探す
+4. 次の表のものを確かめる。競合として出ないことがある
+5. [最初の push](#最初の-push) と同じ確認をすべて行い、`docs/TODO.md` の版を、取り込んだ版（`git rev-parse backend/main`）に書き換えて、PR を作る
+
+| 確かめるもの | すること |
+| --- | --- |
+| 取り込む先では要らないファイル（アプリの本体、精度テストなど） | `git diff --cached --name-status --diff-filter=A HEAD` に出たら消す |
+| ADR の番号 | 取り込む先で使っている番号と重なったら、取り込む方を次の空き番号に変え、その ADR へのリンクも直す |
+| 新しく増えた、固有の値と言語に関わる所 | 1 の「書き換える値」と「アプリの言語に合わせて変えるもの」をもう一度見る |
+| GitHub の設定と、使ってよい Action | マージした後に手元の `main` を最新にし、3 のスクリプトで違いを調べる |
+| 鍵と変数 | 3 のスクリプトの最後に「ない」と出たものを登録する |
+
+`.github/workflows/` を変えるので、AI は GitHub 上で競合や指摘を直せません。手元の Claude Code に頼みます。
+
+この方法は、2026-12-25 に kakehashi-frontend の写しで、作業フォルダに反映するところまで確かめました。PR にしてマージするところは未確認です。

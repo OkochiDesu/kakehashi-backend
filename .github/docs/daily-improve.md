@@ -1,6 +1,6 @@
 # 毎日の改善（daily-improve.yml）
 
-毎日1回、Claude がリポジトリを見直し、直すところを1つ選んで PR まで作る [daily-improve.yml](../../.github/workflows/daily-improve.yml) の、流れと設計の理由です。
+毎日1回、Claude がリポジトリを見直し、直すところを1つ選んで PR まで作る [daily-improve.yml](../workflows/daily-improve.yml) の、流れと設計の理由です。
 
 ```mermaid
 flowchart TD
@@ -32,7 +32,7 @@ flowchart TD
 次のファイルは、レベルが小でも変えません。
 
 - `docs/TODO.md`: 人間が決めた予定のため
-- `.github/` のラベルの一覧とひな形: 毎日の改善の対象を、文書とテストに限っているため
+- `.github/` のラベルの一覧とひな形（`.github/docs/` と `.github/status.md` は変えてよい）: 毎日の改善の対象を、文書とテストに限っているため
 
 ## 設計の理由
 
@@ -43,4 +43,4 @@ flowchart TD
 | 当てはまるものがない日は、何も作らない | 要らない変更を無理に作らせないため |
 | 構成の地図の説明（`docs/map/extra.json`）は変えず、足りないことも報告させない | テストを足すたびに、確認用の Issue が増えるため。地図には、説明のないテストとして出る |
 
-人間のラベルなしで始める理由は [infra-0025](../adr/infra-0025-daily-improve.md) にあります。
+人間のラベルなしで始める理由は [infra-0025](../../docs/adr/infra-0025-daily-improve.md) にあります。

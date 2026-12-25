@@ -1,6 +1,6 @@
 # PR の1件を、評価に使う数字にまとめる。collect-metrics.sh が呼び出す。
 # 入力: GraphQL で読んだ PR。引数: $ci（CI の実行の一覧）、$usage（使用量の一覧）、$owner（リポジトリの持ち主）
-# 数え方を変えるときは、docs/workflows/record-metrics.md の表も直す
+# 数え方を変えるときは、.github/docs/record-metrics.md の表も直す
 
 def login: .author.login // "";
 # 人間のアカウントで投稿した Claude の返信は、この書き出しで始まる（CLAUDE.md の「GitHub での名前」）

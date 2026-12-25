@@ -42,4 +42,4 @@ flowchart TB
 - `gh` は初回だけ `gh auth login` でログインします。認証情報はボリュームに平文で保存されることがあるため、ボリュームを他の人と共有しないでください。
 - Windows からマウントした場合に git が「dubious ownership」で止まる問題を [post-create.sh](post-create.sh) 内で回避しています。
 - 文字コードは `LANG=C.UTF-8` にしています。未設定だと、テストの名前が日本語のとき、Gradle がテストのレポートを作れず、`./gradlew build` が失敗するためです。設定を変えたときは、コンテナを作り直すと反映されます。
-- 同じ `Dockerfile` ベースの構成が壊れていないかは、`.github/workflows/toolchain-check.yml` が PR ごとに確認します（詳細: [../.github/workflows/README.md](../.github/workflows/README.md)）。
+- 同じ `Dockerfile` ベースの構成が壊れていないかは、`.github/workflows/toolchain-check.yml` が PR ごとに確認します（詳細: [開発環境の検査](../.github/docs/toolchain-check.md)）。
