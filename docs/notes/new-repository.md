@@ -166,7 +166,7 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 1. PR を1つ作り、CI が成功し、AI レビューが付く
 2. Issue に「Issue_Workflows実行依頼」を付けると、PR ができる
 3. PR の行にコメントすると、AI が直して返信する
-4. CI とレビューが終わった PR に、「PR_確認待ち」と、「PR_影響小」か「PR_要確認」が付く
-5. 「PR_影響小」が正しく付くことを数件で確かめてから、`gh variable set AUTO_MERGE --body on` で自動マージを始める
+4. CI とレビューが終わった PR に、「PR_確認待ち」と、「PR_確認不要」か「PR_要確認」が付く
+5. 「PR_確認不要」が正しく付くことを数件で確かめてから、`gh variable set AUTO_MERGE --body on` で自動マージを始める
 
 毎日の改善（`daily-improve.yml`）は、`main` に入った次の日の朝6時から自動で動きます。準備が終わるまで止めるときは、Actions の画面で「Disable workflow」を選びます。

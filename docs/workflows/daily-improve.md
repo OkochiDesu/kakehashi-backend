@@ -19,7 +19,7 @@ flowchart TD
 
 | 場面 | すること |
 | --- | --- |
-| PR に「PR_確認待ち」が付いた | ほかの PR と同じように確認してマージする。Issue は自動で閉じる。[自動マージ](auto-merge.md)が有効なら、「PR_影響小」の PR は何もしなくてよい |
+| PR に「PR_確認待ち」が付いた | ほかの PR と同じように確認してマージする。Issue は自動で閉じる。[自動マージ](auto-merge.md)が有効なら、「PR_確認不要」の PR は何もしなくてよい |
 | 改善が要らない | PR を閉じ、Issue を「Close as not planned」で閉じる。同じ改善は、次から選ばないように Claude に伝わる |
 | しばらく止めたい | [Actions の画面](https://github.com/OkochiDesu/kakehashi-backend/actions/workflows/daily-improve.yml)の「…」から「Disable workflow」を選ぶ |
 

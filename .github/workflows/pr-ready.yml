@@ -16,9 +16,9 @@
 #   [update]  開いている PR をすべて調べ、ラベルを付け外しする。権限は PR と Issue への書き込みと、検査の結果の読み取り
 #     1. リポジトリ（main）を取得する
 #     2. PR ごとに、レビューしてよいかを調べ、ラベルを付け外しする … scripts/pr-ready/update-pr-ready.sh
-#     3. レビューしてよい PR に、「PR_影響小」か「PR_要確認」を付ける … scripts/pr-impact/update-impact-label.sh
-#     │ 「PR_影響小」の PR があるか
-#   [merge]   リポジトリの変数 AUTO_MERGE が on で、「PR_影響小」の PR があるときだけ動く。権限は PR への書き込みと、マージ専用の App の鍵
+#     3. 影響レベル（「PR_影響小」「PR_影響中」「PR_影響大」）と、レビューしてよい PR には「PR_確認不要」か「PR_要確認」を付ける … scripts/pr-impact/update-impact-label.sh
+#     │ 「PR_確認不要」の PR があるか
+#   [merge]   リポジトリの変数 AUTO_MERGE が on で、「PR_確認不要」の PR があるときだけ動く。権限は PR への書き込みと、マージ専用の App の鍵
 #     1. リポジトリ（main）を、履歴ごと取得する
 #     2. マージ専用の App のトークンを作る
 #     3. 条件を調べ直し、満たす PR をマージする … scripts/pr-impact/merge-small-prs.sh
@@ -26,7 +26,7 @@
 #   [after-merge]  マージする PR がないときも、毎回動く。人間がマージした PR と、前の実行で失敗した分も片付けるため。権限は PR と Issue への書き込み
 #     1. リポジトリ（main）を取得する
 #     2. 自動でマージした PR の、元の Issue を閉じる … scripts/pr-impact/close-merged-issues.sh
-#     3. 終わった PR から確認中のラベルを外し、人間がマージした PR に「PR_人間マージ」を付ける … scripts/pr-ready/label-closed-prs.sh
+#     3. 終わった PR から確認中のラベルを外し、影響レベルと、人間がマージした目印のラベルを付ける … scripts/pr-impact/label-closed-prs.sh
 #
 # 前提
 #   - 自動マージの準備と止め方は docs/workflows/auto-merge.md、判定の条件は docs/workflows/pr-impact.md
@@ -91,15 +91,16 @@ jobs:
         run: bash .github/scripts/pr-ready/update-pr-ready.sh
 
       # 前のステップが一部の PR で失敗しても、ほかの PR は判定する
-      - name: 確認が要るかどうかを判定し、ラベルを付ける
+      - name: 影響レベルと、確認が要るかどうかを判定し、ラベルを付ける
         id: impact
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           READY_LABEL: PR_確認待ち
-          SKIP_LABEL: PR_影響小
+          SKIP_LABEL: PR_確認不要
           NEEDED_LABEL: PR_要確認
+          IMPACT_LABELS: PR_影響小,PR_影響中,PR_影響大
           REVIEWER: kakehashi-reviewer[bot]
           MAX_REVIEWS: 2
         run: bash .github/scripts/pr-impact/update-impact-label.sh
@@ -140,7 +141,7 @@ jobs:
           MERGE_TOKEN: ${{ steps.app.outputs.token }}
           GH_REPO: ${{ github.repository }}
           READY_LABEL: PR_確認待ち
-          SKIP_LABEL: PR_影響小
+          SKIP_LABEL: PR_確認不要
           AUTO_LABEL: PR_自動マージ
           REVIEWER: kakehashi-reviewer[bot]
           MAX_REVIEWS: 2
@@ -171,12 +172,13 @@ jobs:
         run: bash .github/scripts/pr-impact/close-merged-issues.sh
 
       # 前のステップが失敗しても、ラベルは片付ける
-      - name: 終わった PR から確認中のラベルを外し、人間がマージした PR に目印を付ける
+      - name: 終わった PR のラベルを、影響レベルと、誰がマージしたかだけにする
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          STATE_LABELS: PR_確認待ち,PR_影響小,PR_要確認,PR_AI対応不可,PR_競合あり
+          STATE_LABELS: PR_確認待ち,PR_確認不要,PR_要確認,PR_AI対応不可,PR_競合あり
           HUMAN_LABEL: PR_人間マージ
           AUTO_LABEL: PR_自動マージ
-        run: bash .github/scripts/pr-ready/label-closed-prs.sh
+          IMPACT_LABELS: PR_影響小,PR_影響中,PR_影響大
+        run: bash .github/scripts/pr-impact/label-closed-prs.sh

@@ -74,7 +74,7 @@ Claude とのやり取りを、Langfuse でだけ読めます。GitHub には、
 ### 比べるときの注意
 
 - `judged_human_review_needed` が `false` で、`human_findings` が1以上の PR は、確認不要という判定が外れたものです。
-- `judged_human_review_needed` が `false` で、`manual_commits` だけが1以上の PR は、「PR_影響小」が付いた後に手直しのコミットがあるときだけ、判定の外れに数えます。`manual_commits` には付く前の手直しも入るので、順番は PR の画面で確かめます。
+- `judged_human_review_needed` が `false` で、`manual_commits` だけが1以上の PR は、「PR_確認不要」が付いた後に手直しのコミットがあるときだけ、判定の外れに数えます。`manual_commits` には付く前の手直しも入るので、順番は PR の画面で確かめます。
 - `auto` と `local` は分けて比べます。手元の PR は会話の中で直してから作るので、指摘が少なく出るためです。
 - 使用量に、手元の Claude の分は入りません。数えられなかった項目は、0 ではなく空（`null`）にします。
 

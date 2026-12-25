@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 人間がレビューしてよい PR に、確認が要るかどうかの判定をラベルで付ける。
+# 開いている PR に影響レベルのラベルを付け、人間がレビューしてよい PR には、確認が要るかどうかの判定もラベルで付ける。
 #
 # 目的
 #   影響の小さい PR だけを、人間が見ずにマージする（merge-small-prs.sh）。どちらの PR かを一覧で見分けられるようにし、
@@ -9,13 +9,15 @@
 #
 #   きっかけ: pr-ready.yml。ラベル「PR_確認待ち」を付け外しした後
 #     1. 開いている、main 向けの、このリポジトリのブランチの PR を集める
-#     2. 「PR_確認待ち」（READY_LABEL）がなければ、判定のラベルを外す。CI や AI レビューの途中で、判定できないため
-#     3. あれば判定し、「確認不要」か「要確認」のラベルを付ける … check-review-needed.sh
-#     4. 「確認不要」の PR が1つでもあれば、ステップの出力 found を true にする。マージするジョブを動かすかを決めるため
+#     2. 影響レベル（小、中、大）のラベルを付ける。push で変わったら付け替える … read-impact-level.sh
+#     3. 「PR_確認待ち」（READY_LABEL）がなければ、判定のラベルを外す。CI や AI レビューの途中で、判定できないため
+#     4. あれば判定し、「確認不要」か「要確認」のラベルを付ける … check-review-needed.sh
+#     5. 「確認不要」の PR が1つでもあれば、ステップの出力 found を true にする。マージするジョブを動かすかを決めるため
 #   結果: PR ごとに、判定と理由を表示する。GitHub からの読み取りか書き込みに失敗したら、終了コード 1。そのときは「確認不要」を付けない
 #
 # 使い方: bash .github/scripts/pr-impact/update-impact-label.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、READY_LABEL、SKIP_LABEL（確認不要）、NEEDED_LABEL（要確認）、REVIEWER（レビュー役の bot の名前）、MAX_REVIEWS、GITHUB_OUTPUT
+# 使う環境変数: GH_TOKEN、GH_REPO、READY_LABEL、SKIP_LABEL（確認不要）、NEEDED_LABEL（要確認）、IMPACT_LABELS（影響レベルのラベル。コンマ区切りで、最後の文字がレベル）、
+#               REVIEWER（レビュー役の bot の名前）、MAX_REVIEWS、GITHUB_OUTPUT
 #
 # 前提
 #   - 判定の理由は docs/adr/infra-0023-pr-impact.md
@@ -38,6 +40,14 @@ prs=$(gh pr list --state open --base main --limit 100 --json number,headRefOid,i
 while IFS= read -r pr; do
   [ -n "$pr" ] || continue
   number=$(jq -r .number <<< "$pr")
+  if level=$(bash "$here/read-impact-level.sh" "$number"); then
+    # 合わないものを外してから付ける
+    for label in ${IMPACT_LABELS//,/ }; do [[ "$label" == *"$level" ]] || set_label "$pr" "$label" false || failed=1; done
+    for label in ${IMPACT_LABELS//,/ }; do [[ "$label" != *"$level" ]] || set_label "$pr" "$label" true || failed=1; done
+  else
+    echo "::error::#${number}: 影響レベルを読み取れなかったので、ラベルを変えません"
+    failed=1
+  fi
   skip=false needed=false
   if [ "$(jq --arg label "$READY_LABEL" 'any(.labels[]; .name == $label)' <<< "$pr")" = false ]; then
     echo "#${number}: まだ判定しません（${READY_LABEL} がない）"
