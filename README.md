@@ -80,7 +80,7 @@ flowchart TD
 #### AI が自動で答える範囲
 
 - Claude への制限を決めるファイル（`.github/workflows/`、`.claude/settings.json` など。[一覧と理由](docs/adr/infra-0020-ai-config-changes.md)）を変える PR の指摘は、自動では直しません。ほかの設定を変える PR では、自動で直します。
-- 直さない PR には、理由を PR のコメントで知らせます。手元の Claude Code に頼みます。
+- 直さない PR には、理由を PR のコメントで知らせます。AI レビューの指摘が残っている間は、ラベル「PR_AI対応不可」も付くので、手元の Claude Code に頼みます。
 - PR の会話欄に持ち主が書いたコメントにも、自動で答えます。質問や連絡（お礼など）にも返信が付き、そのたびに Claude の利用枠を使います。
 
 文書の変更など影響の小さい PR は、AI レビューの指摘がなければ、人間の承認なしでマージします。リポジトリの変数 `AUTO_MERGE` が `on` のときだけ動きます（[対象と、取り消し方](.github/docs/auto-merge.md)）。
