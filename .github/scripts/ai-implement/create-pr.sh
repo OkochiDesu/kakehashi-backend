@@ -9,11 +9,12 @@
 #
 #   きっかけ: ai-implement.yml の publish ジョブ。implement ジョブの成果物を受け取った後
 #     1. トークンや秘密鍵の形をした文字列があれば、公開せずに止める
-#     2. 変更がなければ、Issue で知らせて終わる
+#     2. 変更がなければ、確認が必要な点から Issue を作り、元の Issue で知らせて終わる
 #     3. Claude に変えさせないファイルの変更があれば止める … scripts/config-files/filter-config-files.sh
 #     4. コミットして push し、PR を作る
 #     5. 確認が必要な点から Issue を作り、PR で知らせる … create-followup-issues.sh
-#   結果: PR の URL を、ステップの出力 pr_url に書く。3で止めたときは、理由を reason に書く。確認用の Issue を作れなかったときは、PR を作った後で終了コード 1 にする
+#   結果: PR の URL を、ステップの出力 pr_url に書く。2で続きをすべて別の Issue に引き継げたときは、handed_over に true を書く（finish ジョブが元の Issue を閉じる）。
+#         3で止めたときは、理由を reason に書く。確認用の Issue を作れなかったときは、PR を作った後で終了コード 1 にする
 #
 # 使い方: bash .github/scripts/ai-implement/create-pr.sh
 # 使う環境変数: GH_TOKEN、ISSUE_NUMBER、BRANCH、BASE_BRANCH、RUNNER_TEMP と、GitHub Actions が用意する GITHUB_*
@@ -65,17 +66,29 @@ create_followups() {
 
 if [ ! -s "$patch" ]; then
   create_followups "ファイルの変更なし"
+  # 続きの Issue が1件でも作れていなければ、元の Issue を閉じると残りの作業が見えなくなるので、引き継いだことにしない。
+  # CodeQL のアラートの Issue は、閉じてもアラートが残っていれば開き直されるので（codeql-issues/sync-issues.sh）、閉じない
+  handed_over=false
+  if [ "$followup_failed" = 0 ] && grep -q '^- http' "$followup_comment" && ! grep -q '^- ほかにも' "$followup_comment"; then
+    issue_body=$(gh issue view "$ISSUE_NUMBER" --json body --jq '.body')
+    grep -q '<!-- codeql-alert:' <<< "$issue_body" || handed_over=true
+  fi
   comment="$RUNNER_TEMP/comment.md"
   {
     echo "AI が作業しましたが、ファイルの変更はありませんでした。"
     echo
     if [ -s "$followup_comment" ]; then
       cat "$followup_comment"
+      if [ "$handed_over" = true ]; then
+        echo
+        echo "続きを上の Issue に引き継いだので、この Issue は閉じます。引き継がれていない作業があれば、この Issue を開き直し、本文を残りの作業だけに直してから、「Issue_Workflows実行依頼」ラベルを付けてください。"
+      fi
     else
       echo "Issue の内容を見直し、「Issue_Workflows実行依頼」ラベルをもう一度付けてください。"
     fi
   } > "$comment"
   gh issue comment "$ISSUE_NUMBER" --body-file "$comment"
+  if [ "$handed_over" = true ]; then echo "handed_over=true" >> "$GITHUB_OUTPUT"; fi
   exit "$followup_failed"
 fi
 

@@ -129,6 +129,17 @@ check "すべて作成に失敗: Issue へ案内しない" "1/0/なし" "$status
 
 check "2件目の作成に失敗しても、PR の URL は渡す" あり "$([ -s "$work/fail/pr-output" ] && echo あり || echo なし)"
 
+echo "--- 続きを別の Issue に引き継いだか"
+handed() { # handed <説明> <期待（終了コード/引き継いだか/元の Issue で閉じると知らせたか）>
+  check "$1" "$2" "$status/$(sed -n 's/^handed_over=//p' "$dir/pr-output" 2> /dev/null)/$(log_has 'この Issue は閉じます')"
+}
+setup handed-one; echo "# t1" | followup 1.md; create_pr t; handed "変更なしで、続きの Issue を作れた: 引き継いだ" 0/true/あり
+setup handed-none; create_pr t; handed "変更も続きの Issue もない: 引き継いでいない" 0//なし
+setup handed-pr; change_docs; echo "# t1" | followup 1.md; create_pr t; handed "PR ができた: 引き継ぎとは扱わない" 0//なし
+setup handed-fail; for i in 1 2; do echo "# t$i" | followup "$i.md"; done; FAIL_AT=2 create_pr t; handed "続きの Issue を1件作れなかった: 引き継いでいない" 1//なし
+setup handed-many; for i in 1 2 3 4 5 6; do echo "# t$i" | followup "$i.md"; done; create_pr t; handed "5件を超えて作れない続きがある: 引き継いでいない" 0//なし
+setup handed-codeql; echo "# t1" | followup 1.md; create_pr "<!-- codeql-alert:3 -->"; handed "CodeQL のアラートの Issue: 閉じない" 0//なし
+
 echo "--- 確認用の Issue の「進め方」"
 label_guide='その後、右の「Labels」で「Issue_Workflows実行依頼」を付けると実装が始まります'
 local_guide='手元の Claude Code にこの Issue の番号を伝えてください'

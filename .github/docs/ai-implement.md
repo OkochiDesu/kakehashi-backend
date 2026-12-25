@@ -35,7 +35,7 @@ flowchart TD
         C7 --> End1
     end
 
-    job2 --> Fin["ジョブ: finish\n(issues: write)\nラベルを「Issue_PR作成済み」か\n「Issue_確認待ち」にする。\n失敗したときはIssueに通知"]
+    job2 --> Fin["ジョブ: finish\n(issues: write)\nラベルを「Issue_PR作成済み」\n「Issue_引き継ぎ済み」\n「Issue_確認待ち」のどれかにする。\n引き継いだIssueは閉じる。\n失敗したときはIssueに通知"]
     C4 -- はい --> Fin
     job1 -.失敗時.-> Fin
 ```
@@ -93,6 +93,11 @@ Claude が `.ai/followups/` に書いたファイルから、`publish` が1フ�
 | 書くこと | 判断できなかったこと、今回は対応しなかったこと、範囲外で見つけたバグ |
 | 形式 | [followup-issue.md](../followup-issue.md) で決める。足りない見出しがあれば、Issue に書き添える |
 | 付くラベル | 「Issue_確認待ち」。人間が内容を見て、実装するかを決める |
+
+ファイルの変更がなく、続きの Issue をすべて作れたときは、元の Issue に「Issue_引き継ぎ済み」を付けて閉じます。同じ作業の Issue が2つ、確認待ちに残らないようにするためです。次の場合は閉じません。
+
+- **続きの Issue を1件でも作れなかったとき**: 閉じると、残りの作業が見えなくなるため
+- **CodeQL のアラートの Issue**: アラートが残っていると、閉じても開き直されるため
 
 「Issue_Workflows実行依頼」を GitHub App が付けても、実装は始まりません。起動できる人ではないためです。
 
