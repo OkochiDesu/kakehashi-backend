@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# update-pr-ready.sh が、人間がレビューしてよい PR にだけラベルを付け、条件を満たさない PR から外すことを試す。
+# update-pr-ready.sh が、人間がレビューしてよい PR にだけラベルを付け、条件を満たさない PR から外すことと、
+# label-closed-prs.sh が、終わった PR のラベルを片付けることを試す。
 #
 # 目的
 #   判定に誤りがあると、壊れた版や AI が直している途中の版を、人間がレビューしてよいと思ってしまう。
@@ -127,6 +128,26 @@ reset; FAIL_EDIT=1 bash "$scripts/update-pr-ready.sh" > "$work/out" 2>&1; check 
 reset; pr '.[0].labels = [{name: "PR_確認待ち"}]'; FAIL_READ=1 labeled "GitHub から読み取れなければ、ラベルを外さずに終了コード 1 にする" なし 1
 reset; FAIL_READ=1 labeled "GitHub から読み取れなければ、ラベルを付けない" なし 1
 echo '[]' > "$work/prs.json"; labeled "開いている PR がなければ何もしない" なし
+
+echo "--- 終わった PR のラベル"
+closed() { # closed <説明> <期待する付け外し> <期待する終了コード> <番号:状態:マージした相手が bot か:ラベル（コンマ区切り）...>
+  local text="$1" want="$2" expected="$3" code=0; shift 3
+  printf '%s\n' "$@" | jq -R 'split(":") | {number: (.[0] | tonumber), state: .[1], mergedBy: (if .[1] == "MERGED" then {is_bot: (.[2] == "bot")} else null end),
+    labels: (.[3] | split(",") | map({name: .}))}' | jq -s . > "$work/prs.json"
+  : > "$work/log"
+  STATE_LABELS=PR_確認待ち,PR_影響小,PR_要確認 HUMAN_LABEL=PR_人間マージ AUTO_LABEL=PR_自動マージ bash "$scripts/label-closed-prs.sh" > "$work/out" 2>&1 || code=$?
+  check "$text" "$want/$expected" "$(sed 's/^pr edit //' "$work/log" | paste -sd' ')/$code"
+}
+closed "人間がマージした PR は、確認中のラベルを外し、目印を付ける" "7 --add-label PR_人間マージ --remove-label PR_確認待ち,PR_要確認" 0 7:MERGED:user:PR_確認待ち,PR_要確認,dependencies
+closed "自動でマージした PR は、確認中のラベルだけを外す" "7 --remove-label PR_確認待ち,PR_影響小" 0 7:MERGED:bot:PR_確認待ち,PR_影響小,PR_自動マージ
+closed "ラベルのない PR でも、人間がマージしたら目印を付ける" "7 --add-label PR_人間マージ" 0 7:MERGED:user:
+closed "自動マージの再開のために目印を外した PR には、人間の目印を付けない" "" 0 7:MERGED:bot:
+closed "マージせずに閉じた PR は、確認中のラベルだけを外す" "7 --remove-label PR_確認待ち" 0 7:CLOSED::PR_確認待ち
+closed "片付いた PR は、何も変えない" "" 0 7:MERGED:user:PR_人間マージ 8:MERGED:bot:PR_自動マージ 9:CLOSED::
+FAIL_EDIT=1 closed "変えられなければ、失敗にする" "" 1 7:MERGED:user:
+mapfile -t many < <(seq -f '%g:MERGED:user:' 1 40)
+closed "1回に変えるのは30件まで" "$(seq -f '%g --add-label PR_人間マージ' 1 30 | paste -sd' ')" 0 "${many[@]}"
+check "外すラベルと付けるラベルが、ラベルの一覧にある" "" "$(sed -nE 's/^ +(STATE_LABELS|HUMAN_LABEL|AUTO_LABEL): //p' "$workflows/pr-ready.yml" | tr , '\n' | sort -u | while read -r label; do grep -qF "name: \"$label\"" "$workflows/../labels.yml" || echo "$label"; done)"
 
 echo "--- ai-review.yml との食い違い"
 for name in REVIEWER MAX_REVIEWS MANUAL_MARKER; do

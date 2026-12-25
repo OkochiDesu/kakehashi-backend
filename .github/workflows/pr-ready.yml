@@ -1,4 +1,4 @@
-# PR の状態が変わるたびに、人間がレビューしてよい PR にだけ、ラベル「PR_確認待ち」と、確認が要るかどうかの判定のラベルを付ける。影響の小さい PR は、自動でマージし、元の Issue を閉じる。
+# PR の状態が変わるたびに、人間がレビューしてよい PR にだけ、ラベル「PR_確認待ち」と、確認が要るかどうかの判定のラベルを付ける。影響の小さい PR は、自動でマージし、元の Issue を閉じる。終わった PR のラベルも片付ける。
 #
 # 目的
 #   人間は、CI が成功し、AI レビューと指摘への対応が終わった版だけをレビューしたい。
@@ -23,13 +23,14 @@
 #     2. マージ専用の App のトークンを作る
 #     3. 条件を調べ直し、満たす PR をマージする … scripts/pr-impact/merge-small-prs.sh
 #     │
-#   [close-issues]  マージする PR がないときも、毎回動く。前の実行で閉じ損ねた Issue も閉じるため。権限は Issue への書き込みと、PR の読み取り
+#   [after-merge]  マージする PR がないときも、毎回動く。人間がマージした PR と、前の実行で失敗した分も片付けるため。権限は PR と Issue への書き込み
 #     1. リポジトリ（main）を取得する
 #     2. 自動でマージした PR の、元の Issue を閉じる … scripts/pr-impact/close-merged-issues.sh
+#     3. 終わった PR から確認中のラベルを外し、人間がマージした PR に「PR_人間マージ」を付ける … scripts/pr-ready/label-closed-prs.sh
 #
 # 前提
 #   - 自動マージの準備と止め方は docs/workflows/auto-merge.md、判定の条件は docs/workflows/pr-impact.md
-#   - 4つのラベルは、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
+#   - ラベルは、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - REVIEWER、MAX_REVIEWS、MANUAL_MARKER は ai-review.yml と同じ値にする（食い違いは test-pr-ready.sh が見つける）
 #   - きっかけのワークフローの名前（CI、PR - AI review、PR - AI fix、PR - Conflict scan、PR - Conflict resolve (AI)、PR - Review submitted (trigger only)）を変えるときは、ここも直す
 #   - pull_request_target は使わない。公開リポジトリでは、GitHub が既定でブロックする（#48 で、ジョブが動かずに止まった）。
@@ -145,7 +146,7 @@ jobs:
           MAX_REVIEWS: 2
         run: bash .github/scripts/pr-impact/merge-small-prs.sh
 
-  close-issues:
+  after-merge:
     needs: [update, merge]
     # update が飛ばされた（PR ではない Issue へのコメントの）ときは動かさない。merge は、失敗しても、飛ばされても動かす
     if: ${{ !cancelled() && needs.update.result != 'skipped' }}
@@ -154,7 +155,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-      pull-requests: read
+      pull-requests: write
     steps:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
@@ -168,3 +169,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           AUTO_LABEL: PR_自動マージ
         run: bash .github/scripts/pr-impact/close-merged-issues.sh
+
+      # 前のステップが失敗しても、ラベルは片付ける
+      - name: 終わった PR から確認中のラベルを外し、人間がマージした PR に目印を付ける
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STATE_LABELS: PR_確認待ち,PR_影響小,PR_要確認,PR_AI対応不可,PR_競合あり
+          HUMAN_LABEL: PR_人間マージ
+          AUTO_LABEL: PR_自動マージ
+        run: bash .github/scripts/pr-ready/label-closed-prs.sh

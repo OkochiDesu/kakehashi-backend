@@ -115,7 +115,8 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | ファイル | 内容 |
 | --- | --- |
 | [update-pr-ready.sh](pr-ready/update-pr-ready.sh) | 開いている PR を調べ、人間がレビューしてよい PR に、ラベル「PR_確認待ち」を付ける（複数の PR に付く）。条件を満たさなくなった PR からは外す |
-| [test-pr-ready.sh](pr-ready/tests/test-pr-ready.sh) | 上のスクリプトと、`ai-review.yml` との食い違いを試す |
+| [label-closed-prs.sh](pr-ready/label-closed-prs.sh) | 終わった PR から確認中のラベルを外し、人間がマージした PR に「PR_人間マージ」を付ける |
+| [test-pr-ready.sh](pr-ready/tests/test-pr-ready.sh) | 上の2つのスクリプトと、`ai-review.yml` との食い違いを試す |
 
 ## pr-impact/
 
