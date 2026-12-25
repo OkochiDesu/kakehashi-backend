@@ -42,10 +42,12 @@ uses: <作者>/<リポジトリの名前>@<40桁のコミット ID> # v4.0.0
 
 - GitHub の「すべての Action をコミット ID で指定しないと動かない」設定は使えません。ラベルの Action も止まるためです。代わりに、使ってよい Action の一覧へ、そのほかの Action をコミット ID 付きで登録します。
 - 使ってよい Action の一覧は、Settings > Actions > General にあります。`oven-sh/setup-bun` も登録しています。`claude-code-action` が中で使うためです。
-- コミット ID を更新するときは、使ってよい Action の一覧も更新します。一覧にない ID の Action は動かず、CI が失敗します。
+- コミット ID を更新するときは、使ってよい Action の一覧にも、新しい ID を画面で足します。古い ID は、マージした後に手元の `main` を `git pull` で最新にし、[設定用のスクリプト](new-repository.md#3-スクリプトで設定を作る)を、手順のとおり `MERGER_APP_ID` を設定して `--apply` 付きで実行すると消えます。一覧にない ID の Action は動かず、CI が失敗します。
 - 更新の PR は、Dependabot が月1回作ります（`.github/dependabot.yml`）。
 
 ## main の保護
+
+設定が決めた内容のままかは、[設定用のスクリプト](new-repository.md#3-スクリプトで設定を作る)で調べられます。Environment と、使ってよい Action も一緒に調べます。
 
 Settings > Rules > Rulesets で設定しています。自動マージの[準備](../workflows/auto-merge.md#準備)をすると、「main の保護」と「人間の承認」の2つに分かれます。
 
