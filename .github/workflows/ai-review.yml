@@ -247,11 +247,12 @@ jobs:
             problem、scenario、fix は人間が読みます。事情を知らない人にも分かる日本語で、それぞれ3文以内にし、1文ごとに改行してください。手順や並ぶものは箇条書きにします。ファイル名やコードは ` で囲みます。
             targets と done は、後で別の AI が直すときに使います。読む人によって解釈が変わらないように、ファイル名、関数名、値を省略せずに書いてください。
 
-          # 差分の中の指示に従ってしまっても何もできないように、使える道具を、ファイルを読むものだけにする
+          # 差分の中の指示に従ってしまっても何もできないように、使える道具を、ファイルを読むものだけにする。
+          # --max-turns は、#127 で41回目に答えが出て、上限の40回を超えたので失敗した。大きい PR ほど増えるので、余裕を持たせる
           claude_args: |
             --model claude-opus-5-6
             --effort high
-            --max-turns 40
+            --max-turns 80
             --tools "Read,Grep,Glob"
             --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Read(//proc/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["summary","findings"],"properties":{"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","line","impact","title","problem","scenario","fix","targets","done"],"properties":{"path":{"type":"string"},"line":{"type":"integer"},"impact":{"enum":["情報漏えい・不正な操作","確認のすり抜け","データの消失","主な機能の停止","条件付きの誤動作","誤った案内","依頼とのずれ","試験の不足","文書の誤り","ルール違反"]},"title":{"type":"string"},"problem":{"type":"string"},"scenario":{"type":"string"},"fix":{"type":"string"},"targets":{"type":"array","minItems":1,"items":{"type":"string"}},"done":{"type":"array","minItems":1,"items":{"type":"string"}}}}}}}'
@@ -292,7 +293,7 @@ jobs:
             | "| 項目 | 値 |", "| --- | --- |",
               "| モデル | \($model) |",
               "| 指摘の数 | \($findings) |",
-              "| やり取りの回数（上限 40） | \($result.num_turns | tonumber) |",
+              "| やり取りの回数（上限 80） | \($result.num_turns | tonumber) |",
               "| API の料金に換算した使用量（実際の請求ではない） | $\($result.total_cost_usd | tonumber) |"
           ' "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
 

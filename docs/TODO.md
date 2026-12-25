@@ -6,7 +6,6 @@
 
 - [ ] 自動実装のレビュー（`goldfish-review`）の2往復目の動きを、GitHub 上で確認する。1往復で終わる場合は確認済み
 - [ ] 確認用の Issue の「回答欄」が空のまま実行すると、止まって理由がコメントされることを、GitHub 上で確認する
-- [ ] AI レビュー（`ai-review.yml`）が失敗したときに、PR に知らせが書かれることを確認する。自動のレビューが1つの PR で2回まで動き、3回目は始まらないことは確認済み
 - [ ] `kakehashi-reviewer` の承認が、`main` の保護で必要な「1人の承認」に数えられないことを確認する（理由は [infra-0004](adr/infra-0004-ai-review.md)）
 - [ ] 持ち主が PR で頼んだことの扱い（[infra-0017](adr/infra-0017-owner-requests-priority.md)）のうち、AI レビューの指摘が持ち主の頼みを取り消すものなら、自動修正が直さずに question で返すことを、GitHub 上で確認する。AI レビューが持ち主の頼みによる変更を「頼まれていない変更」と指摘しないことは、#80 で確認済み
 - [ ] CodeQL のアラートから Issue を作る仕組み（`codeql-issues.yml`、[infra-0018](adr/infra-0018-codeql-alert-issues.md)）を、GitHub 上で確認する
@@ -94,7 +93,6 @@ AI レビューの分は作った（[review-accuracy.md](workflows/review-accura
 
 仕組みは作った（[daily-improve.md](workflows/daily-improve.md)、[infra-0025](adr/infra-0025-daily-improve.md)）。文書とテストの追加だけを対象にしている。
 
-- [ ] 毎日6時の自動の実行で、Issue と PR ができることを確認する。手動の実行では確認済み（#121、#122）
 - [ ] 10件ほどの PR の質を見て、設定とスクリプトに範囲を広げるかを決める。AI への指示を変える PR には、3 の精度テストの結果を載せる
 
 ### 5. 自動マージ
@@ -102,8 +100,8 @@ AI レビューの分は作った（[review-accuracy.md](workflows/review-accura
 影響レベル小の PR を自動でマージする仕組みを作り、2026-12-23 に有効にした（[auto-merge.md](workflows/auto-merge.md)、[infra-0026](adr/infra-0026-auto-merge.md)）。
 
 - [ ] GitHub 上で、次を確認する
-  - `kakehashi-merger` が承認なしでマージでき、`main` の保護のほかの条件は飛ばせないこと。App の権限が Contents だけで足りること
-  - マージで Issue が閉じ、`main` への push で動くワークフローが始まること
+  - `kakehashi-merger` が、`main` の保護のうち承認のほかの条件を飛ばせないこと。承認なしでマージできることは確認済み（#126）
+  - 自動でマージした後に、元の Issue が閉じること。#129 では閉じなかったので、スクリプトが閉じるように直した。`main` への push で動くワークフローが始まることは確認済み（#126、#129）
   - 取り消しの PR を作ると止まり、ラベルを外すと再開すること
 - [ ] 小の PR が10件続けて、取り消しも、後からの直しもなくマージされたら、影響レベル中も自動にする
 
