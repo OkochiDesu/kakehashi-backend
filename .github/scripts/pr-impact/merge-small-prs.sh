@@ -8,7 +8,7 @@
 # 全体の流れ
 #
 #   きっかけ: pr-ready.yml の merge ジョブ。ラベルを付け終わり、「PR_確認不要」の PR があるとき
-#     1. 「PR_確認待ち」と「PR_確認不要」の両方が付いた、main 向けの PR を集める。なければ終わる
+#     1. 「PR_確認不要」が付いた、main 向けの PR を集める。なければ終わる
 #     2. 自動でマージした PR（ラベル AUTO_LABEL）が、1つでも取り消されていれば、何もマージせずに終わる
 #          - GitHub の「Revert」で作った PR が、開いているか、マージされた
 #          - git revert のコミットが main にある
@@ -22,7 +22,7 @@
 #
 # 使い方: bash .github/scripts/pr-impact/merge-small-prs.sh
 # 使う環境変数: GH_TOKEN（読み取り、ラベル、コメント）、MERGE_TOKEN（マージだけに使う App のトークン）、GH_REPO、
-#               READY_LABEL、SKIP_LABEL、AUTO_LABEL、REVIEWER、MAX_REVIEWS
+#               SKIP_LABEL、AUTO_LABEL、REVIEWER、MAX_REVIEWS
 #
 # 前提
 #   - main の履歴をすべて取得したリポジトリの、一番上のフォルダで動かす
@@ -77,8 +77,8 @@ blocked_reason() { # blocked_reason <PR の番号> <版>
 }
 
 prs=$(gh pr list --state open --base main --limit 100 --json number,headRefOid,isDraft,isCrossRepository,labels \
-  | jq -r --arg ready "$READY_LABEL" --arg skip "$SKIP_LABEL" '.[] | select((.isDraft or .isCrossRepository) | not)
-      | select([.labels[].name] | index($ready) and index($skip)) | "\(.number) \(.headRefOid)"')
+  | jq -r --arg skip "$SKIP_LABEL" '.[] | select((.isDraft or .isCrossRepository) | not)
+      | select([.labels[].name] | index($skip)) | "\(.number) \(.headRefOid)"')
 [ -n "$prs" ] || { echo "自動でマージする PR はありません"; exit 0; }
 
 reverted=$(list_reverted)

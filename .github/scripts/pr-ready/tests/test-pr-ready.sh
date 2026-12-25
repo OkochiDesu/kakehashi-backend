@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# update-pr-ready.sh が、人間がレビューしてよい PR にだけラベルを付け、条件を満たさない PR から外すことを試す。
+# update-pr-ready.sh が、CI と AI の作業が終わった PR にだけ、「PR_確認待ち」か「PR_確認不要」を付けることを試す。
 #
 # 目的
 #   判定に誤りがあると、壊れた版や AI が直している途中の版を、人間がレビューしてよいと思ってしまう。
@@ -21,7 +21,8 @@ workflows="$scripts/../../workflows"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
-export GH_REPO=o/r LABEL=PR_確認待ち REVIEWER="kakehashi-reviewer[bot]" MAX_REVIEWS=2 MANUAL_MARKER="<!-- ai-review: manual -->" WORK="$work"
+export WORK="$work"
+export GH_REPO=o/r READY_LABEL=PR_確認待ち SKIP_LABEL=PR_確認不要 GITHUB_OUTPUT="$work/output" REVIEWER="kakehashi-reviewer[bot]" MAX_REVIEWS=2 MANUAL_MARKER="<!-- ai-review: manual -->" WORK="$work"
 failures=0
 
 check() { # check <説明> <期待> <実際>
@@ -35,11 +36,12 @@ case "$*" in
   "pr list"*) cat "$WORK/prs.json" ;;
   *"/check-runs"*) [ -n "${FAIL_READ:-}" ] && exit 1; jq -r "${@: -1}" "$WORK/checks.json" ;;
   "api --paginate repos/o/r/pulls/7/reviews"*) cat "$WORK/reviews.json" ;;
-  "api repos/o/r/pulls/7") jq --argjson commits "$COMMITS" --arg body "${BODY-## 別の Claude によるレビュー}" '.[0] | {head: {ref: .headRefName}, body: $body, commits: $commits}' "$WORK/prs.json" ;;
+  "api repos/o/r/pulls/7") jq --argjson commits "$COMMITS" --arg body "${BODY-## 別の Claude によるレビュー}" '.[0] | {user: {login: (.author.login | sub("^app/(?<n>.*)$"; "\(.n)[bot]"))}, head: {ref: .headRefName, sha: .headRefOid}, body: $body, commits: $commits}' "$WORK/prs.json" ;;
   *"/issues/7/timeline?"*) echo "[{\"event\": \"${EVENT:-committed}\"}]" ;;
   *"/pulls/7/files?"*) echo "[{\"filename\": \"${CHANGED:-src/main/A.kt}\", \"status\": \"modified\"}]" ;;
   "api repos/o/r/pulls/7 --jq .changed_files") echo 1 ;;
   "api graphql"*) jq '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}' "$WORK/threads.json" ;;
+  "api --paginate repos/o/r/pulls/7/comments"*) [ -n "${FAIL_JUDGE:-}" ] && exit 1; echo '[]' ;;
   "api --paginate repos/o/r/issues/7/comments"*) cat "$WORK/comments.json" ;;
   "pr edit"*)
     [ -n "${FAIL_EDIT:-}" ] && exit 1
@@ -127,6 +129,27 @@ reset; FAIL_EDIT=1 bash "$scripts/update-pr-ready.sh" > "$work/out" 2>&1; check 
 reset; pr '.[0].labels = [{name: "PR_確認待ち"}]'; FAIL_READ=1 labeled "GitHub から読み取れなければ、ラベルを外さずに終了コード 1 にする" なし 1
 reset; FAIL_READ=1 labeled "GitHub から読み取れなければ、ラベルを付けない" なし 1
 echo '[]' > "$work/prs.json"; labeled "開いている PR がなければ何もしない" なし
+
+echo "--- 人間が見るか、見なくてよいか"
+small() { # small [PR に付いているラベル] : 影響が小さく、AI レビューの指摘がない PR
+  reset; pr ".[0].author.login = \"app/kakehashi-ai\" | .[0].labels = [\"${1:-}\" | select(. != \"\") | {name: .}]"
+  jq -n '[{user: {login: "kakehashi-reviewer[bot]"}, commit_id: "new", submitted_at: "2026-01-01T00:00:00Z", body: "## AI レビュー（1回目）: 指摘なし"}]' > "$work/reviews.json"
+}
+chosen() { # chosen <説明> <期待するラベルの操作> <期待する found> [期待する終了コード]
+  local code=0
+  : > "$work/log"; : > "$work/output"
+  COMMITS="$COMMITS" bash "$scripts/update-pr-ready.sh" > "$work/out" 2>&1 || code=$?
+  check "$1" "$2|found=$3|${4:-0}" "$(sed 's/^pr edit 7 //' "$work/log" | paste -sd' ')|$(cat "$work/output")|$code"
+}
+export CHANGED=docs/a.md
+small; chosen "影響が小さく、指摘がなければ、確認不要を付けてマージのジョブを動かす" "--add-label PR_確認不要" true
+small PR_確認不要; chosen "もう付いていても、マージのジョブを動かす" "" true
+small PR_確認待ち; chosen "人間が見る必要がなくなったら、付け替える" "--remove-label PR_確認待ち --add-label PR_確認不要" true
+CHANGED=mise.toml; small PR_確認不要; chosen "人間が見る必要ができたら、付け替え、マージのジョブを動かさない" "--remove-label PR_確認不要 --add-label PR_確認待ち" false
+CHANGED=docs/a.md; small PR_確認不要; checks failure; chosen "CI が失敗したら、確認不要も外す" "--remove-label PR_確認不要" false
+small; FAIL_JUDGE=1 chosen "判定を読み取れなければ、人間が見る PR にして失敗する" "--add-label PR_確認待ち" false 1
+small; FAIL_EDIT=1 chosen "ラベルを付けられなければ、マージのジョブを動かさずに失敗する" "" false 1
+unset CHANGED
 
 echo "--- ai-review.yml との食い違い"
 for name in REVIEWER MAX_REVIEWS MANUAL_MARKER; do

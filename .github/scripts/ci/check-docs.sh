@@ -39,7 +39,7 @@ while IFS= read -r file; do
   while IFS= read -r link; do
     # GitHub の画面（Issue、PR、Actions）へのリンクは、ファイルではない
     case "$link" in
-      ../../issues | ../../pulls | ../../actions/*) continue ;;
+      ../../issues | ../../pulls | ../../actions/* | ../../../issues | ../../../pulls | ../../../actions/*) continue ;;
     esac
     if [ ! -e "$(dirname "$file")/$link" ]; then
       report "$file" "リンク先がありません: $link"

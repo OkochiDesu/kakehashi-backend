@@ -22,7 +22,7 @@ flowchart TD
 | `human_questions` | 人間のコメントのうち、ファイルを変えなかったもの |
 | `ai_findings` | AI レビューが、行かファイルに付けた指摘の数 |
 | `first_ci_passed` | PR を作った後の最初の CI が成功したか。やり直した CI は、1回目の結果を使う |
-| `judged_human_review_needed` | [確認が要るかどうかの判定](pr-impact.md)。一度でも確認不要と判定したら `false`、要確認だけなら `true` |
+| `judged_human_review_needed` | [確認が要るかどうかの判定](pr-impact.md)。一度でも `PR_確認不要` が付くか、自動でマージしたら `false`、`PR_確認待ち` だけなら `true` |
 | `fix_pushes` | 自動修正が push した回数 |
 | `ai_questions` | AI が「確認させてください」と返して止まった回数 |
 | `manual_commits` | 人間のコミットと、自動実装の PR を手元の Claude が直したコミットの数 |

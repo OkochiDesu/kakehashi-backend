@@ -21,7 +21,7 @@
 # 前提
 #   - リポジトリの一番上のフォルダで動かす
 #   - 標準のトークンで作る。自動実装は、作った人とラベルで、毎日の改善の Issue かを確かめる（ai-implement/confirm-start.sh）
-#   - 実装した Claude が範囲の外のファイルを変えたときは、PR に「PR_要確認」が付く
+#   - 実装した Claude が範囲の外のファイルを変えたときは、PR に「PR_確認待ち」が付き、自動ではマージしない
 set -euo pipefail
 
 if [ "$(jq -r .found <<< "$PROPOSAL")" != true ]; then

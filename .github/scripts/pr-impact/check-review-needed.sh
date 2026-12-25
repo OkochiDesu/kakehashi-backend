@@ -6,13 +6,13 @@
 #
 # 全体の流れ
 #
-#   きっかけ: update-impact-label.sh と merge-small-prs.sh
-#     次をすべて満たすときだけ「確認不要」、1つでも外れれば「要確認」にする
+#   きっかけ: pr-ready/update-pr-ready.sh と merge-small-prs.sh
+#     次をすべて満たすときだけ確認が要らない。1つでも外れれば、確認が要る
 #       - kakehashi-ai が作った PR で、最新の版が、渡された版と同じ
 #       - 変えたファイルが、すべて影響レベル小             … list-files-to-review.sh
 #       - AI レビューが MAX_REVIEWS 回以内（手動の実行も数える）で、今の版の最後のレビューが「指摘なし」
 #       - 人間のコメントも、変更を求めるレビューもない
-#   結果: 要確認なら、理由を1行書く。確認不要なら何も書かない。GitHub から読み取れなければ、終了コード 1
+#   結果: 確認が要るなら、理由を1行書く。要らないなら何も書かない。GitHub から読み取れなければ、終了コード 1
 #
 # 使い方: bash .github/scripts/pr-impact/check-review-needed.sh <PR の番号> <版（コミットの ID）>
 # 使う環境変数: GH_TOKEN、GH_REPO、REVIEWER（レビュー役の bot の名前）、MAX_REVIEWS
