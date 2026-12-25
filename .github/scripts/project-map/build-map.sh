@@ -12,7 +12,7 @@
 #     2. main の保護の設定を GitHub から読む。読めなければ、その内容だけを省く
 #     3. 点と矢印を作る                    … collect.jq
 #     4. docs/map/index.html に埋め込み、出力先に書く
-#   結果: 出力先に index.html ができる。手書きの部分（docs/map/extra.json）が、ないファイルを指していれば、終了コード 1 にする
+#   結果: 出力先に index.html ができる。手書きの部分（docs/map/extra.json と、.github/docs/README.md の表）が、ないファイルを指していれば、終了コード 1 にする
 #
 # 使い方: bash .github/scripts/project-map/build-map.sh <出力先のフォルダ>
 #           手元では mise x yq@latest -- bash .github/scripts/project-map/build-map.sh build/map

@@ -377,8 +377,8 @@ else {
         const li = add(el('li', 'state'), chip(l.name), ...(l.next && l.next !== 'なし' ? [el('div', 'next', l.next), el('div', 'meaning', l.meaning)] : [el('div', 'meaning', l.meaning)]));
         rowOf.set(l.name, li);
         if (l.before.length + l.after.length + l.parts.length) {
-          const more = add(el('details'), el('summary', '', '前後の状態と、付け外しする部品'), add(el('div', 'moves'), moves('このラベルになるとき', l.before), moves('この後に進む先', l.after)));
-          if (l.parts.length) add(more, add(el('p'), el('span', 'note', 'このラベルを扱う部品: '), ...l.parts.flatMap((id, i) => [i ? '、' : '', button('link', byId.get(id).label, () => openPart(id))])));
+          const more = add(el('details'), el('summary', '', '前後の状態と、名前が書かれている部品'), add(el('div', 'moves'), moves('このラベルになるとき', l.before), moves('この後に進む先', l.after)));
+          if (l.parts.length) add(more, add(el('p'), el('span', 'note', 'このラベルの名前が書かれている部品: '), ...l.parts.flatMap((id, i) => [i ? '、' : '', button('link', byId.get(id).label, () => openPart(id))])));
           add(li, more);
         }
         return li;
@@ -507,7 +507,7 @@ else {
     if (n.explains?.length) add(panel, add(el('p'), '説明しているワークフロー: ', ...n.explains.flatMap((id, i) => [i ? '、' : '', button('link', byId.get(id).label, () => openPart(id))])));
     const shown = data.routes.flatMap((r, i) => r.steps.some(s => s.at === n.id) ? [[r, i]] : []);
     if (shown.length) add(panel, add(el('p'), '出てくる流れ: ', ...shown.flatMap(([r, i], k) => [k ? '、' : '', button('link', r.title, () => openRoute(i))])));
-    if (n.labels?.length) add(panel, add(el('div', 'chips'), el('span', 'note', '扱うラベル'), ...n.labels.map(chip)));
+    if (n.labels?.length) add(panel, add(el('div', 'chips'), el('span', 'note', '名前が書かれているラベル'), ...n.labels.map(chip)));
     const callers = into(n.id), route = trace(n.id);
     if (n.region === 'scripts' || n.region === 'claude' || n.region === 'env')
       add(panel, el('p', 'impact', callers.length ? `直接の呼び出し元は ${callers.length}か所です。${route.flows.length ? `さかのぼると、ワークフロー ${route.flows.length}本で使われています。` : ''}` : '呼び出し元は見つかっていません。'));
@@ -553,7 +553,8 @@ else {
     box.replaceChildren(...(sets.length ? sets.flatMap(([t, items]) => [el('h3', '', t), ...items]) : [el('p', '', `「${$('find').value.trim()}」に合うものはありません。別の言葉で探してください。`)]));
   }
   $('find').addEventListener('input', search); $('find').addEventListener('focus', search);
-  $('find').addEventListener('keydown', e => { if (e.key === 'Enter') $('found').querySelector('button')?.click(); });
+  // 日本語入力の変換を確定する Enter では開かない。Safari では isComposing が false になるので、keyCode の 229 でも見分ける
+  $('find').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) $('found').querySelector('button')?.click(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') $('found').hidden = true; });
   addEventListener('pointerdown', e => { if (!$('search').contains(e.target)) $('found').hidden = true; });
   $('search').addEventListener('focusout', e => { if (e.relatedTarget && !$('search').contains(e.relatedTarget)) $('found').hidden = true; });

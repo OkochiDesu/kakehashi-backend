@@ -100,7 +100,8 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   skip='/tests/|README\.md$|^docs/adr/|^docs/map/|/cases/|^\.claude/skills/[^/]+/(template\.md|LICENSE|references/)|^\.git(attributes|ignore)$|devcontainer-lock\.json$|^gradle'
   check "Git に登録したファイルは、載せないと決めたもの以外、すべて地図に出る" "" \
     "$(comm -23 <(cd "$root" && git ls-files | grep -vE "$skip" | LC_ALL=C sort) <(map "$real" '.nodes[].path // empty' | LC_ALL=C sort) | paste -sd,)"
-  check "鍵の置き場所、変数、ビルドの設定にも、すべて説明がある" "" "$(map "$real" '[.nodes[] | select((.summary // "") == "") | .id] | join(",")')"
+  # src/ の下は除く。毎日の改善は、docs/map/extra.json を変えずにテストを足すため
+  check "鍵の置き場所、変数、ビルドの設定にも、すべて説明がある" "" "$(map "$real" '[.nodes[] | select((.id | startswith("src/") | not) and ((.summary // "") == "")) | .id] | join(",")')"
   check "すべてのワークフローの説明の文書が、ワークフローに結び付く" "" "$(map "$real" '[.nodes[] | select((.id | startswith(".github/docs/")) and .explains == []) | .id] | join(",")')"
   check "Issue と PR のラベルが、すべて流れのどれかに出る" "" "$(map "$real" '[.routes[].steps[].labels[]?] as $shown | [.labels[] | select(.kind != "") | .name | select(. as $n | $shown | index($n) | not)] | join(",")')"
   check "すべての流れに、全体の図から進める" "" "$(map "$real" '[.overview | .main[], .loops[] | .route] as $shown | [.routes[].title | select(. as $t | $shown | index($t) | not)] | join(",")')"
@@ -110,7 +111,9 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   check "誰の番かを、「次に行うこと」から決める" "human wait wait done" \
     "$(map "$real" '[("PR_確認待ち", "PR_AIレビュー中", "PR_確認不要", "PR_自動マージ") as $n | .labels[] | select(.name == $n) | .turn] | join(" ")')"
   check "図の別名を、ラベルの名前に直す" "人間が承認してマージ" "$(map "$real" '.labels[] | select(.name == "PR_確認待ち") | .after[] | select(.name == "PR_人間マージ") | .why')"
-  check "ラベルを付ける部品を出す" "true" "$(map "$real" '.labels[] | select(.name == "Issue_作成中") | .parts | index(".github/workflows/label-new-issue.yml") != null')"
+  check "ラベルの名前が書かれている部品を出す" "true" "$(map "$real" '.labels[] | select(.name == "Issue_作成中") | .parts | index(".github/workflows/label-new-issue.yml") != null')"
+  check "Dependabot が付けるラベルは、同じ言葉を別の意味で使う部品と結び付けない" "[] []" \
+    "$(map "$real" '[(.labels[] | select(.name == "dependencies") | .parts), (.nodes[] | select(.id == ".github/actions/setup-toolchain/action.yml") | .labels) | tostring] | join(" ")')"
 else
   cat "$work/out"
   check "このリポジトリの地図を作れる" 0 1
@@ -163,6 +166,17 @@ check "画面にない区画の点があれば、失敗して名前を出す" "1
 extra "$undecided" '[]' '[{"id":"slack","region":"github","label":"Slack","summary":"知らせる","doc":"docs/notes/none.md"}]'
 if build doc; then status=0; else status=1; fi
 check "説明の文書（doc）がなければ、失敗して名前を出す" "1 1" "$status $(grep -c 'docs/notes/none.md.*docs/map/extra.json' "$work/out")"
+
+mkdir -p "$mini/.github/docs"
+printf '# 一の説明\n\n流れ。\n' > "$mini/.github/docs/one.md"
+extra "$undecided"
+for name in one.yml none.yml; do
+  printf '| ファイル | ワークフロー | 読むとき |\n| --- | --- | --- |\n| [one.md](one.md) | `one.yml`、`%s` | 調べるとき |\n' "$name" > "$mini/.github/docs/README.md"
+  if build guide; then status=0; else status=1; fi
+  case "$name" in one.yml) expected="0 0" ;; *) expected="1 1" ;; esac
+  check "文書の表に、ないワークフローの名前があるときだけ、失敗して名前と直すファイルを出す: $name" "$expected" "$status $(grep -c 'none.yml.*\.github/docs/README.md' "$work/out")"
+done
+rm -r "$mini/.github/docs"
 
 route() { # route <手順に足す項目>
   jq -nc --argjson add "$1" '[{title: "流れ", steps: [{at: "build.gradle.kts", text: "組み立てる"} + $add]}]'

@@ -103,8 +103,8 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
   | . + {tests: (if .folder then [$tests[] | select(startswith(".github/scripts/\($n.folder)/"))] else [] end)}
   # 説明の文書。.github/docs/README.md の表で、ワークフローと結び付ける
   | . + {guides: [$guides[] | select(.flows | index($p)) | .path], explains: ([$guides[] | select(.path == $p) | .flows[]])}
-  # 付け外しするか、調べるラベル
-  | . + {labels: (if $f.yaml or .region == "scripts" then ([$f.text | lines[] | select(comment_line | not)] | join("\n")) as $body | [$labels[] | select(. as $l | $body | contains($l))] else [] end)}
+  # 名前が書かれているラベル。Dependabot が付ける dependencies などは、別の意味でも使う言葉なので探さない
+  | . + {labels: (if $f.yaml or .region == "scripts" then ([$f.text | lines[] | select(comment_line | not)] | join("\n")) as $body | [$labels[] | select(test("^(Issue|PR)_")) | select(. as $l | $body | contains($l))] else [] end)}
   | . + {facts: []}
   | if $f.yaml then
       .facts = [
@@ -212,6 +212,9 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
 # 4. 手書きの部分が、実際のファイルと食い違っていないかを確かめる
 | ([$edges[] | .from, .to] + [$extra.routes[].steps[].at] | unique - $ids) as $unknown
 | (($extra.summaries | keys) + [$nodes[].doc // empty | select(. != "")] | unique - ($files | map(.path))) as $stale
+# 文書の表にないワークフローの名前があると、画面で文書の説明が途中で止まる
+| ([$guides[] | .path, .flows[]] | unique - $ids) as $wrong_guides
+| if $wrong_guides != [] then error("文書の表に、地図にない名前があります: \($wrong_guides | join("、"))。.github/docs/README.md を直してください") else . end
 # 画面にない区画の点は、カードを置けない。区画を増やすときは、docs/map/index.html の regions も直す
 | [$nodes[] | select(.region | IN("wf-ai", "wf-check", "wf-state", "github", "scripts", "claude", "env", "docs", "app") | not) | .id] as $homeless
 | if $homeless != [] then error("区画（region）の名前が違います: \($homeless | join("、"))。docs/map/extra.json を直してください") else . end
