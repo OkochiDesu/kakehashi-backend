@@ -68,6 +68,7 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   check "同じフォルダのシェルを、名前だけで呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/ai-implement/confirm-start.sh $s/ai-implement/set-status.sh)"
   check "ほかのフォルダのシェルを呼ぶときも、矢印を引く" 使う "$(edge "$real" $s/codeql-issues/sync-issues.sh $s/ai-implement/set-status.sh)"
   check "sh ではない道具（awk、jq）にも、矢印を引く" "使う 使う" "$(edge "$real" .claude/hooks/require-gh-ai.sh .claude/hooks/strip-text.awk) $(edge "$real" $s/project-map/build-map.sh $s/project-map/collect.jq)"
+  check "jq の include にも、矢印を引く" "使う 使う" "$(edge "$real" $s/record-metrics/summarize-pr.jq $s/pr-comments/pr-comments.jq) $(edge "$real" $s/ai-fix/select-findings.sh $s/pr-comments/pr-comments.jq)"
   # setup-repository.sh は、管理者が手元で実行するので、呼び出し元がない
   check "シェルと hook には、すべて呼び出し元がある（ないときは、つながりの読み取り漏れか、使われていないファイル）" "" \
     "$(map "$real" '[.edges[].to] as $called | [.nodes[] | .id | select(test("^\\.github/(scripts|actions)/|^\\.claude/(hooks|scripts)/") and . != ".github/scripts/setup-repository/setup-repository.sh") | select(. as $id | $called | index($id) | not)] | join(",")')"

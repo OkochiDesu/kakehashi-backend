@@ -108,6 +108,8 @@ check "知らない人の頼みは、参考にも入れない" 0 "$(grep -cE '�
 echo '[]' > "$work/comments.json"; echo '[]' > "$work/reviews.json"
 { talk false owner:User:1; talk true owner:User:2; } | threads; { cat "$work/threads.json"; talk false owner:User:3 | jq -s '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}'; } > "$work/two.json"; mv "$work/two.json" "$work/threads.json"
 selected "複数ページの指摘を集める" true 2
+talk false kakehashi-reviewer:Bot:指摘 "owner:User:Claude Code からの返信です。直しました" | threads; selected "人間のアカウントで Claude が返信した行の指摘には、もう一度対応しない" false 0
+talk false kakehashi-reviewer:Bot:指摘 "owner:User:Claude Code からの返信です。直しました" owner:User:まだ直っていない | threads; selected "その後に持ち主が書いていれば、対応する" true 1
 : | threads
 review() { jq -n --arg login "$1" --arg type "$2" --arg state "$3" --arg body "$4" '[{id: 55, state: $state, body: $body, user: {login: $login, type: $type}}]' > "$work/reviews.json"; }
 review owner User COMMENTED "全体に短く"; selected "持ち主が本文に書いた指摘に対応する" true 1
@@ -195,7 +197,7 @@ pr; echo '[]' > "$work/comments.json"
 missing=""
 for step in "アプリのビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる"; do grep -qF -- "- name: $step" "$workflows/ci.yml" || missing="$missing $step"; done
 check "直せるステップの名前が、ci.yml にある" "" "$missing"
-check "試験の直せるステップの名前が、select-findings.sh と同じ" 1 "$(grep -cF 'fixable_steps=("アプリのビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる")' "$scripts/select-findings.sh")"
+check "試験の直せるステップの名前が、collect-ci-failure.sh と同じ" 1 "$(grep -cF 'fixable_steps=("アプリのビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる")' "$scripts/collect-ci-failure.sh")"
 
 echo "--- push と返信"
 git init -q --bare "$work/origin.git"; git init -q -b main "$work/repo"; cd "$work/repo" || exit 1
