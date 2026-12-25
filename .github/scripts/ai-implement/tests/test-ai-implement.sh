@@ -90,7 +90,7 @@ echo "--- PR を作る"
 setup normal; change_docs; create_pr "[AI] 手順を消す"
 check "確認なし: 成功する" "0/0" "$status/$created"
 check "タイトルから [AI] を除く" あり "$(log_has '--title AI: 手順を消す --body-file')"
-check "ファイルの削除もコミットする" "docs/notes/README.md" "$(git -C "$dir/origin.git" show --diff-filter=D --name-only --format= ai/test)"
+check "ファイルの削除もコミットする" "docs/notes/README.md" "$(git --git-dir="$dir/origin.git" show --diff-filter=D --name-only --format= ai/test)"
 check "PR の URL を finish ジョブに渡す" "pr_url=https://example.com/pull/99" "$(cat "$dir/pr-output")"
 setup prefix; change_docs; create_pr "要確認: [AI] 手順"
 check "続いている接頭辞をまとめて除く" あり "$(log_has '--title AI: 手順 --body-file')"
@@ -101,9 +101,9 @@ setup workflow; echo x >> .github/workflows/ci.yml; save_patch; create_pr t
 check "Claude に変えさせないファイルの変更: 何も公開せずに止まる" "1/" "$status/$(cat "$LOG")"
 check "止めた理由に、ファイルの名前を書いて finish ジョブに渡す" 1 "$(grep -cF 'reason=AI に変更させないファイル（`.github/workflows/ci.yml`）' "$dir/pr-output")"
 setup config; echo x >> .github/README.md; save_patch; create_pr t
-check "ほかの設定の変更: PR を作る" "0/.github/README.md" "$status/$(git -C "$dir/origin.git" show --name-only --format= ai/test)"
+check "ほかの設定の変更: PR を作る" "0/.github/README.md" "$status/$(git --git-dir="$dir/origin.git" show --name-only --format= ai/test)"
 
-subject() { git -C "$dir/origin.git" log -1 --format=%s ai/test; }
+subject() { git --git-dir="$dir/origin.git" log -1 --format=%s ai/test; }
 setup type; change_docs; echo docs > "$handoff/commit-type.txt"; create_pr "[AI] 手順"
 check "Claude が選んだ種類を、コミットメッセージの先頭に付ける" "docs: 手順 (#9)" "$(subject)"
 setup notype; change_docs; create_pr "[AI] 手順"
