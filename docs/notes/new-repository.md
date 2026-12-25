@@ -194,7 +194,7 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 
 | 起きたこと | 原因 | 直し方 |
 | --- | --- | --- |
-| スクリプトで「人間の承認」が失敗し、422 と出る | `kakehashi-merger` がインストールされていない | インストールして、もう一度 `--apply` を付けて実行する |
+| スクリプトで「人間の承認」が失敗し、「must be part of the ruleset source or owner organization」と出る | `kakehashi-merger` がインストールされていない | インストールして、もう一度 `--apply` を付けて実行する |
 | 「A JSON web token could not be decoded」と出て、投稿や push が失敗する | 別の App の `.pem` を登録したか、鍵を消した | ファイルの名前の先頭が App の名前と同じことを確かめ、登録し直す |
 | Issue にラベルを付けても、実装が始まらない | 似た名前の「Issue_Workflows実行中」を付けた | 外して、「Issue_Workflows実行依頼」を付ける |
 | Action を更新する PR で「is not allowed」と出る | 新しい版が、使ってよい Action の一覧にない | [更新の手順](github-actions.md#ワークフローと-action)のとおり、一覧に足して検査をやり直す |
