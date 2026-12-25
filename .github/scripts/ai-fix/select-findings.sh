@@ -84,7 +84,7 @@ ci_notice() { # ci_notice <理由>
     echo "ci_notice<<NOTICE_END"
     echo "$1"
     echo
-    echo "失敗した CI: [実行ログ]($ci_url)（版 \`$(cut -c1-7 <<< "$CI_HEAD_SHA")\`）。人間が直して CI が成功すると、ラベル「${CI_LABEL}」は自動で外れます。"
+    echo "失敗した CI: [実行ログ]($ci_url)（版 \`$(cut -c1-7 <<< "$CI_HEAD_SHA")\`）。人間が直して CI が成功すると、返信していない AI レビューの指摘がなければ、ラベル「${CI_LABEL}」は自動で外れます。"
     echo "NOTICE_END"
   } >> "$GITHUB_OUTPUT"
   exit 0

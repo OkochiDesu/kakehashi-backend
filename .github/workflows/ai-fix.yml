@@ -42,10 +42,8 @@
 #   [notify-failure]  上のどれかが失敗したときだけ、PR に知らせる。権限は PR と Issue への書き込み
 #     CI の失敗を直していたときは、やり直し方を変えて案内し、ラベル「PR_AI対応不可」も付ける
 #
-#   [unmark-working]  mark-working が付けたラベルを外す。上のどれかが失敗しても、止められても動く
-#
-#   [clear-ci-label]  select とは別に、CI が成功したときだけ動く。権限は PR と Issue への書き込み
-#     1. CI が成功した PR から、ラベル「PR_AI対応不可」を外す
+#   [unmark-working]  mark-working が付けたラベルを外す。上のどれかが失敗しても、止められても動く。
+#                     同じ PR で、同じラベルを付けるほかの作業が動いていれば残す … scripts/pr-ready/clear-working-labels.sh
 #
 # 前提
 #   - 直すのは、kakehashi-ai[bot] が作った PR だけ。Claude に変えさせないファイル（.github/workflows/ など。一覧は scripts/config-files/filter-config-files.sh）を変える PR は対象にしない
@@ -58,10 +56,12 @@
 #   - やり取りの文章は、リポジトリの変数 TRANSCRIPT_CERTIFICATE（暗号化する証明書）が未設定なら残さない（docs/notes/github-actions.md）
 
 name: PR - AI fix
+# 最後の（）は、どの PR の実行かを clear-working-labels.sh が見分けるために使う
+run-name: PR - AI fix（${{ github.event.workflow_run.head_branch || format('#{0}', github.event.issue.number || inputs.pr_number) }}）
 
 on:
   workflow_run:
-    # CI は、失敗したら直し、成功したらラベルを外すために使う
+    # CI は、失敗したら直すために使う
     workflows: [PR - Review submitted (trigger only), CI]
     types: [completed]
   # PR の会話欄のコメント。このイベントは main の版で動くので、review-submitted.yml のように中継しない
@@ -223,31 +223,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ needs.select.outputs.pr }}
         run: gh pr edit "$PR_NUMBER" --add-label "$CI_LABEL"
-
-  # 人間が直して CI が成功したら、前の版に付けたラベルは要らない
-  clear-ci-label:
-    if: >-
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.name == 'CI' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
-      pull-requests: write
-    steps:
-      - name: CI が成功した PR から、ラベルを外す
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: |
-          # fork にも同じ名前のブランチを作れるので、このリポジトリのものだけを選ぶ
-          number=$(gh pr list --head "$HEAD_BRANCH" --state open --json number,isCrossRepository,labels \
-            | jq -r --arg label "$CI_LABEL" 'map(select((.isCrossRepository | not) and any(.labels[]; .name == $label)))[0].number // empty')
-          if [ -n "$number" ]; then gh pr edit "$number" --remove-label "$CI_LABEL"; fi
 
   # 人間が Actions の画面を開かなくても、AI が直していることが PR の一覧で分かるようにする
   mark-working:
@@ -720,12 +695,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      # 同じ PR の、ほかの AI の作業が動いているかを読む
+      actions: read
+      contents: read
       issues: write
       pull-requests: write
     steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
       - name: 作業中のラベルを外す
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ needs.select.outputs.pr }}
-        run: gh pr edit "$PR_NUMBER" --remove-label "$FIXING_LABEL"
+        run: bash .github/scripts/pr-ready/clear-working-labels.sh

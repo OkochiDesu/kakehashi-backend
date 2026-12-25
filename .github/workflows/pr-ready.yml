@@ -13,10 +13,11 @@
 #             PR の作成、push、下書きの解除と、main への push では、競合の確認が終わったときに動く。
 #             PR の会話欄へのコメント。または手動の実行
 #     │
-#   [update]  開いている PR をすべて調べ、ラベルを付け外しする。権限は PR と Issue への書き込みと、検査の結果の読み取り
+#   [update]  開いている PR をすべて調べ、ラベルを付け外しする。権限は PR と Issue への書き込みと、検査の結果と Actions の実行の読み取り
 #     1. リポジトリ（main）を取得する
-#     2. PR ごとに、CI と AI の作業が終わったかを調べ、「PR_確認待ち」（人間が見る）か「PR_確認不要」（自動マージの対象）を付ける … scripts/pr-ready/update-pr-ready.sh
-#     3. AI が動いていないのに残っている「PR_AIレビュー中」と「PR_AI修正中」を外す … scripts/pr-ready/clear-working-labels.sh
+#     2. PR ごとに、CI と AI の作業が終わったかを調べ、「PR_確認待ち」（人間が見る）か「PR_確認不要」（自動マージの対象）を付ける。
+#        CI の失敗も指摘も残っていない PR から「PR_AI対応不可」を外す … scripts/pr-ready/update-pr-ready.sh
+#     3. AI の作業が終わったのに残っている「PR_AIレビュー中」と「PR_AI修正中」を外す … scripts/pr-ready/clear-working-labels.sh
 #     4. 影響レベル（「PR_影響小」「PR_影響中」「PR_影響大」）を付ける … scripts/pr-impact/update-impact-label.sh
 #     │ 「PR_確認不要」の PR があるか
 #   [merge]   リポジトリの変数 AUTO_MERGE が on で、「PR_確認不要」の PR があるときだけ動く。権限は PR への書き込みと、マージ専用の App の鍵
