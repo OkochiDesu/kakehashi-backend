@@ -30,7 +30,7 @@
 #     3. コミットして PR を作る       … scripts/ai-implement/create-pr.sh
 #        確認が必要な点があれば Issue を作る … scripts/ai-implement/create-followup-issues.sh
 #     │
-#   [finish]     ラベルを「Issue_PR作成済み」か「Issue_確認待ち」に変える。失敗したときは、元の Issue に知らせる
+#   [finish]     ラベルを「Issue_PR作成済み」「Issue_引き継ぎ済み」「Issue_確認待ち」のどれかに変える。続きを別の Issue に引き継いだときは、元の Issue を閉じる。失敗したときは、元の Issue に知らせる
 #
 # 前提
 #   - main からしか使えない Environment を2つ作り、シークレットを登録する（手順は docs/notes/github-actions.md）
@@ -187,6 +187,7 @@ jobs:
             - ワークフロー（.github/workflows/）など、AI に変更させないファイルがあります。変更を終えたら `git add -N . && git diff --name-only HEAD | bash .github/scripts/config-files/filter-config-files.sh human-only` を実行し、何も出ないことを確かめてください。出たファイルは元に戻し、必要だった変更を .ai/followups/ に書いてください。1つでも含まれていると、PR は作られません。
             - Issue に「回答欄」があれば、チェックの付いた選択肢と補足が人間の決定です。それに従ってください。
             - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、1件につき1つのファイルを .ai/followups/1.md、.ai/followups/2.md のように作って書いてください。形式は .github/followup-issue.md に合わせ、見出しは変えないでください。「回答欄」は人間が記入する場所なので、選択肢の名前だけを書き換え、チェックは付けず、補足も空のままにしてください。後続の処理が、1つのファイルから1つの Issue を作ります。書くことがなければ、ファイルを作らないでください。
+            - ファイルを1つも変更せずに .ai/followups/ を書いたときは、元の Issue は自動で閉じます。Issue で頼まれた作業のうち、残っているものをすべて .ai/followups/ のどれかに含めてください。
             - レビューの前に `mise run build` を実行し、ビルドとテストが成功することを確かめてください。失敗を直せないときは、理由を要約の「見てほしい点」に書いてください。
             - ファイルを変更したら、要約を書く前に、次の「レビュー」を行ってください。ファイルを変更していなければ、行いません。
             - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「見てほしい点」「変更したファイル」「やったこと」「別の Claude によるレビュー」の4つにしてください。「見てほしい点」には、この PR をマージしてよいかを決めるために見てほしいことだけを、重要な順に書いてください。なければ「なし」と書いてください。マージした後に人間が決めることや、次の作業が必要になることは、ここではなく .ai/followups/ に書いてください（PR をマージすると見えなくなり、次の作業につながらないため）。選択肢の報告を頼まれたときも同じです。
@@ -362,6 +363,8 @@ jobs:
               echo "> [!WARNING]"
               echo "> Claude が最後の要約を書かずに終わりました。作業が途中の可能性があり、別の Claude によるレビューの結果も確かめられません。変更をそのまま信用せず、この PR を閉じてから、Issue に「Issue_Workflows実行依頼」ラベルをもう一度付けて、作り直すことを勧めます。"
             } > "$out/summary.md"
+            # 変更がないときは PR を作らないので、create-pr.sh はこの目印を見て、元の Issue を閉じずに知らせる
+            : > "$out/no-summary"
           fi
 
           # コミットメッセージの種類。中身は publish ジョブが確かめる
@@ -453,6 +456,7 @@ jobs:
     outputs:
       pr_url: ${{ steps.pr.outputs.pr_url }}
       reason: ${{ steps.pr.outputs.reason }}
+      handed_over: ${{ steps.pr.outputs.handed_over }}
     steps:
       - name: GitHub App のトークンを作る
         id: app
@@ -517,6 +521,15 @@ jobs:
         if: always()
         env:
           PR_URL: ${{ needs.publish.outputs.pr_url }}
+          HANDED_OVER: ${{ needs.publish.outputs.handed_over }}
         run: |
-          if [ -n "$PR_URL" ]; then status="Issue_PR作成済み"; else status="Issue_確認待ち"; fi
+          if [ -n "$PR_URL" ]; then
+            status="Issue_PR作成済み"
+          elif [ "$HANDED_OVER" = true ]; then
+            status="Issue_引き継ぎ済み"
+          else
+            status="Issue_確認待ち"
+          fi
           bash .github/scripts/ai-implement/set-status.sh "$status"
+          # 「対応しない」で閉じると、毎日の改善が「見送り」と数えるので、「完了」で閉じる
+          if [ "$status" = "Issue_引き継ぎ済み" ]; then gh issue close "$ISSUE_NUMBER" --reason completed; fi
