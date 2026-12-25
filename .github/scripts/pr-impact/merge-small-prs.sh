@@ -108,6 +108,6 @@ while read -r number sha; do
   echo "::notice::#${number}: マージしました"
   gh pr comment "$number" --body "影響レベル小（文書、テストの追加、ラベルの一覧、ひな形だけ）で、AI レビューの指摘がないため、自動でマージしました。
 
-間違いがあれば、この PR の「Revert」を押してください。取り消しの PR ができた時点で、ほかの PR の自動マージも止まります（[説明](https://github.com/${GH_REPO}/blob/main/.github/docs/auto-merge.md)）。" || failed=1
+間違いがあれば、この PR の「Revert」を押し、できた PR をマージしてください。取り消しの PR ができた時点で、ほかの PR の自動マージも止まります（[説明](https://github.com/${GH_REPO}/blob/main/.github/docs/auto-merge.md)）。" || failed=1
 done <<< "$prs"
 exit "$failed"

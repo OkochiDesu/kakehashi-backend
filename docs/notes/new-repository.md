@@ -259,14 +259,14 @@ gh workflow disable record-metrics.yml --repo <リポジトリ>
 3. 競合を直す。`git grep -nE '^(<<<<<<<|>>>>>>>)'` で場所を探す
 4. 次の表のものを確かめる。競合として出ないことがある
 5. [最初の push](#最初の-push) と同じ確認をすべて行い、`docs/TODO.md` の版を、取り込んだ版（`git rev-parse backend/main`）に書き換えて、PR を作る
+6. マージした後に、手元の `main` を最新にし、3 のスクリプトで GitHub の設定の違いを調べる。`--apply` で直すと、使わなくなった Action の ID も一覧から消える。最後に「ない」と出た鍵と変数は登録する
 
 | 確かめるもの | すること |
 | --- | --- |
 | 取り込む先では要らないファイル（アプリの本体、精度テストなど） | `git diff --cached --name-status --diff-filter=A HEAD` に出たら消す |
 | ADR の番号 | 取り込む先で使っている番号と重なったら、取り込む方を次の空き番号に変え、その ADR へのリンクも直す |
 | 新しく増えた、固有の値と言語に関わる所 | 1 の「書き換える値」と「アプリの言語に合わせて変えるもの」をもう一度見る |
-| GitHub の設定と、使ってよい Action | マージした後に手元の `main` を最新にし、3 のスクリプトで違いを調べる |
-| 鍵と変数 | 3 のスクリプトの最後に「ない」と出たものを登録する |
+| 使ってよい Action | `git diff --cached HEAD -- .github/workflows .github/actions` の `uses:` で、増えたか変わったコミット ID を、取り込む先の一覧に画面で足す（[指定の仕方](github-actions.md#指定の仕方)）。足さずに PR を作ると、CI が始まらないか失敗する |
 
 `.github/workflows/` を変えるので、AI は GitHub 上で競合や指摘を直せません。手元の Claude Code に頼みます。
 
