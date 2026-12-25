@@ -36,6 +36,8 @@ human_only=(
   '\.github/scripts/human-tasks/check-human-tasks\.sh'
   '\.github/scripts/pr-impact/.*'
   '\.github/scripts/daily-improve/.*'
+  # Claude が書いたものを、保存するか公開する前の検査
+  '\.github/scripts/claude-output/.*'
   # AI レビューの問題と採点。変えられると、指示を悪くしても点数を高く見せられる
   '\.github/scripts/review-accuracy/.*'
   '(\.github/|docs/)?CODEOWNERS'

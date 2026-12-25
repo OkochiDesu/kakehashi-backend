@@ -267,12 +267,9 @@ result; pr '.headRefOid = "newer"'; apply "新しい push があれば止める"
 check "新しい push があるときは、何も書き込まない" "$HEAD_SHA/" "$(pushed rev-parse feat/a)/$(cat "$work/log")"
 
 echo "--- ワークフローとスクリプトの食い違い"
-scan() { awk '/- name: 成果物にトークンが含まれていないか/ { p=1 } /- name: publish ジョブに渡す/ { p=0 } p' "$workflows/$1"; }
-check "成果物の検査は、ai-implement.yml と同じ" "$(scan ai-implement.yml | cksum)" "$(scan ai-fix.yml | cksum)"
 # allowed_bots を指定すると auto mode にならず、ファイルの書き換えが拒否される（infra-0016）
 check "AI レビューの指摘と、kakehashi-ai が push した版の CI の失敗の、どちらでも Claude を動かせる" 1 "$(grep -cE '^ +allowed_bots: kakehashi-reviewer,kakehashi-ai$' "$workflows/ai-fix.yml")"
 check "Claude に auto mode を指定する" 1 "$(grep -cE '^ +--permission-mode auto$' "$workflows/ai-fix.yml")"
-[ -n "$(scan ai-fix.yml)" ]; check "比べる部分を取り出せている" 0 "$?"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi

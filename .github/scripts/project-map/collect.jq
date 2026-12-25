@@ -162,7 +162,8 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
       ($on.repository_dispatch?.types? // [] | aslist[] | . as $type | $workflows[]
         | select(.path != $p and (.yaml | tostring | contains("/dispatches") and contains($type))) | {from: .path, to: $p, label: "依頼"}),
       # ワークフロー → 使うもの（ジョブごと）
-      ($w.yaml.jobs | to_entries[] | .key as $job | .value | tostring as $s
+      # $SCRIPTS は、Claude が動いた後に GitHub から取り直した claude-output/ のフォルダ
+      ($w.yaml.jobs | to_entries[] | .key as $job | (.value | tostring | gsub("\\$SCRIPTS/"; ".github/scripts/claude-output/")) as $s | .value
         | ($file_nodes[] | select(.id != $p and .id != "README.md" and .id != "CLAUDE.md" and .id != "SECURITY.md" and .id != "mise.toml" and (.path as $q | $s | contains($q))) | {from: $p, to: .id, label: $job}),
           ($file_nodes[] | select(.path | startswith(".claude/agents/")) | select(.label as $l | $s | contains($l)) | {from: "claude-actions", to: .id, label: "レビューを依頼"}),
           (select($s | test("\\./\\.github/actions/[a-z-]+")) | $s | found("\\./(\\.github/actions/[a-z-]+)")[] | {from: $p, to: "\(.)/action.yml", label: $job}),

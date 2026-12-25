@@ -60,6 +60,7 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   check "このリポジトリの地図を作れる" 0 0
   w=.github/workflows s=.github/scripts
   check "ワークフローから、呼び出すシェルへ、ジョブの名前付きで矢印を引く" select "$(edge "$real" $w/ai-fix.yml $s/ai-fix/select-findings.sh)"
+  check "Claude が動いた後に取り直すシェルにも、矢印を引く" fix "$(edge "$real" $w/ai-fix.yml $s/claude-output/check-handoff.sh)"
   check "workflow_run を、ワークフローの間の矢印にする" "実行後に起動" "$(edge "$real" $w/ci.yml $w/ai-review.yml)"
   check "開始時に動く workflow_run（types が requested だけ）は、ラベルを分ける" "開始時に起動" "$(edge "$real" $w/ci.yml $w/pr-conflict-scan.yml)"
   check "repository_dispatch を、ワークフローの間の矢印にする" "依頼" "$(edge "$real" $w/pr-conflict-scan.yml $w/ai-resolve-conflict.yml)"

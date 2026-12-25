@@ -33,7 +33,7 @@ echo "--- 種類を分ける"
 for path in .github/workflows/ci.yml .github/actions/setup-toolchain/action.yml .github/scripts/config-files/filter-config-files.sh \
   .github/scripts/config-files/tests/test-config-files.sh .github/scripts/ai-implement/create-pr.sh .github/scripts/ai-implement/confirm-start.sh \
   .github/scripts/ai-fix/select-findings.sh .github/scripts/ai-fix/collect-ci-failure.sh .github/scripts/pr-comments/pr-comments.jq .github/scripts/ai-fix/apply-fix.sh .github/scripts/ai-resolve-conflict/apply-merge.sh \
-  .github/scripts/ai-review/select-pr.sh .github/scripts/pr-conflict-scan/scan-conflicts.sh .github/scripts/human-tasks/check-human-tasks.sh .github/scripts/pr-impact/list-files-to-review.sh .github/scripts/review-accuracy/cases/pr-6/case.json \
+  .github/scripts/ai-review/select-pr.sh .github/scripts/pr-conflict-scan/scan-conflicts.sh .github/scripts/human-tasks/check-human-tasks.sh .github/scripts/pr-impact/list-files-to-review.sh .github/scripts/review-accuracy/cases/pr-6/case.json .github/scripts/claude-output/usage.jq \
   .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS .claude/settings.json .claude/settings.local.json src/.claude/settings.json \
   .claude/hooks .claude/hooks/require-gh-ai.sh .claude/scripts/gh-ai.sh .mcp.json src/.mcp.json '".github/workflows/\343\201\202.yml"' '".claude/settings\t.json"'; do
   check "Claude に変えさせない: $path" "human-only config" "$(kind "$path")"

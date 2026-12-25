@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ai-implement/ のスクリプトと、ai-implement.yml の「成果物にトークンが含まれていないか調べる」を試す。
+# ai-implement/ のスクリプトと、書き込むジョブに渡す前の検査（claude-output/check-handoff.sh）を試す。
 #
 # 目的
 #   実際の GitHub で試すと、Issue や PR が増え、Claude の利用枠も使う。
@@ -271,16 +271,13 @@ check "ラベルで始まったとき: 進む" 0 "$(read_event 確かめた本�
 check "ラベルで始まったとき: 付けた時点の内容を使い、後の書き換えは使わない" "# 付けた時点の題  確かめた本文" "$(tr '\n' ' ' < .ai/review/issue.md | sed 's/ *$//')"
 check "ラベルで始まったとき: 回答欄が空なら止まる" 1 "$(read_event "$(cat .github/followup-issue.md)")"
 
-echo "--- 成果物を保存する前の検査（ai-implement.yml の中のスクリプト）"
-awk '/- name: 成果物にトークンが含まれていないか/ { step=1 } step && /run: \|/ { run=1; next } run && NF && !/^          / { exit } run { sub(/^          /, ""); print }' \
-  "$root/.github/workflows/ai-implement.yml" > "$work/scan.sh"
+echo "--- 成果物を保存する前の検査（claude-output/check-handoff.sh）"
 scan() { # scan <期待> <説明> [出るべき文] : setup の後に呼ぶ
-  RUNNER_TEMP="$dir/tmp" CLAUDE_TOKEN="$claude_token" JOB_TOKEN="$job_token" bash -e "$work/scan.sh" > "$dir/out" 2>&1
+  RUNNER_TEMP="$dir/tmp" CLAUDE_TOKEN="$claude_token" JOB_TOKEN="$job_token" bash "$root/.github/scripts/claude-output/check-handoff.sh" > "$dir/out" 2>&1
   scan_status=$?
   check "$2" "$1" "$scan_status"
   if [ -n "${3:-}" ]; then check "$2: 止まった理由" 0 "$(grep -qF -- "$3" "$dir/out"; echo $?)"; fi
 }
-[ -s "$work/scan.sh" ]; check "ワークフローからスクリプトを取り出せる" 0 "$?"
 setup s1; echo hello | followup 1.md; scan 0 "問題のない成果物は通す"
 setup s2; echo "$claude_token" | followup 1.md; scan 1 "トークンの実値" "トークンが含まれている"
 setup s3; printf "$claude_token" | base64 | followup 1.md; scan 1 "base64 にしたトークン" "トークンが含まれている"
@@ -288,7 +285,7 @@ setup s4; echo "$fake_key" | followup 1.md; scan 1 "秘密鍵の形" "ような�
 setup s5; echo x | followup "$claude_token.md"; scan 1 "ファイル名にトークンの実値" "トークンが含まれている"
 setup s6; echo x | followup 1.md; ln -s /etc/hostname "$handoff/followups/2.md"; scan 1 "シンボリックリンク" "通常のファイルではない"
 setup s7; { printf '\0\1'; echo "$fake_token"; } > a.bin; git add a.bin; scan 1 "バイナリファイルの中のトークンの形" "ような文字列"
-setup s8; echo x | followup 1.md; chmod 000 "$handoff/followups/1.md"; scan 1 "読み取れないファイル" "調べられなかった"
+setup s8; echo x | followup 1.md; chmod 000 "$handoff/followups/1.md"; scan 1 "読み取れないファイル" "調べられない"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi
