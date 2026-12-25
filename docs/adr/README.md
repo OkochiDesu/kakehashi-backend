@@ -34,6 +34,7 @@
 | [infra-0026](infra-0026-auto-merge.md) | 影響の小さい PR は、マージ専用の GitHub App が、人間の承認なしでマージする | 承認 |
 | [infra-0027](infra-0027-setup-repository-script.md) | GitHub の設定は、Terraform ではなく、1つのスクリプトと手順書で別のリポジトリに広げる | 承認 |
 | [infra-0028](infra-0028-language-parts.md) | アプリの言語に関わる部分を少数のファイルに集め、次のリポジトリにはコピーして使う | 承認 |
+| [infra-0029](infra-0029-review-first-version.md) | 自動実装が作った PR も、最初の版から必ず AI レビューを付ける | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 | [impl-0002](impl-0002-archunit.md) | コードの構造の規則を ArchUnit のテストで確かめる | 承認 |
 
