@@ -46,10 +46,12 @@ read_api() { # read_api <パス> <jq の式>
 send() { # send <メソッド> <パス> [送る JSON]
   if [ $# -eq 3 ]; then gh api -X "$1" "$2" --input - --silent <<< "$3"; else gh api -X "$1" "$2" --silent; fi
 }
+# 直せなかったら sync_failed を 1 にする
 sync() { # sync <設定の名前> <今の値> <決めた値> <直すコマンド...>
   local name="$1" current="$2" desired
   desired=$(jq -cS . <<< "$3")
   shift 3
+  sync_failed=0
   if [ "$current" = "$desired" ]; then echo "同じ  ${name}"; return; fi
   if [ "$apply" != --apply ]; then
     printf '違う  %s\n        今: %s\n        決めた値: %s\n' "$name" "$current" "$desired"
@@ -58,7 +60,7 @@ sync() { # sync <設定の名前> <今の値> <決めた値> <直すコマンド
     echo "直した  ${name}"
   else
     echo "失敗  ${name}（上のエラーを確かめてください）"
-    failed=1
+    failed=1 sync_failed=1
   fi
 }
 
@@ -105,19 +107,27 @@ sync "外部の人の PR は、承認してから動かす" "$(read_api "$api/ac
 
 echo "--- Environment（main のワークフローだけが使える）"
 write_environment() { # write_environment <名前>
-  local branches name
+  local policies id type name found=0
   if [ "$(read_api "$api/environments/$1" .deployment_branch_policy.custom_branch_policies)" != true ]; then
     send PUT "$api/environments/$1" '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' || return 1
   fi
-  branches=$(gh api "$api/environments/$1/deployment-branch-policies" --jq '.branch_policies[] | "\(.id) \(.name)"') || return 1
-  grep -qE '^[0-9]+ main$' <<< "$branches" || send POST "$api/environments/$1/deployment-branch-policies" '{"name":"main","type":"branch"}' || return 1
-  # main のほかのブランチから鍵を使えないように、余分な指定を消す
-  while read -r id name; do
-    [ -z "$id" ] || [ "$name" = main ] || send DELETE "$api/environments/$1/deployment-branch-policies/$id" || return 1
-  done <<< "$branches"
+  policies=$(gh api "$api/environments/$1/deployment-branch-policies" --jq '.branch_policies[] | "\(.id) \(.type) \(.name)"') || return 1
+  # main のほかのブランチやタグから鍵を使えないように、余分な指定を消す。main という名前のタグも消す
+  while read -r id type name; do
+    if [ -z "$id" ]; then continue; fi
+    if [ "$type $name" = "branch main" ]; then found=1; continue; fi
+    send DELETE "$api/environments/$1/deployment-branch-policies/$id" || return 1
+  done <<< "$policies"
+  [ "$found" = 1 ] || send POST "$api/environments/$1/deployment-branch-policies" '{"name":"main","type":"branch"}'
+}
+read_environment() { # read_environment <名前>
+  local custom
+  custom=$(read_api "$api/environments/$1" '.deployment_branch_policy.custom_branch_policies // false')
+  if [ "$custom" = なし ]; then echo なし; return; fi
+  echo "{\"branch_policies\":$(read_api "$api/environments/$1/deployment-branch-policies" '[.branch_policies[] | {name, type}]'),\"custom_branch_policies\":${custom}}"
 }
 for name in ai-implement ai-publish ai-review auto-merge github-pages langfuse; do
-  sync "$name" "$(read_api "$api/environments/$name/deployment-branch-policies" '[.branch_policies[].name]')" '["main"]' write_environment "$name"
+  sync "$name" "$(read_environment "$name")" '{"custom_branch_policies":true,"branch_policies":[{"name":"main","type":"branch"}]}' write_environment "$name"
 done
 
 echo "--- main の保護"
@@ -153,9 +163,10 @@ else
 fi
 # 15368 は GitHub Actions の番号。ほかのアプリが同じ名前の検査を成功にしても、数えない
 checks='{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,"do_not_enforce_on_create":false,"required_status_checks":[{"context":"check","integration_id":15368},{"context":"human-tasks","integration_id":15368}]}}'
-# 承認の要らない時間を作らないように、承認の保護を先に作る
+# 承認の要らない時間を作らないように、承認の保護を先に作る。作れなければ、「main の保護」で承認を求める
 sync_ruleset "$(ruleset 人間の承認 "$approvers" "[$(pull_request 1 false)]")"
-sync_ruleset "$(ruleset "main の保護" "[$admin]" "[{\"type\":\"deletion\"},{\"type\":\"non_fast_forward\"},$(pull_request 0 true),$checks]")"
+approvals=$sync_failed
+sync_ruleset "$(ruleset "main の保護" "[$admin]" "[{\"type\":\"deletion\"},{\"type\":\"non_fast_forward\"},$(pull_request "$approvals" true),$checks]")"
 
 echo "--- 人間が登録するもの（用意の仕方は docs/notes/new-repository.md）"
 # <Environment、リポジトリなら -> <secrets か variables> <名前> <なくても動くなら、なくても動く>

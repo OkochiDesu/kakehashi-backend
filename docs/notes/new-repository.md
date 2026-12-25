@@ -32,6 +32,10 @@
 | `.github/`、`.claude/`、`.githooks/`、`CLAUDE.md` | 自動化の本体と、AI へのルール |
 | `docs/` | ルール、手順、設計判断。`docs/TODO.md` は作り直す |
 | `.devcontainer/`、`mise.toml` | 開発環境 |
+| `.gitignore` | AI の作業用ファイルと鍵を、コミットから外す |
+| `.gitattributes` | シェルスクリプトの改行を LF にそろえる |
+
+`.gitignore` を別に作るときも、`.ai/`、`*.pem`、`.claude/settings.local.json` の行は必ず残します。`.ai/` がないと、AI が読む Issue の写しなどが PR に入ります。
 
 `main` への最初の push は、`main` の保護ができる前（3 の前）に行います。
 
@@ -98,6 +102,7 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
    bash .github/scripts/setup-repository/setup-repository.sh <持ち主>/<リポジトリ> --apply
    ```
 
+- 前に設定したリポジトリで実行するときは、先に手元の `main` を `git pull` で最新にします。古いままだと、使ってよい Action の一覧が古い内容に戻ります。
 - 鍵はまだ登録していないので、「登録が必要なシークレットか変数があります」と出て、終了コードは 1 になります。
 - 「失敗」と出た設定があれば、上に出た GitHub のエラーを直し、もう一度実行します。同じ設定は書き込まないので、何度実行してもかまいません。
 - CodeQL は、反映に数分かかります。直後に調べると「違う」と出ることがあります。

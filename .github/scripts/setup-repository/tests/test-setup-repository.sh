@@ -45,6 +45,7 @@ path="${path#repos/o/r}"; path="${path%%\?*}"
 if [ "$method" != GET ]; then
   jq -cn --arg call "$method $path" --argjson body "${input:-null}" '{call: $call, body: $body}' >> "$WORK/log"
   [ "$path" != "${FAIL_WRITE:-なし}" ] || exit 1
+  [ "$(jq -r '.name? // empty' <<< "${input:-null}")" != "${FAIL_NAME:-なし}" ] || exit 1
   # Environment を作ると、ブランチの指定を読めるようになる
   case "$method $path" in "PUT /environments/"*) echo '{"branch_policies":[]}' > "$WORK/now/r${path//\//_}_deployment-branch-policies" ;; esac
   exit 0
@@ -95,6 +96,10 @@ unset MERGER_APP_ID
 empty; run o/r --apply; check "App ID がなければ知らせ、飛ばせる相手を管理者だけにする" "1 5" "$(grep -c '^注意  MERGER_APP_ID' "$work/out") $(sent "POST /rulesets" | jq -r '.bypass_actors[].actor_id' | sort -u | paste -sd,)"
 empty; FAIL_WRITE=/actions/permissions/workflow run o/r --apply; check "1つ直せなくても、残りを続け、1 で終わる" "1 1 19" "$code $(grep -c '^失敗' "$work/out") $(grep -c '^直した' "$work/out")"
 
+approvals() { sent "$1" | jq -r 'select(.name == "main の保護") | .rules[] | select(.type == "pull_request") | .parameters.required_approving_review_count'; } # approvals <メソッド パス>
+empty; run o/r --apply; check "承認の保護を作れたら、main の保護では承認を求めない" 0 "$(approvals "POST /rulesets")"
+empty; FAIL_NAME=人間の承認 run o/r --apply; check "承認の保護を作れなければ、main の保護で承認を求める" "1 1" "$code $(approvals "POST /rulesets")"
+
 echo "--- すべて設定したリポジトリ"
 export MERGER_APP_ID=99
 full() {
@@ -108,7 +113,7 @@ full() {
   for path in actions/permissions actions/permissions/selected-actions actions/permissions/workflow actions/permissions/fork-pr-contributor-approval; do sent "PUT /$path" | now /$path; done
   for name in ai-implement ai-publish ai-review auto-merge github-pages langfuse; do
     echo '{"deployment_branch_policy":{"custom_branch_policies":true}}' | now /environments/$name
-    echo '{"branch_policies":[{"id":1,"name":"main"}]}' | now /environments/$name/deployment-branch-policies
+    echo '{"branch_policies":[{"id":1,"name":"main","type":"branch"}]}' | now /environments/$name/deployment-branch-policies
   done
   # GitHub が返す形に合わせ、決めていない項目も足す
   sent "POST /rulesets" | jq -s 'to_entries | map({id: (.key + 1), name: .value.name, source_type: "Repository"})' | now /rulesets
@@ -133,8 +138,13 @@ run o/r; check "main の保護を飛ばせる相手が増えていれば、見�
 run o/r --apply; check "今ある保護を書き換えて直す。2つ目は作らない" "0 PUT /rulesets/2" "$code $(jq -r .call "$work/log" | paste -sd' ')"
 full; change /rulesets/2 'del(.rules[] | select(.type == "required_status_checks"))'; run o/r; check "必須の検査が外れていれば、見つける" "違う  main の保護" "$(grep '^違う' "$work/out")"
 full; change /rulesets/1 '.enforcement = "disabled"'; run o/r; check "保護が無効なら、見つける" "違う  人間の承認" "$(grep '^違う' "$work/out")"
-full; change /environments/ai-publish/deployment-branch-policies '.branch_policies += [{id: 2, name: "*"}]'
+full; change /environments/ai-publish/deployment-branch-policies '.branch_policies += [{id: 2, name: "*", type: "branch"}]'
 run o/r --apply; check "main のほかのブランチが鍵を使えるなら、その指定だけを消す" "0 DELETE /environments/ai-publish/deployment-branch-policies/2" "$code $(jq -r .call "$work/log" | paste -sd' ')"
+full; change /environments/ai-publish/deployment-branch-policies '.branch_policies[0].type = "tag"'
+run o/r; check "main という名前のタグが鍵を使えるなら、見つける" "1 違う  ai-publish" "$code $(grep '^違う' "$work/out")"
+run o/r --apply; check "main のタグの指定を消し、main のブランチを足す" "DELETE /environments/ai-publish/deployment-branch-policies/1 POST /environments/ai-publish/deployment-branch-policies" "$(jq -r .call "$work/log" | paste -sd' ')"
+full; change /environments/ai-publish '.deployment_branch_policy = null'; run o/r; check "Environment がブランチを限っていなければ、main の指定が残っていても見つける" "1 違う  ai-publish" "$code $(grep '^違う' "$work/out")"
+full; change /rulesets/1 '.enforcement = "disabled"'; change /rulesets/2 '.enforcement = "disabled"'; FAIL_NAME=人間の承認 run o/r --apply; check "今ある承認の保護を直せないときも、main の保護で承認を求める" 1 "$(approvals "PUT /rulesets/2")"
 full; rm "$work/now/r_environments_langfuse_secrets_LANGFUSE_SECRET_KEY"; run o/r; check "必要な鍵が1つでもなければ、1 で終わる" "1 0" "$code $(grep -c '^違う' "$work/out")"
 
 if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi
