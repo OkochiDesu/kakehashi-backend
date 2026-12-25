@@ -4,7 +4,7 @@
 
 このリポジトリの自動化（Issue からの実装、AI レビュー、自動マージなど）を、別のリポジトリでも使うときに必要な作業の一覧です。**ファイルのコピーとスクリプトだけでは動きません。** 鍵の登録など、人間が行う作業が残ります。
 
-2026-12-25 に、この手順で [kakehashi-frontend](https://github.com/OkochiDesu/kakehashi-frontend)（Nuxt）を作り、Issue からの自動実装と AI レビューが動くことを確かめました。自動マージ、Langfuse、毎日の改善、AI による指摘への修正は、そのリポジトリではまだ試していません（未確認）。
+2026-12-25 に、この手順で [kakehashi-frontend](https://github.com/OkochiDesu/kakehashi-frontend)（Nuxt）を作り、Issue からの自動実装、AI レビュー、自動マージが動くことを確かめました。Langfuse、毎日の改善、AI による指摘への修正は、そのリポジトリではまだ試していません（未確認）。
 
 ## 全体の順番
 
@@ -36,22 +36,6 @@
 | `.gitattributes` | シェルスクリプトの改行を LF にそろえる |
 
 `.gitignore` を別に作るときも、`.ai/`、`*.pem`、`.claude/settings.local.json` の行は必ず残します。`.ai/` がないと、AI が読む Issue の写しなどが PR に入ります。
-
-### 最初の push
-
-`main` の保護ができる前（3 の前）に、次の順で行います。`<リポジトリ>` は `持ち主/名前` です。
-
-```bash
-gh repo create <リポジトリ> --public
-git remote add origin https://github.com/<リポジトリ>.git
-# 地図の公開先を先に用意する。ないと、最初の push で「Main - Project map」が失敗する
-gh api -X POST repos/<リポジトリ>/pages -f build_type=workflow
-# main への push を止める手元の hook を、この1回だけ外す
-git -c core.hooksPath=/dev/null push -u origin main
-# 鍵がないと失敗する毎日のワークフローを、鍵を登録するまで止める
-gh workflow disable daily-improve.yml --repo <リポジトリ>
-gh workflow disable record-metrics.yml --repo <リポジトリ>
-```
 
 ### 書き換える値
 
@@ -90,10 +74,33 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 
 次のものは消します。
 
-- **AI レビューの精度テスト**: 問題（`review-accuracy/cases/`）が、このリポジトリの過去の PR のため
+- **AI レビューの精度テスト**: 問題が、このリポジトリの過去の PR のため（消すファイルは下）
 - **アプリの言語だけに関わる ADR と文書**: 新しいリポジトリには当てはまらないため
 
 残した ADR にある `#80` のような番号は、このリポジトリの Issue と PR を指します。そのことを、新しいリポジトリの `docs/adr/README.md` に書きます。
+
+精度テストは、一部だけ消すと CI か地図の公開が失敗します。次のファイルを消し、`git grep review-accuracy` で出る行も消します。
+
+- `.github/workflows/review-accuracy.yml`
+- `.github/scripts/review-accuracy/`
+- `docs/workflows/review-accuracy.md`
+- `docs/adr/infra-0024-review-accuracy.md`
+
+### 最初の push
+
+ここまでの書き換えをすべて終え、`mise run build` と `bash .github/scripts/ci/check-docs.sh`、`.github/scripts/*/tests/` の試験が成功してから行います。`main` に直接 push できるのは、保護ができる前（3 の前）のこの1回だけです。`<リポジトリ>` は `持ち主/名前` です。
+
+```bash
+gh repo create <リポジトリ> --public
+git remote add origin https://github.com/<リポジトリ>.git
+# 地図の公開先を先に用意する。ないと、最初の push で「Main - Project map」が失敗する
+gh api -X POST repos/<リポジトリ>/pages -f build_type=workflow
+# main への push を止める手元の hook を、この1回だけ外す
+git -c core.hooksPath=/dev/null push -u origin main
+# 鍵がないと失敗する毎日のワークフローを、鍵を登録するまで止める
+gh workflow disable daily-improve.yml --repo <リポジトリ>
+gh workflow disable record-metrics.yml --repo <リポジトリ>
+```
 
 ## 2. GitHub App を用意する
 
@@ -188,7 +195,7 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 4. CI とレビューが終わった PR に、「PR_確認待ち」と、「PR_影響小」か「PR_要確認」が付く
 5. 「PR_影響小」が正しく付くことを数件で確かめてから、`gh variable set AUTO_MERGE --body on` で自動マージを始める
 
-最初の push の後に止めた2つのワークフローは、使う鍵を登録してから、`gh workflow enable` で動かします。`daily-improve.yml` は `CLAUDE_CODE_OAUTH_TOKEN`、`record-metrics.yml` は `langfuse` の鍵を使います。
+最初の push の後に止めた2つのワークフローは、使う鍵を登録してから、`gh workflow enable` で動かします。`daily-improve.yml` は、`CLAUDE_CODE_OAUTH_TOKEN` と、PR を作るための `KAKEHASHI_AI_PRIVATE_KEY` を使います。`record-metrics.yml` は、 `langfuse` の鍵を使います。
 
 ### うまくいかないとき
 

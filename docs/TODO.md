@@ -109,7 +109,7 @@ AI レビューの分は作った（[review-accuracy.md](workflows/review-accura
 
 [手順書](notes/new-repository.md)と、GitHub の設定をまとめて作るスクリプトを用意した。アプリの言語に関わる部分は、少数のファイルに集めた（[infra-0028](adr/infra-0028-language-parts.md)）。
 
-- [ ] kakehashi-frontend で、自動マージ、Langfuse、毎日の改善も動かし、足りない作業を手順書に書き足す
+- [ ] kakehashi-frontend で、Langfuse、毎日の改善、AI による指摘への修正も動かし、足りない作業を手順書に書き足す
 - [ ] 3つ目のリポジトリを作るときに、kakehashi-frontend からテンプレート用のリポジトリを作る
 
 ## 将来検討（今回は対応しない）
