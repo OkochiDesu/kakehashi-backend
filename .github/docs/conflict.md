@@ -41,6 +41,8 @@ AI が解消する条件は、次の3つです。
 - Claude への制限を決めるファイル（`.github/workflows/`、`.claude/settings.json` など）を変えない。ほかの設定は変えてよい（[infra-0020](../../docs/adr/infra-0020-ai-config-changes.md)）
 - 今の版を、リポジトリの持ち主か `kakehashi-ai[bot]` が push した
 
+Claude が解消している間は、PR に「PR_AI修正中」が付きます（[付け外しの仕組み](pr-ready.md#ai-が作業中のラベル)）。
+
 ## AI が解消できなかったとき
 
 ラベル「PR_競合あり」を付け、理由をコメントに書きます。次の場合です。

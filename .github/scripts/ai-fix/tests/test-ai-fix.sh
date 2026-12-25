@@ -144,7 +144,11 @@ check "対応しない PR では、理由とファイルと見た版を PR に�
 echo '[{"filename":"a","previous_filename":".github/workflows/a.yml"}]' > "$work/files.json"; selected "Claude に変えさせないファイルを動かす PR には対応しない" false 1
 files docs/github.md
 pr '.author.login = "owner"'; selected "人間が作った PR には対応しない" false 1
+ai_findings() { sed -n 's/^ai_findings=//p' "$GITHUB_OUTPUT"; }
 check "人間が作った PR では、その理由を PR に書く" true "$(notice | grep -q 'kakehashi-ai\[bot\] が作ったものではない' && echo true)"
+check "人間の指摘だけなら、ラベルを付けさせない" false "$(ai_findings)"
+talk false kakehashi-reviewer:Bot:直して owner:User:お願い | threads; selected "人間が作った PR では、AI レビューの指摘にも対応しない" false 1
+check "AI レビューの指摘が残っていれば、ラベルを付けさせる" true "$(ai_findings)"
 files .github/workflows/a.yml; threads < /dev/null; pr; selected "対応しない PR でも、指摘がなければ何も書かない" false 0
 check "指摘がなければ、理由を出さない" "" "$(notice)"
 talk false owner:User:直して | threads; files docs/github.md

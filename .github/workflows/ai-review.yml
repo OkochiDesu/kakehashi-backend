@@ -13,6 +13,7 @@
 #     1. リポジトリを取得する
 #     2. 対象の PR と、レビューする必要があるかを調べる … scripts/ai-review/select-pr.sh
 #     │ PR の番号、版、何回目か
+#   [mark-working]  PR に、ラベル「PR_AIレビュー中」を付ける。review と同時に動く。権限は PR と Issue への書き込み
 #   [review]   Claude がレビューする。権限は読み取りだけ
 #     1. main と、PR の版を別々に取得する
 #     2. レビューの材料を集める                         … scripts/ai-review/collect-pr.sh
@@ -26,6 +27,8 @@
 #     2. 指摘をコメントとして書く。承認はしない         … scripts/ai-review/post-review.sh
 #     │
 #   [notify-failure]  上のどれかが失敗したときだけ、PR に知らせる。権限は PR への書き込み
+#     │
+#   [unmark-working]  mark-working が付けたラベルを外す。上のどれかが失敗しても、止められても動く
 #
 # 前提
 #   - やり取りの文章は、リポジトリの変数 TRANSCRIPT_CERTIFICATE（暗号化する証明書）が未設定なら残さない（docs/notes/github-actions.md）
@@ -65,6 +68,8 @@ env:
   MAX_REVIEWS: 2
   # 手動の実行のレビューの本文の最後に入れる HTML コメント。PR の画面には表示されない
   MANUAL_MARKER: "<!-- ai-review: manual -->"
+  # レビューの間だけ、PR に付けるラベル
+  REVIEWING_LABEL: PR_AIレビュー中
 
 jobs:
   select:
@@ -102,6 +107,23 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PR_NUMBER: ${{ inputs.pr_number }}
         run: bash .github/scripts/ai-review/select-pr.sh
+
+  # 人間が Actions の画面を開かなくても、AI がレビューしていることが PR の一覧で分かるようにする
+  mark-working:
+    needs: select
+    if: needs.select.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: 作業中のラベルを付ける
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.select.outputs.pr }}
+        run: gh pr edit "$PR_NUMBER" --add-label "$REVIEWING_LABEL"
 
   review:
     needs: select
@@ -464,3 +486,20 @@ jobs:
           PR_NUMBER: ${{ needs.select.outputs.pr }}
         run: |
           gh pr comment "$PR_NUMBER" --body "AI レビューに失敗しました。この版は、AI のレビューを受けていません。実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+  # 失敗しても、途中で止められても外す。外せずに残ったラベルは、pr-ready.yml が外す
+  unmark-working:
+    needs: [select, mark-working, review, publish]
+    if: always() && needs.select.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: 作業中のラベルを外す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.select.outputs.pr }}
+        run: gh pr edit "$PR_NUMBER" --remove-label "$REVIEWING_LABEL"

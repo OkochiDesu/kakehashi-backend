@@ -22,7 +22,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
 export WORK="$work"
-export GH_REPO=o/r READY_LABEL=PR_確認待ち SKIP_LABEL=PR_確認不要 GITHUB_OUTPUT="$work/output" REVIEWER="kakehashi-reviewer[bot]" MAX_REVIEWS=2 MANUAL_MARKER="<!-- ai-review: manual -->" WORK="$work"
+export GH_REPO=o/r READY_LABEL=PR_確認待ち SKIP_LABEL=PR_確認不要 STUCK_LABEL=PR_AI対応不可 REVIEWING_LABEL=PR_AIレビュー中 FIXING_LABEL=PR_AI修正中 GITHUB_OUTPUT="$work/output" REVIEWER="kakehashi-reviewer[bot]" MAX_REVIEWS=2 MANUAL_MARKER="<!-- ai-review: manual -->" WORK="$work"
 failures=0
 
 check() { # check <説明> <期待> <実際>
@@ -33,6 +33,8 @@ check() { # check <説明> <期待> <実際>
 cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
+  "pr list"*"--label "*) jq --arg label "$6" 'map(select(any(.labels[]; .name == $label)))' "$WORK/prs.json" | jq -r "${@: -1}" ;;
+  "run list"*) [ -n "${FAIL_READ:-}" ] && exit 1; echo "[{\"status\": \"completed\"}, {\"status\": \"$([ "$4" = "${RUNNING:-}" ] && echo queued || echo completed)\"}]" | jq "${@: -1}" ;;
   "pr list"*) cat "$WORK/prs.json" ;;
   *"check_name=human-tasks"*) echo "${HUMAN_TASKS:-success}" ;;
   *"/check-runs"*) [ -n "${FAIL_READ:-}" ] && exit 1; jq -r "${@: -1}" "$WORK/checks.json" ;;
@@ -148,12 +150,42 @@ small PR_確認待ち; thread true kakehashi-reviewer:Bot kakehashi-ai:Bot; chos
 small; HUMAN_TASKS=failure chosen "マージ前に人間がする作業が残っていれば、人間が見る PR にする" "--add-label PR_確認待ち" false
 small; FAIL_JUDGE=1 chosen "判定を読み取れなければ、人間が見る PR にして失敗する" "--add-label PR_確認待ち" false 1
 small; FAIL_EDIT=1 chosen "ラベルを付けられなければ、マージのジョブを動かさずに失敗する" "" false 1
+CHANGED=mise.toml; small PR_AI対応不可; chosen "指摘への対応が終わったら、AI対応不可を外して付ける" "--remove-label PR_AI対応不可 --add-label PR_確認待ち" false
+small PR_AI対応不可; checks failure; chosen "CI が失敗している間は、AI対応不可を残す" "" false
 unset CHANGED
+
+echo "--- 残った作業中のラベルの片付け"
+cleared() { # cleared <説明> <付いているラベル> <期待する操作> [期待する終了コード]
+  local code=0
+  reset; pr ".[0].labels = [{name: \"$2\"}]"; : > "$work/log"
+  bash "$scripts/clear-working-labels.sh" > "$work/out" 2>&1 || code=$?
+  check "$1" "$3|${4:-0}" "$(sed 's/^pr edit 7 //' "$work/log" | paste -sd' ')|$code"
+}
+cleared "AI が動いていなければ、レビュー中を外す" PR_AIレビュー中 "--remove-label PR_AIレビュー中"
+cleared "AI が動いていなければ、修正中を外す" PR_AI修正中 "--remove-label PR_AI修正中"
+RUNNING=ai-review.yml cleared "AI レビューが動いているか、順番を待っていれば、残す" PR_AIレビュー中 ""
+RUNNING=ai-fix.yml cleared "自動修正が動いていれば、残す" PR_AI修正中 ""
+RUNNING=ai-resolve-conflict.yml cleared "競合の解消が動いていれば、残す" PR_AI修正中 ""
+RUNNING=ai-fix.yml cleared "別の種類の作業が動いていても、外す" PR_AIレビュー中 "--remove-label PR_AIレビュー中"
+cleared "ほかのラベルには触らない" PR_確認待ち ""
+FAIL_READ=1 cleared "動いているかを読み取れなければ、外さずに失敗する" PR_AIレビュー中 "" 1
+FAIL_EDIT=1 cleared "外せなければ、失敗する" PR_AI修正中 "" 1
 
 echo "--- ai-review.yml との食い違い"
 for name in REVIEWER MAX_REVIEWS MANUAL_MARKER; do
   check "$name が ai-review.yml と同じ" "$(grep -m1 -E "^ +${name}:" "$workflows/ai-review.yml" | sed 's/^ *//')" "$(grep -m1 -E "^ +${name}:" "$workflows/pr-ready.yml" | sed 's/^ *//')"
 done
+
+echo "--- 作業中のラベルの付け外し"
+job() { sed -n "/^  $2:\$/,/^  [a-z-]*:\$/p" "$workflows/$1.yml"; } # job <ワークフロー> <ジョブ>
+for pair in ai-review:REVIEWING_LABEL ai-fix:FIXING_LABEL ai-resolve-conflict:FIXING_LABEL; do
+  file="${pair%%:*}" name="${pair##*:}"
+  check "$file のラベルの名前が pr-ready.yml と同じ" "$(grep -m1 -E "^ +${name}:" "$workflows/pr-ready.yml" | sed 's/^ *//')" "$(grep -m1 -E "^ +${name}:" "$workflows/$file.yml" | sed 's/^ *//')"
+  check "$file が、始めに付けて、失敗しても外す" "1/1/1" \
+    "$(job "$file" mark-working | grep -cF -- "--add-label \"\$$name\"")/$(job "$file" unmark-working | grep -cF -- "--remove-label \"\$$name\"")/$(job "$file" unmark-working | grep -c 'if: always()')"
+  check "$file が、付けるジョブと、書き込むジョブが終わってから外す" 1 "$(job "$file" unmark-working | grep -cE 'needs: .*mark-working, .*publish')"
+done
+check "終わった PR から、作業中のラベルも外す" 1 "$(grep 'STATE_LABELS:' "$workflows/pr-ready.yml" | grep -F PR_AIレビュー中 | grep -cF PR_AI修正中)"
 
 echo "--- push の後に、古いラベルを外すきっかけ"
 check "競合の確認が、CI の開始で動く" 1 "$(grep -A1 -xF '    workflows: [CI]' "$workflows/pr-conflict-scan.yml" | grep -cxF '    types: [requested]')"

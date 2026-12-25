@@ -20,11 +20,12 @@
 #            レビューの本文の「差分にない行への指摘」は、返信済みを示す HTML コメント（<!-- ai-fix:review-<番号> -->）があるもの。
 #            Claude の返信は、kakehashi-ai の投稿か、持ち主のアカウントで「Claude Code からの返信です。」から始まる投稿
 #     3. 満たせば、人間の確認が要るかを判定し、どちらかのラベルを付ける。満たさなければ両方外す … pr-impact/check-review-needed.sh
+#        満たした PR に「PR_AI対応不可」が残っていれば外す。push せずに、指摘への返信だけで終わった PR のため
 #     4. 「PR_確認不要」の PR が1つでもあれば、ステップの出力 found を true にする。マージするジョブを動かすかを決めるため
 #   結果: PR ごとに、付けた、外した、そのままのどれかと、満たさない理由を表示する。GitHub からの読み取りか書き込みに失敗したら、終了コード 1。読み取れなかった PR のラベルは変えない。判定だけを読み取れなければ、「PR_確認待ち」にする
 #
 # 使い方: bash .github/scripts/pr-ready/update-pr-ready.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、READY_LABEL（人間が見る）、SKIP_LABEL（人間が見なくてよい）、GITHUB_OUTPUT、REVIEWER（レビュー役の bot の名前）、
+# 使う環境変数: GH_TOKEN、GH_REPO、READY_LABEL（人間が見る）、SKIP_LABEL（人間が見なくてよい）、STUCK_LABEL（AI が直さない）、GITHUB_OUTPUT、REVIEWER（レビュー役の bot の名前）、
 #               MAX_REVIEWS（自動レビューの上限）、MANUAL_MARKER（手動の実行のレビューの本文の最後にある HTML コメント）
 #
 # 前提
@@ -119,6 +120,11 @@ while IFS= read -r pr; do
     changed=true
     gh pr edit "$number" --remove-label "$label" || failed=1
   done
+  # 条件を満たした PR には、AI が直さなかった指摘も CI の失敗も残っていない
+  if [ -n "$want" ] && has_label "$pr" "$STUCK_LABEL"; then
+    changed=true
+    gh pr edit "$number" --remove-label "$STUCK_LABEL" || failed=1
+  fi
   if [ -n "$want" ] && ! has_label "$pr" "$want"; then
     changed=true
     gh pr edit "$number" --add-label "$want" || { failed=1; continue; }
