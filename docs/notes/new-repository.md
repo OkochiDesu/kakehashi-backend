@@ -100,12 +100,14 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 - `.github/docs/review-accuracy.md`
 - `docs/adr/infra-0024-review-accuracy.md`
 
-次の3つのファイルは、出た行だけをそのまま消すと、残すべき設定や試験が壊れます。
+次の5つのファイルは、出た行だけをそのまま消すと、残すべき設定や試験が壊れます。
 
 | ファイル | 消すところ | 残すところ |
 | --- | --- | --- |
 | `.github/actionlint.yaml` | `.github/workflows/review-accuracy.yml:` の行と、その下の `ignore:` からの3行 | ほかのワークフローの設定 |
 | `.github/scripts/config-files/tests/test-config-files.sh` | `.github/scripts/review-accuracy/cases/pr-6/case.json` のパスだけ | 同じ行のほかのパスと、行末の `\` |
+| `.github/scripts/claude-output/tests/test-claude-output.sh` の `for` の行 | `review-accuracy` の語だけ | 行と、ほかのワークフローの名前 |
+| `.github/scripts/README.md` の `save-result.sh` の行 | 「、`review-accuracy.yml`」だけ | 行と、ほかのワークフローの名前 |
 | `docs/notes/github-actions.md` の `ai-implement` の行 | 「`review-accuracy.yml` の `review`」だけ | 行と、ほかのジョブの名前 |
 
 ### 最初の push

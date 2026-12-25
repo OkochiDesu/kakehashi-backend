@@ -8,7 +8,7 @@
 # 使う環境変数: RESULT（Claude の答え）、CLAUDE_TOKEN、JOB_TOKEN
 #
 # 前提
-#   - ファイルを書き換える道具を Claude に渡していないジョブ（ai-review.yml、daily-improve.yml、review-accuracy.yml）で使う
+#   - ファイルを書き換える道具を Claude に渡していないジョブで使う
 #   - 答えが空か、問題があれば、ファイルを残さずに終了コード 1 にする
 set -euo pipefail
 
