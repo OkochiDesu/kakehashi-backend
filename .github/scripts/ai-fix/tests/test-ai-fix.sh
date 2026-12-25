@@ -195,7 +195,7 @@ check "試験の直せるステップの名前が、select-findings.sh と同じ
 
 echo "--- push と返信"
 git init -q --bare "$work/origin.git"; git init -q -b main "$work/repo"; cd "$work/repo" || exit 1
-git remote add origin "$work/origin.git"; git -C "$work/origin.git" config uploadpack.allowAnySHA1InWant true
+git remote add origin "$work/origin.git"; git --git-dir="$work/origin.git" config uploadpack.allowAnySHA1InWant true
 mkdir -p .github/workflows; echo main > a.txt; echo x > gone.txt; echo x > .github/x; echo x > .github/workflows/x.yml; git add -A; git commit -qm init; git push -q origin main
 git switch -qc pr; echo pr > a.txt; git commit -qam pr; HEAD_SHA=$(git rev-parse HEAD); export HEAD_SHA
 save() { git add -A; git diff --cached --binary HEAD > "$work/tmp/handoff/changes.patch"; git reset -q --hard; }
@@ -216,7 +216,7 @@ apply() { # apply <説明> <期待する終了コード> <patch>
   bash "$scripts/apply-fix.sh" > "$work/out" 2>&1
   check "$1" "$2" "$?"
 }
-pushed() { git -C "$work/origin.git" "$@"; }
+pushed() { git --git-dir="$work/origin.git" "$@"; }
 has() { if grep -qF -- "$1" "$work/log"; then echo あり; else echo なし; fi; }
 pr ".headRefOid = \"$HEAD_SHA\""; result
 apply "直して push し、返信する" 0 "$work/good.patch"

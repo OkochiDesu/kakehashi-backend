@@ -52,7 +52,7 @@ has() { if grep -qF -- "$1" "$work/log"; then echo あり; else echo なし; fi;
 
 echo "--- push と知らせ"
 git init -q --bare "$work/origin.git"; git init -q -b main "$work/repo"; cd "$work/repo" || exit 1
-git remote add origin "$work/origin.git"; git -C "$work/origin.git" config uploadpack.allowAnySHA1InWant true
+git remote add origin "$work/origin.git"; git --git-dir="$work/origin.git" config uploadpack.allowAnySHA1InWant true
 mkdir -p .github/workflows; printf '1\n2\n3\n' > a.txt; echo x > .github/x; echo x > .github/workflows/x.yml; git add -A; git commit -qm init
 git switch -qc ai/b7; printf '1\nPR\n3\n' > a.txt; git commit -qam pr; HEAD_SHA=$(git rev-parse HEAD)
 git switch -q main; printf '1\nmain\n3\n' > a.txt; echo y > .github/x; echo y > .github/workflows/x.yml; git commit -qam main; MAIN_SHA=$(git rev-parse HEAD)
@@ -82,7 +82,7 @@ apply() { # apply <説明> <期待する終了コード> <patch>
   bash "$scripts/apply-merge.sh" > "$work/out" 2>&1
   check "$1" "$2" "$?"
 }
-pushed() { git -C "$work/origin.git" "$@"; }
+pushed() { git --git-dir="$work/origin.git" "$@"; }
 echo "$HEAD_SHA" > "$work/head"; echo PR_競合あり > "$work/labels"
 
 result; apply "解消した結果を push する" 0 good
