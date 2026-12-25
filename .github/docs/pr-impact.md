@@ -1,6 +1,6 @@
 # 影響レベルと、確認が要るかどうかの判定（pr-ready.yml）
 
-PR の影響レベルと、人間が見る必要があるかを決め、ラベルで示す仕組みです。[pr-ready.yml](../../.github/workflows/pr-ready.yml) が行います。ラベル全体の移り変わりは [Issue と PR の状態](../../.github/status.md) にあります。
+PR の影響レベルと、人間が見る必要があるかを決め、ラベルで示す仕組みです。[pr-ready.yml](../workflows/pr-ready.yml) が行います。ラベル全体の移り変わりは [Issue と PR の状態](../status.md) にあります。
 
 `PR_確認不要` の PR は、[自動マージ](auto-merge.md)が有効なら、人間の承認なしでマージします。`PR_確認待ち` の PR は、人間が確認してマージします。
 
@@ -23,12 +23,12 @@ flowchart TD
 
 | レベル | ファイル | 理由 |
 | --- | --- | --- |
-| 小 | `docs/` の `.md`、`README.md`、`SECURITY.md` の追加と変更 | 間違えても、アプリと自動化の動きに影響しない |
+| 小 | `docs/` と `.github/docs/` の `.md`、`.github/status.md`、`README.md`、`SECURITY.md` の追加と変更 | 間違えても、アプリと自動化の動きに影響しない |
 | 小 | `src/test/` の `.kt` の追加 | アプリの動きを変えない |
 | 小 | `.github/` の `labels.yml`、`ISSUE_TEMPLATE/`、`pull_request_template.md`、`followup-issue.md` の追加と変更 | 鍵も権限も持たない。ラベルの名前の間違いは、CI が見つける |
 | 中 | `docs/rules/`、`docs/adr/` | AI が従うので、間違いの影響が後の作業に広がる |
 | 中 | 今あるテストの変更と削除、`src/test/` のほかのファイル | 確かめる内容が弱くなることがある |
-| 中 | `docs/` のほかのファイル（構成の地図の画面など）と、文書の削除 | 公開しているページの動きや、リンク先が変わる |
+| 中 | `docs/` と `.github/docs/` のほかのファイル（構成の地図の画面など）と、文書の削除 | 公開しているページの動きや、リンク先が変わる |
 | 大 | ほかのすべて。ワークフロー、スクリプト、`.claude/`、`CLAUDE.md`、ビルドの設定、アプリ本体など | 鍵や権限を持って動くか、AI の費用かアプリの動きを変える |
 
 テストの場所（`src/test/` の `.kt`）は、`files-to-review.jq` の先頭で決めています。
@@ -43,4 +43,4 @@ flowchart TD
 - 数えるのは、PR を作った後に `kakehashi-reviewer` が行うレビューだけです。自動実装が PR を作る前に行うレビューは数えません。
 - 1回目に指摘があっても、直した版の2回目が「指摘なし」なら `PR_確認不要` です。3回目からは、指摘がなくても `PR_確認待ち` です。手動の実行も1回と数えます。
 
-判定をこの方法にした理由は [infra-0023](../adr/infra-0023-pr-impact.md)、レベルの分け方の理由は [infra-0026](../adr/infra-0026-auto-merge.md) にあります。
+判定をこの方法にした理由は [infra-0023](../../docs/adr/infra-0023-pr-impact.md)、レベルの分け方の理由は [infra-0026](../../docs/adr/infra-0026-auto-merge.md) にあります。

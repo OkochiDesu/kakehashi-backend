@@ -1,6 +1,6 @@
 # 評価の記録（record-metrics.yml）
 
-マージされた PR ごとに、AI の作業の評価に使う数字を記録する [record-metrics.yml](../../.github/workflows/record-metrics.yml) の、流れ、数え方、設計の理由です。
+マージされた PR ごとに、AI の作業の評価に使う数字を記録する [record-metrics.yml](../workflows/record-metrics.yml) の、流れ、数え方、設計の理由です。
 
 ```mermaid
 flowchart TD
@@ -69,7 +69,7 @@ Claude とのやり取りを、Langfuse でだけ読めます。GitHub には、
 - 長い文章は途中で切ります。送るデータが 4MB を超えるときは、その PR の文章を外し、まだ超えれば道具の一覧も外して送ります。
 - 送り直しは、30日以内に行います。過ぎると、暗号化した文章が消えています。
 
-暗号化に使う証明書と、開ける鍵の作り方は、[docs/notes/github-actions.md](../notes/github-actions.md#やり取りの文章を開く鍵) にあります。
+暗号化に使う証明書と、開ける鍵の作り方は、[docs/notes/github-actions.md](../../docs/notes/github-actions.md#やり取りの文章を開く鍵) にあります。
 
 ### 比べるときの注意
 
@@ -82,13 +82,13 @@ Claude とのやり取りを、Langfuse でだけ読めます。GitHub には、
 
 | 決めたこと | 理由 |
 | --- | --- |
-| Claude の動きを直接送らず、後から別のジョブで送る | Langfuse の鍵を、Claude が動くジョブに渡さないため（[infra-0022](../adr/infra-0022-record-tool-usage.md)） |
+| Claude の動きを直接送らず、後から別のジョブで送る | Langfuse の鍵を、Claude が動くジョブに渡さないため（[infra-0022](../../docs/adr/infra-0022-record-tool-usage.md)） |
 | `metrics` ブランチにも残す | Langfuse の無料の範囲で見られるのは30日分のため。使用量の成果物も30日で消える |
 | Langfuse に送れた後で、`metrics` ブランチに残す | 先に残すと記録済みになり、送れなかった PR を次の実行が数えないため |
 | 書き込みと送信のジョブを分ける | リポジトリに書き込む権限と、Langfuse の鍵を、同じジョブに持たせないため |
 | 道具の記録は、Claude が動き終わった後に作り、別のジョブが送る | 鍵を Claude のジョブに渡さずに、細かい動きも見られるようにするため。鍵をログで伏せ字にしても、形を変えて出すことや、外部に直接送ることは防げない |
 | 文章を暗号化して渡す | リポジトリが公開で、成果物は GitHub にログインしていれば誰でも取れるため |
-| マージのたびに数える | AI の動きが想定と違うことに早く気づき、設定や指示を直した効果もすぐに確かめるため（[infra-0022](../adr/infra-0022-record-tool-usage.md)） |
+| マージのたびに数える | AI の動きが想定と違うことに早く気づき、設定や指示を直した効果もすぐに確かめるため（[infra-0022](../../docs/adr/infra-0022-record-tool-usage.md)） |
 | PR のイベントではなく、`main` への push で動かす | PR のイベントで動くワークフローは PR の版を使うので、`main` に限った Environment の鍵を使えないため |
 | 毎日10時にも動かす | マージのときの実行が失敗したときや、検索への反映が遅れたときに、記録していない PR を拾うため |
 

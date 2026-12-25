@@ -1,6 +1,6 @@
 # AI レビュー（ai-review.yml）
 
-CI が成功した PR を Claude がレビューする [ai-review.yml](../../.github/workflows/ai-review.yml) の、流れ、重大度の決め方、設計の理由です。
+CI が成功した PR を Claude がレビューする [ai-review.yml](../workflows/ai-review.yml) の、流れ、重大度の決め方、設計の理由です。
 
 ```mermaid
 flowchart TD
@@ -23,7 +23,7 @@ flowchart TD
 | 最後に push したのが、リポジトリの持ち主か `kakehashi-ai[bot]` | |
 | AI レビューが2回未満で、今の版をまだ見ていない | |
 
-自動実装が作った PR も、最初の版からレビューします。PR を作る前にも別の Claude が確かめますが、結果を PR に書くのは実装した Claude なので、確かめたことを仕組みで保証できないためです（[infra-0029](../adr/infra-0029-review-first-version.md)）。
+自動実装が作った PR も、最初の版からレビューします。PR を作る前にも別の Claude が確かめますが、結果を PR に書くのは実装した Claude なので、確かめたことを仕組みで保証できないためです（[infra-0029](../../docs/adr/infra-0029-review-first-version.md)）。
 
 ## もう一度見てほしいとき
 
@@ -70,7 +70,7 @@ Actions の「PR - AI review」の「Run workflow」に、PR の番号を入力�
 | --- | --- |
 | CI が成功してから始める | 機械で見つかる問題を先に直し、Claude の利用枠を節約するため |
 | 自動の2回目は、前の指摘が直ったかと、新しい差分だけを見る | 同じ指摘の繰り返しを防ぐため。1回目に見落とした問題は見つからない |
-| 持ち主が PR で頼んだことも、依頼として渡す | 渡さないと「頼まれていない変更」と指摘し、自動修正が頼みを取り消してしまうため（[infra-0017](../adr/infra-0017-owner-requests-priority.md)） |
+| 持ち主が PR で頼んだことも、依頼として渡す | 渡さないと「頼まれていない変更」と指摘し、自動修正が頼みを取り消してしまうため（[infra-0017](../../docs/adr/infra-0017-owner-requests-priority.md)） |
 | PR への投稿は、同じ PR では1つずつ行う | レビュー役の bot が作れる下書きは、1つの PR に1つだけのため。自動と手動のレビューの投稿が重なると、片方が失敗する |
 | 失敗したら PR に知らせる | レビューされていないことに気づかないまま、マージするのを防ぐため。レビューの成功は、マージの条件にはしていない |
 
@@ -101,7 +101,7 @@ Actions の「PR - AI review」の「Run workflow」に、PR の番号を入力�
 
 ### モデル
 
-どの PR も、Claude が動くほかのワークフローと同じ Opus 5.6 で見ます（[指定の仕方](../notes/github-actions.md)）。
+どの PR も、Claude が動くほかのワークフローと同じ Opus 5.6 で見ます（[指定の仕方](../../docs/notes/github-actions.md)）。
 
 - 手元の試験では、難しい問題を見つける力が、Sonnet は実行するたびに大きく変わり、Opus は安定していました。
 - 見落としはあります。必要な項目がそろっているかなど、機械で調べられるものは CI で見つけます。

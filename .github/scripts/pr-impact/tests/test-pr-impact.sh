@@ -60,15 +60,15 @@ listed() { bash "$scripts/list-files-to-review.sh" 7 2> /dev/null | paste -sd' '
 
 echo "--- 人間が確かめるファイル"
 files modified:docs/TODO.md added:docs/notes/a.md modified:README.md modified:SECURITY.md added:src/test/kotlin/ATests.kt \
-  modified:.github/labels.yml modified:.github/ISSUE_TEMPLATE/ai-task.yml modified:.github/pull_request_template.md modified:.github/followup-issue.md
+  modified:.github/docs/ai-fix.md added:.github/docs/a.md modified:.github/status.md modified:.github/labels.yml modified:.github/ISSUE_TEMPLATE/ai-task.yml modified:.github/pull_request_template.md modified:.github/followup-issue.md
 check "文書の追加と変更、テストの追加、ラベルの一覧、ひな形は任せる" "" "$(listed)"
-for file in modified:docs/rules/testing.md added:docs/adr/infra-9999-a.md modified:docs/map/extra.json removed:docs/TODO.md \
+for file in modified:docs/rules/testing.md added:docs/adr/infra-9999-a.md modified:docs/map/extra.json removed:docs/TODO.md removed:.github/docs/ai-fix.md removed:.github/status.md added:.github/docs/a.sh \
   modified:src/test/kotlin/ATests.kt removed:src/test/kotlin/ATests.kt added:src/test/resources/application.properties; do
   files modified:docs/TODO.md "$file"
   check "影響レベル中: $file" "中 ${file#*:}" "$(listed)"
 done
-for file in added:docs/CLAUDE.md added:docs/CLAUDE.local.md added:docs/.claude/rules/x.md added:docs/.claude/skills/x/SKILL.md added:src/test/.claude/rules/x.md added:docs/rules/CLAUDE.md renamed:docs/notes/a.md renamed:src/test/kotlin/ATests.kt added:src/main/kotlin/A.kt added:src/main/docs/a.md modified:build.gradle.kts \
-  removed:.github/labels.yml modified:.github/README.md modified:.github/workflows/ci.yml modified:.github/scripts/ci/check-docs.sh modified:.github/dependabot.yml \
+for file in added:docs/CLAUDE.md added:docs/CLAUDE.local.md added:.github/docs/CLAUDE.md added:.github/docs/.claude/rules/x.md added:docs/.claude/rules/x.md added:docs/.claude/skills/x/SKILL.md added:src/test/.claude/rules/x.md added:docs/rules/CLAUDE.md renamed:docs/notes/a.md renamed:src/test/kotlin/ATests.kt added:src/main/kotlin/A.kt added:src/main/docs/a.md modified:build.gradle.kts \
+  removed:.github/labels.yml modified:.github/README.md modified:.github/workflows/README.md modified:.github/workflows/ci.yml modified:.github/scripts/ci/check-docs.sh modified:.github/dependabot.yml \
   modified:.claude/skills/adr/SKILL.md modified:.githooks/pre-push modified:.devcontainer/Dockerfile modified:mise.toml modified:CLAUDE.md added:x/README.md; do
   files modified:docs/TODO.md "$file"
   check "影響レベル大: $file" "大 ${file#*:}" "$(listed)"

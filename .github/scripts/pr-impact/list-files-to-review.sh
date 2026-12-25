@@ -17,7 +17,7 @@
 #
 # 前提
 #   - 消したファイルと、名前を変えたファイルは、種類によらず人間が確かめる
-#   - レベルの分け方は docs/workflows/pr-impact.md、理由は docs/adr/infra-0026-auto-merge.md
+#   - レベルの分け方は .github/docs/pr-impact.md、理由は docs/adr/infra-0026-auto-merge.md
 set -euo pipefail
 
 files=$(gh api --paginate "repos/${GH_REPO}/pulls/$1/files?per_page=100" | jq -s '[add[]? | {filename, status}]')

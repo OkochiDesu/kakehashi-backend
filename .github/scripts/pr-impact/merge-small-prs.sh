@@ -26,7 +26,7 @@
 # 前提
 #   - main の履歴をすべて取得したリポジトリの、一番上のフォルダで動かす
 #   - 取り消しの後に再開するときは、人間が、取り消した PR から AUTO_LABEL を外す
-#   - 使い方と準備は docs/workflows/auto-merge.md、理由は docs/adr/infra-0026-auto-merge.md
+#   - 使い方と準備は .github/docs/auto-merge.md、理由は docs/adr/infra-0026-auto-merge.md
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -100,7 +100,7 @@ while read -r number sha; do
     failed=1
     continue
   elif [ "$merged" != true ]; then
-    echo "::error::#${number}: マージできませんでした。上のエラーを確かめてください。App の権限か、main の保護の設定が足りないときは docs/workflows/auto-merge.md の「準備」を見てください"
+    echo "::error::#${number}: マージできませんでした。上のエラーを確かめてください。App の権限か、main の保護の設定が足りないときは .github/docs/auto-merge.md の「準備」を見てください"
     gh pr edit "$number" --remove-label "$AUTO_LABEL" || true
     failed=1
     continue
@@ -108,6 +108,6 @@ while read -r number sha; do
   echo "::notice::#${number}: マージしました"
   gh pr comment "$number" --body "影響レベル小（文書、テストの追加、ラベルの一覧、ひな形だけ）で、AI レビューの指摘がないため、自動でマージしました。
 
-間違いがあれば、この PR の「Revert」を押してください。取り消しの PR ができた時点で、ほかの PR の自動マージも止まります（[説明](https://github.com/${GH_REPO}/blob/main/docs/workflows/auto-merge.md)）。" || failed=1
+間違いがあれば、この PR の「Revert」を押してください。取り消しの PR ができた時点で、ほかの PR の自動マージも止まります（[説明](https://github.com/${GH_REPO}/blob/main/.github/docs/auto-merge.md)）。" || failed=1
 done <<< "$prs"
 exit "$failed"

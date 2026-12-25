@@ -9,7 +9,7 @@
 #   きっかけ: review-accuracy.yml の report ジョブ。すべてのレビューが終わった後
 #     1. 点数のファイルを集め、見つけた数、問題のない差分への指摘の数、使用量を数える
 #     2. 比べる相手があれば、同じ数字を並べる
-#     3. PR を試したときは、合格か要確認かを書く。基準は docs/workflows/review-accuracy.md の「合格の基準」。測れなかった回があるか、比べる相手がなければ判定しない
+#     3. PR を試したときは、合格か要確認かを書く。基準は .github/docs/review-accuracy.md の「合格の基準」。測れなかった回があるか、比べる相手がなければ判定しない
 #   結果: 出力先に result.json（次の比較に使う）と report.md（PR に書く文章）を書く。1つも測れていなければ終了コード 1
 #
 # 使い方: bash .github/scripts/review-accuracy/report-results.sh <点数のフォルダ> <比べる相手の result.json> <出力先のフォルダ>

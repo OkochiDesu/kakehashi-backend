@@ -1,6 +1,6 @@
 # AI レビューの精度テスト（review-accuracy.yml）
 
-問題があると分かっている過去の PR を AI にレビューさせ、見つけられた数を、AI レビューの指示やモデルを変える前と比べます。[review-accuracy.yml](../../.github/workflows/review-accuracy.yml) が行います。
+問題があると分かっている過去の PR を AI にレビューさせ、見つけられた数を、AI レビューの指示やモデルを変える前と比べます。[review-accuracy.yml](../workflows/review-accuracy.yml) が行います。
 
 **結果が悪くても、マージは止まりません。** 数字を見て、人間が決めます。
 
@@ -56,7 +56,7 @@ PR を測ったときは、比べる相手との差で判定し、結果のコ�
 
 ## 問題
 
-[cases/](../../.github/scripts/review-accuracy/cases/) に、1つの PR につき1つのフォルダで置きます。
+[cases/](../scripts/review-accuracy/cases/) に、1つの PR につき1つのフォルダで置きます。
 
 | 種類 | PR |
 | --- | --- |
@@ -92,4 +92,4 @@ PR を測ったときは、比べる相手との差で判定し、結果のコ�
 | 採点の指示とモデルは、試す版ではなく `main` に書いたものを使う | 採点の基準が変わると、前の結果と比べられないため |
 | Claude には「どの指摘が同じ問題か」だけを答えさせ、数えるのはスクリプトが行う | 抜けや、ない番号のある返事を点数にしないため |
 
-過去の PR を使うことにした理由は [infra-0024](../adr/infra-0024-review-accuracy.md) にあります。
+過去の PR を使うことにした理由は [infra-0024](../../docs/adr/infra-0024-review-accuracy.md) にあります。

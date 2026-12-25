@@ -41,8 +41,8 @@ if ! jq -e '([.title, .goal] | all(test("[^[:space:]]"))) and (.changes | length
 fi
 
 outside=$(jq -r '[.changes[] | {filename: .path, status}]' <<< "$PROPOSAL" | jq -rf "$(dirname "$0")/../pr-impact/files-to-review.jq")
-# TODO は人間が決めた予定なので、毎日の改善では変えない。.github/ のラベルの一覧とひな形は、任せてよいファイルだが、毎日の改善の対象は文書とテストだけなので除く
-outside+=$'\n'$(jq -r '.changes[].path | select(. == "docs/TODO.md" or startswith(".github/") or test("//|(^|/)\\.\\.?(/|$)|[\\p{Cc}`]"))' <<< "$PROPOSAL")
+# TODO は人間が決めた予定なので、毎日の改善では変えない。.github/ の文書（docs/ と status.md）は対象にする。ラベルの一覧とひな形は、任せてよいファイルだが、毎日の改善の対象は文書とテストだけなので除く
+outside+=$'\n'$(jq -r '.changes[].path | select(. == "docs/TODO.md" or (startswith(".github/") and (test("^\\.github/(docs/.+|status)\\.md$") | not)) or test("//|(^|/)\\.\\.?(/|$)|[\\p{Cc}`]"))' <<< "$PROPOSAL")
 if [ -n "${outside//[[:space:]]/}" ]; then
   echo "::error::頼んでよい範囲の外のファイルが含まれているため、中止しました: $(tr '\n' ' ' <<< "$outside")"
   exit 1

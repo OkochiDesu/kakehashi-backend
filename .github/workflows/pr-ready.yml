@@ -6,7 +6,7 @@
 #   ラベルで知らせ、PR の一覧から、今レビューしてよい PR だけを探せるようにする。
 #   文書の直しのような影響の小さい PR まで人間が確かめると、大事な PR を確かめる時間が減るので、AI に任せる。
 #
-# 全体の流れ（図と設計の理由は .github/workflows/README.md）
+# 全体の流れ（図と設計の理由は .github/docs/pr-ready.md）
 #
 #   きっかけ: CI、AI レビュー、自動修正、競合の確認（pr-conflict-scan.yml）、競合の解消（ai-resolve-conflict.yml）、
 #             レビューの送信（review-submitted.yml）の終了。
@@ -29,7 +29,7 @@
 #     3. 終わった PR から確認中のラベルを外し、影響レベルと、人間がマージした目印のラベルを付ける … scripts/pr-impact/label-closed-prs.sh
 #
 # 前提
-#   - 自動マージの準備と止め方は docs/workflows/auto-merge.md、判定の条件は docs/workflows/pr-impact.md
+#   - 自動マージの準備と止め方は .github/docs/auto-merge.md、判定の条件は .github/docs/pr-impact.md
 #   - ラベルの意味と移り変わりは .github/status.md。一覧は .github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - REVIEWER、MAX_REVIEWS、MANUAL_MARKER は ai-review.yml と同じ値にする（食い違いは test-pr-ready.sh が見つける）
 #   - きっかけのワークフローの名前（CI、PR - AI review、PR - AI fix、PR - Conflict scan、PR - Conflict resolve (AI)、PR - Review submitted (trigger only)）を変えるときは、ここも直す

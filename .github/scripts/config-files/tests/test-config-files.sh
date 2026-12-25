@@ -40,14 +40,15 @@ for path in .github/workflows/ci.yml .github/actions/setup-toolchain/action.yml 
 done
 for path in .github/scripts/ci/check-docs.sh .github/scripts/ai-implement/read-issue.sh .github/labels.yml .github/dependabot.yml .github/README.md \
   .claude/skills/adr/SKILL.md .claude/agents/goldfish-review.md .claude/rules/workflow.md .githooks/pre-push .devcontainer/Dockerfile \
-  CLAUDE.md src/CLAUDE.md mise.toml; do
+  .github/docs/CLAUDE.md .github/docs/a.sh .github/docs/.claude/rules/x.md  CLAUDE.md src/CLAUDE.md mise.toml; do
   check "設定だが、Claude に任せる: $path" "config" "$(kind "$path")"
 done
-for path in src/main/kotlin/A.kt docs/workflows/ai-fix.md docs/notes/github-actions.md build.gradle.kts README.md docs/CLAUDE.md.txt x/mise.toml; do
+for path in src/main/kotlin/A.kt .github/docs/ai-fix.md .github/docs/README.md .github/status.md docs/notes/github-actions.md build.gradle.kts README.md docs/CLAUDE.md.txt x/mise.toml; do
   check "設定ではない: $path" "なし" "$(kind "$path")"
 done
 check "文字として正しくない名前でも、見落とさない" 1 "$(printf '.claude/hooks/\377.sh\n' | filter human-only | wc -l | tr -d ' ')"
 check "当てはまるものだけを出す" ".github/workflows/a.yml,.mcp.json" "$(printf '%s\n' a.txt .github/workflows/a.yml CLAUDE.md .mcp.json | filter human-only | paste -sd,)"
+check "文書と設定が混ざれば、設定だけを出す" ".github/labels.yml" "$(printf '%s\n' .github/docs/ci.md .github/labels.yml .github/status.md | filter config | paste -sd,)"
 filter human-only < /dev/null; check "空の一覧でも成功する" 0 "$?"
 filter x < /dev/null 2> /dev/null; check "種類の名前が違えば失敗する" 2 "$?"
 

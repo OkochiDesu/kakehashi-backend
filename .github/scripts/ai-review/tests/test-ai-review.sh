@@ -198,7 +198,7 @@ finding 2 x 知らない種類 | post "決めていない影響の種類があ�
 enum=$(sed -n 's/.*"impact":{"enum":\(\[[^]]*\]\).*/\1/p' "$scripts/../../workflows/ai-review.yml")
 for impact in $(jq -r '.[]' <<< "$enum"); do finding 2 x "$impact"; done | post "ワークフローの「影響の種類」をすべて扱える" 0
 check "種類は10個で、High が4、Medium が4、Low が2" "10/4,4,2" "$(jq length <<< "$enum")/$(posted .body | sed -nE 's/^\| (High|Medium|Low)[^|]*\| ([0-9]+) .*/\2/p' | paste -sd,)"
-missing=$(while IFS= read -r impact; do grep -qF "| $impact |" "$scripts/../../../docs/workflows/ai-review.md" || echo "$impact"; done < <(jq -r '.[]' <<< "$enum"))
+missing=$(while IFS= read -r impact; do grep -qF "| $impact |" "$scripts/../../../.github/docs/ai-review.md" || echo "$impact"; done < <(jq -r '.[]' <<< "$enum"))
 check "説明の表にも、すべての種類がある" "" "$missing"
 : | ROUND=2 TOTAL=3 post "指摘がなくても書き込む" 0
 check "自動のレビューの見出しにも、手動を含めた通しの番号を書く" "## AI レビュー（3回目）: 指摘なし" "$(posted '.body | split("\n")[0]')"

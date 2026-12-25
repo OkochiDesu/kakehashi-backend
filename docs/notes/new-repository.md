@@ -83,7 +83,7 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 
 - `.github/workflows/review-accuracy.yml`
 - `.github/scripts/review-accuracy/`
-- `docs/workflows/review-accuracy.md`
+- `.github/docs/review-accuracy.md`
 - `docs/adr/infra-0024-review-accuracy.md`
 
 次の3つのファイルは、出た行だけをそのまま消すと、残すべき設定や試験が壊れます。

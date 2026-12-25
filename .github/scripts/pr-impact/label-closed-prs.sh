@@ -20,7 +20,7 @@
 #
 # 前提
 #   - 評価の記録（record-metrics）は、ラベルを付けた履歴を読むので、外しても数字は変わらない
-#   - AUTO_LABEL は外さない。取り消しの後に自動マージを再開するときに、人間が外す（docs/workflows/auto-merge.md）。
+#   - AUTO_LABEL は外さない。取り消しの後に自動マージを再開するときに、人間が外す（.github/docs/auto-merge.md）。
 #     外した PR も、マージしたのは App なので、HUMAN_LABEL は付けない
 set -euo pipefail
 

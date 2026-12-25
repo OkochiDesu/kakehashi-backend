@@ -76,7 +76,7 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
        {region: "app", label: ($b | rtrimstr(".kt")),
         group: ([$extra.architecture.layers[] | select(.packages | any(. as $k | $p | gsub("/"; ".") | contains("." + $k + "."))) | .name] | first // "アプリ本体")}
      elif $p | test("^src/test/.+\\.kt$") then {region: "app", group: "テスト", label: ($b | rtrimstr(".kt"))}
-     elif $p | test("^docs/(rules|notes|workflows)/") and $b != "README.md" then {region: "docs", label: ($f.text | markdown.label)}
+     elif $p | test("^(docs/(rules|notes)|\\.github/docs)/") and $b != "README.md" then {region: "docs", label: ($f.text | markdown.label)}
      elif $p == "docs/TODO.md" or $p == "SECURITY.md" or $p == "README.md" then {region: "docs", label: ($p | base)}
      else empty end)
   + {id: $p, path: $p}
