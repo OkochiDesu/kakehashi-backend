@@ -8,7 +8,7 @@
 # 全体の流れ
 #
 #   きっかけ: project-map.yml の build ジョブ、試験、または手元での実行
-#     1. 地図に載せるファイルを読み、ワークフローは YAML も読み取る
+#     1. 地図に載せるファイルを読み、ワークフローとラベルの一覧は YAML も読み取る
 #     2. main の保護の設定を GitHub から読む。読めなければ、その内容だけを省く
 #     3. 点と矢印を作る                    … collect.jq
 #     4. docs/map/index.html に埋め込み、出力先に書く
@@ -30,11 +30,14 @@ yq --version > /dev/null 2>&1 || { echo "yq が動きません。mise x yq@lates
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-git ls-files -- .github .claude .devcontainer .githooks docs src build.gradle.kts mise.toml CLAUDE.md README.md SECURITY.md \
+git ls-files -- .github .claude .devcontainer .githooks docs src build.gradle.kts settings.gradle.kts mise.toml CLAUDE.md README.md SECURITY.md \
   | while IFS= read -r path; do
       # 消した後、まだ commit していないファイルは飛ばす
       [ -f "$path" ] || continue
       case "$path" in
+        .github/labels.yml)
+          yq -o=json '.' "$path" > "$work/yaml.json"
+          jq -n --arg path "$path" --rawfile text "$path" --slurpfile yaml "$work/yaml.json" '{path: $path, text: $text, labels: $yaml[0]}' ;;
         .github/workflows/*.yml)
           yq -o=json '.' "$path" > "$work/yaml.json"
           jq -n --arg path "$path" --rawfile text "$path" --slurpfile yaml "$work/yaml.json" '{path: $path, text: $text, yaml: $yaml[0]}' ;;
