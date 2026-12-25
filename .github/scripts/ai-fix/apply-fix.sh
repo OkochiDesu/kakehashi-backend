@@ -31,10 +31,8 @@ findings="$RUNNER_TEMP/findings/findings.json"
 result="$handoff/result.json"
 patch="$handoff/changes.patch"
 
-status=0
-grep -rqaE 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$handoff" || status=$?
-if [ "$status" != 1 ]; then
-  echo "::error::成果物に、トークンや秘密鍵のような文字列が含まれているか、調べられなかったため、中止しました"
+if ! reason=$(bash "$(dirname "$0")/../claude-output/find-secrets.sh" --shapes-only "$handoff"); then
+  echo "::error::成果物に、${reason:-問題がある}ため、中止しました"
   exit 1
 fi
 

@@ -71,7 +71,8 @@ flowchart TD
 | 決めたこと | 理由 |
 | --- | --- |
 | Environment を `ai-implement` と `ai-publish` に分ける（[作り方](../../docs/notes/github-actions.md)） | `main` のワークフローからしか、トークンを読めないようにするため |
-| 成果物にトークンが含まれていれば止める | Claude が書いたファイルから漏れるのを防ぐため。`implement` はトークンそのものを、`publish` はトークンの形をした文字列を探す |
+| 成果物にトークンが含まれていれば止める | Claude が書いたファイルから漏れるのを防ぐため。`implement` はトークンそのものと形を、`publish` は形だけを探す（[探し方](../scripts/claude-output/find-secrets.sh)） |
+| 検査のスクリプトは、Claude が動いた後に GitHub から取り直す | Claude が書き換えたファイルで検査しないため（[infra-0032](../../docs/adr/infra-0032-claude-output-scripts.md)） |
 
 文字を分けて書くなど、形を変えられたトークンは見つけられません。
 

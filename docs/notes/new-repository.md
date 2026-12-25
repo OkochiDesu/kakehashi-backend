@@ -79,7 +79,7 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 | `.devcontainer/` | VS Code の拡張機能、保存する場所 | Docker と `~/.gradle` の指定を外し、Vue の拡張機能と pnpm の置き場所を足す |
 | `.github/scripts/project-map/collect.jq`、`docs/map/extra.json` | 構成の地図の、アプリの部分 | `app/` の Vue と TypeScript のファイルを読む |
 | `.github/scripts/*/tests/` | 試験が例に使う、アプリのファイルの名前 | `test/` の `.test.ts` など |
-| `ai-*.yml` の `known(` の行 | 記録に名前を出すコマンドの一覧 | `pnpm` と `node` を足す |
+| `.github/scripts/claude-output/usage.jq` の `known(` の行 | 記録に名前を出すコマンドの一覧 | `pnpm` と `node` を足す |
 | `CLAUDE.md`、`README.md`、`docs/rules/testing.md` | アプリの説明と、テストの決まり | Kotlin と DB の説明を外す |
 | `.github/docs/` の `ci.md`、`dependency-cache.md`、`pr-impact.md` | 開発ツール、ライブラリの配布元、テストの場所の説明 | Gradle と `src/test/` の説明を、pnpm と `test/` に変える |
 
@@ -100,12 +100,14 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 - `.github/docs/review-accuracy.md`
 - `docs/adr/infra-0024-review-accuracy.md`
 
-次の3つのファイルは、出た行だけをそのまま消すと、残すべき設定や試験が壊れます。
+次の5つのファイルは、出た行だけをそのまま消すと、残すべき設定や試験が壊れます。
 
 | ファイル | 消すところ | 残すところ |
 | --- | --- | --- |
 | `.github/actionlint.yaml` | `.github/workflows/review-accuracy.yml:` の行と、その下の `ignore:` からの3行 | ほかのワークフローの設定 |
 | `.github/scripts/config-files/tests/test-config-files.sh` | `.github/scripts/review-accuracy/cases/pr-6/case.json` のパスだけ | 同じ行のほかのパスと、行末の `\` |
+| `.github/scripts/claude-output/tests/test-claude-output.sh` の `for` の行 | `review-accuracy` の語だけ | 行と、ほかのワークフローの名前 |
+| `.github/scripts/README.md` の `save-result.sh` の行 | 「、`review-accuracy.yml`」だけ | 行と、ほかのワークフローの名前 |
 | `docs/notes/github-actions.md` の `ai-implement` の行 | 「`review-accuracy.yml` の `review`」だけ | 行と、ほかのジョブの名前 |
 
 ### 最初の push
