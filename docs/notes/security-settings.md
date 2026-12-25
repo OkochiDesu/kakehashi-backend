@@ -15,8 +15,12 @@
 
 スクリプトが値を決めている設定は、次の順に変えます。
 
-1. `setup-repository.sh` の値を直し、PR で確認する
+1. `setup-repository.sh` の、決めた値と、直すときに GitHub へ送る内容の両方を直し、PR で確認する
 2. マージした後に、リポジトリの管理者が、スクリプトを `--apply` を付けて実行する（[実行の仕方](new-repository.md#3-スクリプトで設定を作る)）
+
+Dependabot alerts、Dependabot security updates、Private vulnerability reporting を無効にするときは、`sync` の行の決めた値を `true` から `false` に変え、同じ行の `send PUT` を `send DELETE` に変えます。`send PUT` は決めた値に関係なく設定を有効にするので、値だけを変えると、有効のまま「直した」と表示されます。
+
+Dependabot alerts を無効にするときは、`sync` の行の上にある `alerts=なし` も `alerts=false` に変えます。変えないと、無効になった後も「違う」と表示され続けます。
 
 画面だけで変えると、次に誰かが `--apply` を付けて実行したときに、スクリプトで決めた元の値に戻ります。
 
