@@ -4,19 +4,19 @@
 
 このリポジトリの自動化（Issue からの実装、AI レビュー、自動マージなど）を、別のリポジトリでも使うときに必要な作業の一覧です。**ファイルのコピーとスクリプトだけでは動きません。** 鍵の登録など、人間が行う作業が残ります。
 
-手順は、このリポジトリの設定とファイルから書き出したものです。別のリポジトリで通して試したことも、スクリプトで実際に設定を書き込んだこともありません（未確認）。
+2026-12-25 に、この手順で [kakehashi-frontend](https://github.com/OkochiDesu/kakehashi-frontend)（Nuxt）を作り、Issue からの自動実装と AI レビューが動くことを確かめました。自動マージ、Langfuse、毎日の改善、AI による指摘への修正は、そのリポジトリではまだ試していません（未確認）。
 
 ## 全体の順番
 
 | 順番 | 作業 | 行う方法 |
 | --- | --- | --- |
 | 1 | リポジトリを作り、ファイルをコピーして、固有の値を書き換える | 手作業 |
-| 2 | GitHub App を用意する | GitHub の画面 |
+| 2 | GitHub App をインストールする | GitHub の画面 |
 | 3 | リポジトリの設定を作る | スクリプト |
 | 4 | 鍵と変数を登録する | GitHub の画面か `gh` |
 | 5 | 動きを確かめてから、自動マージを始める | Issue と PR |
 
-3 を 4 より先に行うのは、鍵の置き場所（Environment）をスクリプトが作るためです。
+2 を 3 より先に行うのは、`kakehashi-merger` がないと「人間の承認」を作れないためです。3 を 4 より先に行うのは、鍵の置き場所（Environment）をスクリプトが作るためです。
 
 始める前に、次を確かめます。
 
@@ -37,7 +37,21 @@
 
 `.gitignore` を別に作るときも、`.ai/`、`*.pem`、`.claude/settings.local.json` の行は必ず残します。`.ai/` がないと、AI が読む Issue の写しなどが PR に入ります。
 
-`main` への最初の push は、`main` の保護ができる前（3 の前）に行います。
+### 最初の push
+
+`main` の保護ができる前（3 の前）に、次の順で行います。`<リポジトリ>` は `持ち主/名前` です。
+
+```bash
+gh repo create <リポジトリ> --public
+git remote add origin https://github.com/<リポジトリ>.git
+# 地図の公開先を先に用意する。ないと、最初の push で「Main - Project map」が失敗する
+gh api -X POST repos/<リポジトリ>/pages -f build_type=workflow
+# main への push を止める手元の hook を、この1回だけ外す
+git -c core.hooksPath=/dev/null push -u origin main
+# 鍵がないと失敗する毎日のワークフローを、鍵を登録するまで止める
+gh workflow disable daily-improve.yml --repo <リポジトリ>
+gh workflow disable record-metrics.yml --repo <リポジトリ>
+```
 
 ### 書き換える値
 
@@ -62,19 +76,24 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 
 ほかのワークフローとスクリプトには、言語に関わることを書いていません（理由は [infra-0028](../adr/infra-0028-language-parts.md)）。
 
-| ファイル | 変えるところ | Nuxt の例（未確認） |
+| ファイル | 変えるところ | Nuxt の例 |
 | --- | --- | --- |
-| `mise.toml` | 開発ツールの版、`build` と `versions` のコマンド | `node`、`pnpm install && pnpm test && pnpm build` |
+| `mise.toml` | 開発ツールの版、`build` と `versions` のコマンド | `node` と `pnpm`。`build` は `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` を順に動かす |
 | `.github/actions/setup-toolchain/action.yml` | ライブラリの置き場所と、キャッシュの名前 | pnpm の置き場所と、`pnpm-lock.yaml` |
 | `.github/scripts/pr-impact/files-to-review.jq` | 先頭の、アプリのテストの場所 | `test/` の `.test.ts` |
 | `.github/dependabot.yml` | パッケージの種類 | `npm` |
-| `.devcontainer/` | VS Code の拡張機能、保存する場所 | `~/.gradle` の指定を外す |
+| `.devcontainer/` | VS Code の拡張機能、保存する場所 | Docker と `~/.gradle` の指定を外し、Vue の拡張機能と pnpm の置き場所を足す |
+| `.github/scripts/project-map/collect.jq`、`docs/map/extra.json` | 構成の地図の、アプリの部分 | `app/` の Vue と TypeScript のファイルを読む |
+| `.github/scripts/*/tests/` | 試験が例に使う、アプリのファイルの名前 | `test/` の `.test.ts` など |
+| `ai-*.yml` の `known(` の行 | 記録に名前を出すコマンドの一覧 | `pnpm` と `node` を足す |
 | `CLAUDE.md`、`README.md`、`docs/rules/testing.md` | アプリの説明と、テストの決まり | Kotlin と DB の説明を外す |
 
-次の2つは、そのままでは使えません。
+次のものは消します。
 
-- **構成の地図**: `.github/scripts/project-map/collect.jq` の、アプリの部分は Kotlin のコードを前提にしている
-- **AI レビューの精度テスト**: 問題（`review-accuracy/cases/`）はこのリポジトリの過去の PR なので、新しく作るまで使わない
+- **AI レビューの精度テスト**: 問題（`review-accuracy/cases/`）が、このリポジトリの過去の PR のため
+- **アプリの言語だけに関わる ADR と文書**: 新しいリポジトリには当てはまらないため
+
+残した ADR にある `#80` のような番号は、このリポジトリの Issue と PR を指します。そのことを、新しいリポジトリの `docs/adr/README.md` に書きます。
 
 ## 2. GitHub App を用意する
 
@@ -84,7 +103,7 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 | `kakehashi-reviewer` | AI レビューの指摘 | Contents: Read-only。Pull requests: Read and write |
 | `kakehashi-merger` | 影響の小さい PR のマージ | Contents: Read and write |
 
-- **同じ持ち主のリポジトリ**: 今の App をそのまま使えます。App の「Install App」の設定で、リポジトリを足します。鍵は、リポジトリごとに新しく作ります。漏れたときに、その鍵だけを無効にするためです。
+- **同じ持ち主のリポジトリ**: 今の App をそのまま使えます。App の「Install App」の設定で、リポジトリを足します。鍵は、リポジトリごとに新しく作ります。漏れたときに、その鍵だけを無効にするためです。前の鍵は、ほかのリポジトリが使っているので消しません。
 - **別の持ち主や Organization**: App を新しく作ります。作り方は [Claude 用の GitHub App](github-app.md#作り方) と同じです。
 
 ## 3. スクリプトで設定を作る
@@ -169,4 +188,15 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 4. CI とレビューが終わった PR に、「PR_確認待ち」と、「PR_影響小」か「PR_要確認」が付く
 5. 「PR_影響小」が正しく付くことを数件で確かめてから、`gh variable set AUTO_MERGE --body on` で自動マージを始める
 
-毎日の改善（`daily-improve.yml`）は、`main` に入った次の日の朝6時から自動で動きます。準備が終わるまで止めるときは、Actions の画面で「Disable workflow」を選びます。
+最初の push の後に止めた2つのワークフローは、使う鍵を登録してから、`gh workflow enable` で動かします。`daily-improve.yml` は `CLAUDE_CODE_OAUTH_TOKEN`、`record-metrics.yml` は `langfuse` の鍵を使います。
+
+### うまくいかないとき
+
+| 起きたこと | 原因 | 直し方 |
+| --- | --- | --- |
+| スクリプトで「人間の承認」が失敗し、422 と出る | `kakehashi-merger` がインストールされていない | インストールして、もう一度 `--apply` を付けて実行する |
+| 「A JSON web token could not be decoded」と出て、投稿や push が失敗する | 別の App の `.pem` を登録したか、鍵を消した | ファイルの名前の先頭が App の名前と同じことを確かめ、登録し直す |
+| Issue にラベルを付けても、実装が始まらない | 似た名前の「Issue_Workflows実行中」を付けた | 外して、「Issue_Workflows実行依頼」を付ける |
+| Action を更新する PR で「is not allowed」と出る | 新しい版が、使ってよい Action の一覧にない | [更新の手順](github-actions.md#ワークフローと-action)のとおり、一覧に足して検査をやり直す |
+| 自動実装の PR に、AI レビューが付かない | 最初の版は、PR を作る前に別の Claude が確かめている | 何もしない。次の push からは AI レビューが動く |
+| CodeQL が、地図のページ（`docs/map/index.html`）の `js/xss-through-dom` を指摘する | JavaScript を調べるリポジトリでだけ出る。リンク先の先頭は `https://github.com/` に固定なので、悪用できない | 「誤検知」として閉じる |
