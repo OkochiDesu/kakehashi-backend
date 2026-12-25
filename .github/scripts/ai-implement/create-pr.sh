@@ -67,11 +67,15 @@ create_followups() {
 if [ ! -s "$patch" ]; then
   create_followups "ファイルの変更なし"
   # 続きの Issue が1件でも作れていなければ、元の Issue を閉じると残りの作業が見えなくなるので、引き継いだことにしない。
-  # CodeQL のアラートの Issue は、閉じてもアラートが残っていれば開き直されるので（codeql-issues/sync-issues.sh）、閉じない
+  # CodeQL のアラートの Issue は、閉じてもアラートが残っていれば開き直されるので（codeql-issues/sync-issues.sh）、閉じない。
+  # 本文を読めず、どちらか分からないときも閉じない。止めずに、続きの Issue の一覧を元の Issue に残す
   handed_over=false
   if [ "$followup_failed" = 0 ] && grep -q '^- http' "$followup_comment" && ! grep -q '^- ほかにも' "$followup_comment"; then
-    issue_body=$(gh issue view "$ISSUE_NUMBER" --json body --jq '.body')
-    grep -q '<!-- codeql-alert:' <<< "$issue_body" || handed_over=true
+    if issue_body=$(gh issue view "$ISSUE_NUMBER" --json body --jq '.body'); then
+      grep -q '<!-- codeql-alert:' <<< "$issue_body" || handed_over=true
+    else
+      echo "::warning::Issue #${ISSUE_NUMBER} の本文を読めなかったため、閉じずに残します"
+    fi
   fi
   comment="$RUNNER_TEMP/comment.md"
   {
