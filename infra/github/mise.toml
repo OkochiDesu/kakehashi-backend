@@ -1,3 +1,0 @@
-# Terraform の版。GitHub の設定を変えるときだけ使うので、ビルドのたびに入らないように、リポジトリの一番上の mise.toml とは分ける。
-[tools]
-terraform = "1.17.3"

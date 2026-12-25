@@ -12,8 +12,7 @@
 | [github-actions.md](github-actions.md) | ワークフローと Action の仕組み、Action の指定の仕方、トークンの守り方 | ワークフローを書く・変えるとき、Action を追加・更新するとき |
 | [kotlin-quality-checks.md](kotlin-quality-checks.md) | ktlint と Kover の手元での実行、違反の直し方、カバレッジのレポートの場所。ArchUnit の構造の規則の一覧、違反の直し方、規則の足し方 | Kotlin のコードを書く・直すとき、`./gradlew build` が ktlint か `ArchitectureTests` で失敗したとき、構造の規則を足すとき |
 | [postgresql-testcontainers.md](postgresql-testcontainers.md) | PostgreSQL を使うテストの動かし方と、Docker が動いていないときのエラーと対処 | DB を使うテストを書く・動かすとき、テストが Docker のエラーで失敗したとき |
-| [terraform-github.md](terraform-github.md) | GitHub の設定を Terraform で変える手順、差分の確かめ方、state をなくしたときの直し方 | リポジトリの設定、`main` の保護、Environment、使ってよい Action を変えるとき |
-| [new-repository.md](new-repository.md) | 別のリポジトリに同じ構成を作る手順。Terraform のほかに人間が行う作業、鍵と変数の一覧、書き換える値 | この自動化を別のリポジトリに広げるとき、必要な鍵や設定をすべて知りたいとき |
+| [new-repository.md](new-repository.md) | 別のリポジトリに同じ構成を作る手順。GitHub の設定をまとめて作る・調べるスクリプト、人間が行う作業、鍵と変数の一覧、書き換える値 | この自動化を別のリポジトリに広げるとき、必要な鍵や設定をすべて知りたいとき、GitHub の設定が変わっていないかを調べるとき |
 
 ## 書く基準
 

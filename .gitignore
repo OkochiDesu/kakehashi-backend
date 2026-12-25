@@ -27,9 +27,3 @@ local.properties
 
 # Claude Code の個人設定（チーム共通設定は .claude/settings.json 側）
 .claude/settings.local.json
-
-# Terraform（state は手元に置く。理由は docs/adr/infra-0027-terraform-github.md）
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfplan

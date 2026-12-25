@@ -36,7 +36,7 @@ flowchart TD
 
 ## 準備
 
-リポジトリの持ち主が、1回だけ行います。2 の Environment と 3 の保護は、今は [Terraform](../notes/terraform-github.md) で管理しているので、変えるときは画面ではなくファイルを直します。
+リポジトリの持ち主が、1回だけ行います。
 
 ### 1. マージ専用の GitHub App を作る
 

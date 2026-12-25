@@ -1,6 +1,6 @@
 # .github/scripts/
 
-ワークフローが呼び出すシェルスクリプト。ワークフローには順番、権限、シークレットを書き、処理の中身はここに書きます。
+ワークフローが呼び出すシェルスクリプト（`setup-repository/` だけは、人間が手元で実行します）。ワークフローには順番、権限、シークレットを書き、処理の中身はここに書きます。
 
 ## 名前の付け方
 
@@ -192,7 +192,16 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | --- | --- |
 | [build-map.sh](project-map/build-map.sh) | リポジトリのファイルから、構成の地図の HTML を作る |
 | [collect.jq](project-map/collect.jq) | 上のスクリプトが使う。ファイルの中身から、地図の点と矢印を取り出す |
-| [test-project-map.sh](project-map/tests/test-project-map.sh) | 地図を作れることと、`docs/map/extra.json` が実際のファイルと食い違わないことを試す。`.github/scripts/`、`.github/actions/`、`.claude/hooks/`、`.claude/scripts/` にどこからも呼ばれていない部品があるときと、`docs/map/extra.json` の `routes` のどこにも出ていないワークフローがあるときは、失敗する |
+| [test-project-map.sh](project-map/tests/test-project-map.sh) | 地図を作れることと、`docs/map/extra.json` が実際のファイルと食い違わないことを試す。`.github/scripts/`、`.github/actions/`、`.claude/hooks/`、`.claude/scripts/` にどこからも呼ばれていない部品があるとき（手元で実行する `setup-repository.sh` を除く）と、`docs/map/extra.json` の `routes` のどこにも出ていないワークフローがあるときは、失敗する |
+
+## setup-repository/
+
+ワークフローからは呼びません。リポジトリの管理者が手元で実行します。使い方は[別のリポジトリに同じ構成を作る手順](../../docs/notes/new-repository.md#3-スクリプトで設定を作る)にあります。
+
+| ファイル | 内容 |
+| --- | --- |
+| [setup-repository.sh](setup-repository/setup-repository.sh) | GitHub の設定を、決めた内容と比べる。`--apply` を付けると、違うものを直す。足りないシークレットと変数も表示する |
+| [test-setup-repository.sh](setup-repository/tests/test-setup-repository.sh) | 比べるだけのときは何も変えないことと、足りない設定だけを作ることを試す |
 
 ## ここに出さない処理
 

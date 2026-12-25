@@ -1,10 +1,10 @@
 # 別のリポジトリに同じ構成を作る手順
 
-- 最後に確認した日: 2026-12-23
+- 最後に確認した日: 2026-12-25
 
-このリポジトリの自動化（Issue からの実装、AI レビュー、自動マージなど）を、別のリポジトリでも使うときに必要な作業の一覧です。**ファイルのコピーと Terraform だけでは動きません。** 鍵の登録など、人間が行う作業が残ります。
+このリポジトリの自動化（Issue からの実装、AI レビュー、自動マージなど）を、別のリポジトリでも使うときに必要な作業の一覧です。**ファイルのコピーとスクリプトだけでは動きません。** 鍵の登録など、人間が行う作業が残ります。
 
-手順は、このリポジトリの設定とファイルから書き出したものです。別のリポジトリで通して試したことはありません（未確認）。
+手順は、このリポジトリの設定とファイルから書き出したものです。別のリポジトリで通して試したことも、スクリプトで実際に設定を書き込んだこともありません（未確認）。
 
 ## 全体の順番
 
@@ -12,12 +12,11 @@
 | --- | --- | --- |
 | 1 | リポジトリを作り、ファイルをコピーして、固有の値を書き換える | 手作業 |
 | 2 | GitHub App を用意する | GitHub の画面 |
-| 3 | リポジトリの設定を作る | Terraform |
-| 4 | Terraform で作れない設定をする | GitHub の画面 |
-| 5 | 鍵と変数を登録する | GitHub の画面か `gh` |
-| 6 | 動きを確かめてから、自動マージを始める | Issue と PR |
+| 3 | リポジトリの設定を作る | スクリプト |
+| 4 | 鍵と変数を登録する | GitHub の画面か `gh` |
+| 5 | 動きを確かめてから、自動マージを始める | Issue と PR |
 
-3 を 5 より先に行うのは、鍵の置き場所（Environment）を Terraform が作るためです。
+3 を 4 より先に行うのは、鍵の置き場所（Environment）をスクリプトが作るためです。
 
 始める前に、次を確かめます。
 
@@ -31,7 +30,6 @@
 | コピーするもの | 内容 |
 | --- | --- |
 | `.github/`、`.claude/`、`.githooks/`、`CLAUDE.md` | 自動化の本体と、AI へのルール |
-| `infra/github/` | GitHub の設定。`terraform.tfstate` はコピーしない |
 | `docs/` | ルール、手順、設計判断。`docs/TODO.md` は作り直す |
 | `.devcontainer/`、`mise.toml` | 開発環境 |
 
@@ -47,21 +45,20 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 
 | 値 | 主な場所 |
 | --- | --- |
-| 持ち主とリポジトリの名前、公開先の URL | `infra/github/`、`.claude/scripts/gh-ai.sh`、`README.md`、`docs/` |
+| 持ち主とリポジトリの名前、公開先の URL | `.claude/scripts/gh-ai.sh`、`README.md`、`docs/` |
 | App `kakehashi-ai` の Client ID | `ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml`、`.claude/scripts/gh-ai.sh` |
 | App `kakehashi-reviewer` の Client ID | `ai-review.yml` |
-| App `kakehashi-merger` の App ID | `infra/github/rulesets.tf` |
 | bot の名前 `kakehashi-ai`、`kakehashi-reviewer` | ワークフロー、スクリプト、`.claude/`。App の名前を変えるときだけ |
 | commit の作成者の名前とメールアドレス | `.claude/settings.json`。App の名前を変えるときだけ |
 | Langfuse の接続先 | `record-metrics.yml` の `LANGFUSE_BASE_URL`。地域が日本のままなら変えない |
 
-`kakehashi-merger` の Client ID だけは、ファイルではなく変数に登録します（5）。
+`kakehashi-merger` の Client ID だけは、ファイルではなく変数に登録します（4）。
 
 ### Kotlin 以外のリポジトリで変えるもの
 
 - `ci.yml` のビルドの手順、`setup-toolchain`、`gradle-cache.yml`
 - `.github/scripts/pr-impact/files-to-review.jq` の、テストの場所と拡張子（`src/test/` の `.kt`）
-- CodeQL の言語（4）と、`dependabot.yml` のパッケージの種類
+- `dependabot.yml` のパッケージの種類
 - AI レビューの精度テストの問題（`review-accuracy/cases/`）。このリポジトリの過去の PR なので、新しく作るまで精度テストは使わない
 
 ## 2. GitHub App を用意する
@@ -75,39 +72,40 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 - **同じ持ち主のリポジトリ**: 今の App をそのまま使えます。App の「Install App」の設定で、リポジトリを足します。鍵は、リポジトリごとに新しく作ります。漏れたときに、その鍵だけを無効にするためです。
 - **別の持ち主や Organization**: App を新しく作ります。作り方は [Claude 用の GitHub App](github-app.md#作り方) と同じです。
 
-## 3. Terraform で設定を作る
+## 3. スクリプトで設定を作る
 
-使い方は [GitHub の設定を Terraform で変える](terraform-github.md) にあります。新しいリポジトリでは、次の点だけが違います。
+[setup-repository.sh](../../.github/scripts/setup-repository/setup-repository.sh) が、次の設定をまとめて作ります。決めた内容と理由は、スクリプトの中に書いてあります。
 
-1. `versions.tf` の `owner` と `repository`、`repository.tf` の `homepage_url`、`rulesets.tf` の `merger_app_id` を書き換える
-2. `imports.tf` は、`github_repository.this` の取り込みだけを残し、ほかを消す。ほかの設定はまだなく、番号も違うため
-3. `terraform plan` で、消すもの（destroy）が0件なのを確かめ、`terraform apply` する
-4. 作った設定を取り込み直せるように、`imports.tf` に、新しい番号で書き足す
+| 種類 | 内容 |
+| --- | --- |
+| リポジトリ | 機能、マージの方法、Issue と PR を作れる人、Pages |
+| 脆弱性の検査と通知 | Dependabot、秘密の文字列の検査、非公開の報告、CodeQL |
+| GitHub Actions | 使ってよい Action、標準のトークンの権限、外部の人の PR の承認 |
+| Environment | 6つの Environment。`main` のワークフローからだけ使える |
+| `main` の保護 | 「人間の承認」と「main の保護」 |
+
+1. 管理者のアカウントで `gh` にログインし、**新しいリポジトリのフォルダ**で実行する。使ってよい Action の一覧を、そのフォルダのワークフローから作るため
+2. 違いを調べる。`--apply` を付けなければ、何も変えない
 
    ```bash
-   R=<持ち主>/<リポジトリ>
-   gh api "repos/$R/rulesets" --jq '.[] | "\(.name) \(.id)"'
-   for e in ai-implement ai-publish ai-review auto-merge github-pages langfuse; do
-     echo "$e $(gh api "repos/$R/environments/$e/deployment-branch-policies" --jq '.branch_policies[].id')"
-   done
+   export MERGER_APP_ID=<kakehashi-merger の App ID（数字）>
+   bash .github/scripts/setup-repository/setup-repository.sh <持ち主>/<リポジトリ>
    ```
 
-## 4. Terraform で作れない設定をする
+3. 表示された違いを直してよければ、`--apply` を付けて実行する
 
-Terraform の GitHub provider 6.13 が対応していないので、画面で設定します。
+   ```bash
+   bash .github/scripts/setup-repository/setup-repository.sh <持ち主>/<リポジトリ> --apply
+   ```
 
-| 設定 | 画面の場所 | 選ぶもの | 確かめるコマンド（`gh api` の後ろ）と、期待する値 |
-| --- | --- | --- | --- |
-| CodeQL | Settings > Advanced Security | CodeQL analysis を Default にする | `repos/$R/code-scanning/default-setup --jq .state` が `configured` |
-| 脆弱性の非公開の報告 | Settings > Advanced Security | Private vulnerability reporting を有効にする | `repos/$R/private-vulnerability-reporting --jq .enabled` が `true` |
-| fork の PR の実行の承認 | Settings > Actions > General | すべての外部の人に承認を求める | `repos/$R/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` が `all_external_contributors` |
-| Issue と PR を作れる人 | Settings > General > Features | Collaborators only | [Issue と PR を作れる人の制限](repository-access.md#設定を確かめる) |
-
-「人間の承認」と「main の保護」には、Copilot が作った PR に承認を1人多く求める設定もあります。Terraform では指定できませんが、GitHub の既定で有効になります。
+- 鍵はまだ登録していないので、「登録が必要なシークレットか変数があります」と出て、終了コードは 1 になります。
+- 「失敗」と出た設定があれば、上に出た GitHub のエラーを直し、もう一度実行します。同じ設定は書き込まないので、何度実行してもかまいません。
+- CodeQL は、反映に数分かかります。直後に調べると「違う」と出ることがあります。
+- 「人間の承認」と「main の保護」には、Copilot が作った PR に承認を1人多く求める設定もあります。スクリプトでは指定していません。
 
 ラベルは、`main` に push すると `sync-labels.yml` が作るので、何もしません。評価の記録を残す `metrics` ブランチも、最初の記録のときに自動でできます。
 
-## 5. 鍵と変数を登録する
+## 4. 鍵と変数を登録する
 
 値はどこからもコピーできないので、発行し直します。**鍵の値は、ファイル、Issue、チャットに書きません。**
 
@@ -132,14 +130,18 @@ Terraform の GitHub provider 6.13 が対応していないので、画面で設
 | --- | --- | --- |
 | `TRANSCRIPT_CERTIFICATE` | `TRANSCRIPT_PRIVATE_KEY` と同じコマンドで登録される | 動く。やり取りの文章が残らない |
 | `CLAUDE_MAX_PARALLEL` | 同時に動かす Claude の数 | 動く。1件ずつになる |
-| `AUTO_MERGE` | `on` | 動く。自動マージをしない。**6 の確認が終わるまで登録しない** |
+| `AUTO_MERGE` | `on` | 動く。自動マージをしない。**5 の確認が終わるまで登録しない** |
+
+### 足りないものを確かめる
+
+3 の「違いを調べる」のコマンドをもう一度実行します。最後に「設定も鍵も、すべてそろっています」と出れば、終わりです。確かめるのは名前があることだけで、値が正しいかは 5 で確かめます。
 
 ### 手元の環境
 
 - `kakehashi-ai` の鍵を devcontainer に置く（[置き方](github-app.md#秘密鍵の置き場所)）
 - `gh auth login` で、管理者のアカウントにログインする
 
-## 6. 動きを確かめる
+## 5. 動きを確かめる
 
 次の順に確かめます。前のものが動かないと、後のものも動きません。
 
