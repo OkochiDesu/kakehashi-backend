@@ -143,6 +143,10 @@ collect 3 true; check "成果物が一部だけ消えても、送る使用量は
 jq '.human_findings = 9' "$work/out/7.json" > "$work/7" && mv "$work/7" "$work/out/7.json"; rm "$work/out/8.json"
 save; mv "$work/51-gone" "$work/51.zip"
 check "数え直しても、前の使用量とほかの PR を残す" "9 1.75 2 local" "$(saved 7 .human_findings) $(saved 7 .cost_usd) $(git -C "$work/origin.git" rev-list --count metrics) $(saved 8 .made_by | tr -d '"')"
+cp "$work/prs.json" "$work/prs-original.json"
+jq 'map(.timelineItems.nodes = [{label: {name: "PR_確認待ち"}}])' "$work/prs-original.json" > "$work/prs.json"
+collect 3 true; check "ラベルの付け方が変わっても、確認が要るかどうかの判定は、最初に記録した値を残す" "false null" "$(value .judged_human_review_needed) $(jq .judged_human_review_needed "$work/out/8.json")"
+mv "$work/prs-original.json" "$work/prs.json"
 check "作業フォルダと main には触らない" "/1" "$(git status --short)/$(git -C "$work/origin.git" rev-list --count main)"
 touch "$work/out/x.json"; save; check "番号ではないファイルがあれば止める" 1 "$?"
 

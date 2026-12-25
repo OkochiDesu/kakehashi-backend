@@ -34,6 +34,7 @@ cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
   "pr list"*) cat "$WORK/prs.json" ;;
+  *"check_name=human-tasks"*) echo "${HUMAN_TASKS:-success}" ;;
   *"/check-runs"*) [ -n "${FAIL_READ:-}" ] && exit 1; jq -r "${@: -1}" "$WORK/checks.json" ;;
   "api --paginate repos/o/r/pulls/7/reviews"*) cat "$WORK/reviews.json" ;;
   "api repos/o/r/pulls/7") jq --argjson commits "$COMMITS" --arg body "${BODY-## 別の Claude によるレビュー}" '.[0] | {user: {login: (.author.login | sub("^app/(?<n>.*)$"; "\(.n)[bot]"))}, head: {ref: .headRefName, sha: .headRefOid}, body: $body, commits: $commits}' "$WORK/prs.json" ;;
@@ -147,6 +148,9 @@ small PR_確認不要; chosen "もう付いていても、マージのジョブ�
 small PR_確認待ち; chosen "人間が見る必要がなくなったら、付け替える" "--remove-label PR_確認待ち --add-label PR_確認不要" true
 CHANGED=mise.toml; small PR_確認不要; chosen "人間が見る必要ができたら、付け替え、マージのジョブを動かさない" "--remove-label PR_確認不要 --add-label PR_確認待ち" false
 CHANGED=docs/a.md; small PR_確認不要; checks failure; chosen "CI が失敗したら、確認不要も外す" "--remove-label PR_確認不要" false
+small PR_確認不要; thread false kakehashi-reviewer:Bot kakehashi-ai:Bot; chosen "解決していない会話があれば、人間が見る PR に変える" "--remove-label PR_確認不要 --add-label PR_確認待ち" false
+small PR_確認待ち; thread true kakehashi-reviewer:Bot kakehashi-ai:Bot; chosen "会話をすべて解決したら、確認不要に戻す" "--remove-label PR_確認待ち --add-label PR_確認不要" true
+small; HUMAN_TASKS=failure chosen "マージ前に人間がする作業が残っていれば、人間が見る PR にする" "--add-label PR_確認待ち" false
 small; FAIL_JUDGE=1 chosen "判定を読み取れなければ、人間が見る PR にして失敗する" "--add-label PR_確認待ち" false 1
 small; FAIL_EDIT=1 chosen "ラベルを付けられなければ、マージのジョブを動かさずに失敗する" "" false 1
 unset CHANGED

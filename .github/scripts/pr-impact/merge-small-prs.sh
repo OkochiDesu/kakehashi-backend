@@ -15,7 +15,6 @@
 #     3. PR ごとに、ラベルを信じずに条件を調べ直す
 #          - 確認不要の条件                                  … check-review-needed.sh
 #          - 今の版で、CI（check）と、人間の作業の検査（human-tasks）が成功している
-#          - 解決していない会話がない
 #     4. 調べた版のままなら、マージ専用の App でマージし、取り消し方をコメントする。
 #        失敗が返ったときは、マージされていないと確かめられたときだけ、目印のラベルを外す
 #   結果: PR ごとに、マージしたか、しない理由を表示する。GitHub からの読み取りか、マージに失敗したら、終了コード 1
@@ -57,7 +56,7 @@ list_reverted() {
 
 # マージしない理由を1つ返す。してよければ何も返さない。読み取りに失敗したら、終了コード 1
 blocked_reason() { # blocked_reason <PR の番号> <版>
-  local reason name conclusion open
+  local reason name conclusion
   reason=$(bash "$here/check-review-needed.sh" "$1" "$2") || return 1
   [ -z "$reason" ] || { echo "$reason"; return 0; }
   # main の保護も同じ検査を必須にしているが、保護の設定を間違えたときにもマージしないように、ここでも確かめる
@@ -66,14 +65,6 @@ blocked_reason() { # blocked_reason <PR の番号> <版>
       --jq '.check_runs | sort_by(.started_at) | last | .conclusion // "なし"') || return 1
     [ "$conclusion" = success ] || { echo "検査「${name}」が成功していない（${conclusion}）"; return 0; }
   done
-  # shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数
-  open=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F number="$1" -f query='
-    query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
-      repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-        reviewThreads(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { isResolved } }
-      } }
-    }' | jq -s '[.[].data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not)] | length') || return 1
-  [ "$open" = 0 ] || echo "解決していない会話がある（${open}件）。人間が「Resolve conversation」を押すと、次の実行でマージする"
 }
 
 prs=$(gh pr list --state open --base main --limit 100 --json number,headRefOid,isDraft,isCrossRepository,labels \

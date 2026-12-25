@@ -86,7 +86,7 @@ reviews() { # reviews <版:指摘の数...> : 前から順に送ったもの
 comment() { # comment <ファイル> <書いた人> <種類> <本文>
   jq -n --arg login "$2" --arg type "$3" --arg body "$4" '[{user: {login: $login, type: $type}, body: $body}]' > "$work/$1.json"
 }
-reset() { pr; files modified:docs/TODO.md; reviews new:0; echo '[]' > "$work/comments.json"; echo '[]' > "$work/threads.json"; }
+reset() { echo '{"check": "success", "human-tasks": "success"}' > "$work/checks.json"; echo '[{"isResolved": true}]' > "$work/conversations.json"; pr; files modified:docs/TODO.md; reviews new:0; echo '[]' > "$work/comments.json"; echo '[]' > "$work/threads.json"; }
 judged() { # judged <説明> <期待: 確認不要か要確認> : 理由がなければ「確認不要」
   local reason
   reason=$(bash "$scripts/check-review-needed.sh" 7 new 2> /dev/null) || reason=読み取れない
@@ -110,6 +110,9 @@ reset; jq -n '[{user: {login: "o", type: "User"}, state: "CHANGES_REQUESTED", bo
 judged "変更を求めるレビューは、本文がなくても要確認" 要確認
 reset; comment comments o User "Claude Code からの返信です。直しました"; judged "人間のアカウントで投稿した Claude の返信は、人間のコメントに数えない" 確認不要
 reset; comment comments kakehashi-ai[bot] Bot "対応しました"; judged "bot のコメントは、人間のコメントに数えない" 確認不要
+reset; echo '[{"isResolved": true}, {"isResolved": false}]' > "$work/conversations.json"; judged "解決していない会話があれば要確認" 要確認
+reset; echo '{"human-tasks": "failure"}' > "$work/checks.json"; judged "マージ前に人間がする作業が残っていれば要確認" 要確認
+reset; echo '{}' > "$work/checks.json"; judged "人間の作業の検査が終わっていないだけなら、要確認にしない" 確認不要
 
 echo "--- 影響レベルのラベル"
 impact() { # impact <説明> <期待するラベルの操作> [期待する終了コード]
