@@ -39,6 +39,7 @@
 
 ## 影響
 
+- `.github/workflows/README.md` から移した9つの章（ci、dependency-cache、human-tasks、report-failures、codeql-issues、pr-ready、sync-labels、project-map、toolchain-check）は、影響レベルが大から小に変わります。GitHub Actions の Claude が変えられるようになり、自動マージの対象にもなります。
 - 前の場所への、外からのリンクは切れます。リポジトリの中のリンクは直しました。
 - `.github/` の中でも、文書と、動きを変えるファイルで影響レベルが違います。
 

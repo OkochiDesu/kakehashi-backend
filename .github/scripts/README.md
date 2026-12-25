@@ -95,7 +95,7 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 
 | ファイル | 内容 |
 | --- | --- |
-| [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` の目次への載せ忘れを調べる |
+| [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` と `.github/docs/` の目次への載せ忘れを調べる |
 | [test-ci.sh](ci/tests/test-ci.sh) | 上のスクリプトを試す |
 
 ## human-tasks/
