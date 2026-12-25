@@ -20,11 +20,13 @@
 #            レビューの本文の「差分にない行への指摘」は、返信済みを示す HTML コメント（<!-- ai-fix:review-<番号> -->）があるもの。
 #            Claude の返信は、kakehashi-ai の投稿か、持ち主のアカウントで「Claude Code からの返信です。」から始まる投稿
 #     3. 満たせば、人間の確認が要るかを判定し、どちらかのラベルを付ける。満たさなければ両方外す … pr-impact/check-review-needed.sh
-#     4. 「PR_確認不要」の PR が1つでもあれば、ステップの出力 found を true にする。マージするジョブを動かすかを決めるため
+#     4. 「PR_AI対応不可」が付いた PR のうち、CI が成功し、AI レビューの指摘にすべて返信が付いたものから外す。
+#        このラベルは ai-fix.yml が、CI の失敗か指摘を AI が直さないときに付ける。両方の条件を見て外すのは、ここだけにする
+#     5. 「PR_確認不要」の PR が1つでもあれば、ステップの出力 found を true にする。マージするジョブを動かすかを決めるため
 #   結果: PR ごとに、付けた、外した、そのままのどれかと、満たさない理由を表示する。GitHub からの読み取りか書き込みに失敗したら、終了コード 1。読み取れなかった PR のラベルは変えない。判定だけを読み取れなければ、「PR_確認待ち」にする
 #
 # 使い方: bash .github/scripts/pr-ready/update-pr-ready.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、READY_LABEL（人間が見る）、SKIP_LABEL（人間が見なくてよい）、GITHUB_OUTPUT、REVIEWER（レビュー役の bot の名前）、
+# 使う環境変数: GH_TOKEN、GH_REPO、READY_LABEL（人間が見る）、SKIP_LABEL（人間が見なくてよい）、STUCK_LABEL（AI が直さない）、GITHUB_OUTPUT、REVIEWER（レビュー役の bot の名前）、
 #               MAX_REVIEWS（自動レビューの上限）、MANUAL_MARKER（手動の実行のレビューの本文の最後にある HTML コメント）
 #
 # 前提
@@ -37,31 +39,19 @@ owner="${GH_REPO%/*}"
 found=false
 failed=0
 
-# 満たさない理由を1つ返す。満たすときは何も返さない。GitHub からの読み取りに失敗したら、終了コード 1
-# コマンド置換の中では set -e が効かないので、読み取りのたびに失敗を確かめる
-not_ready_reason() { # not_ready_reason <PR の JSON>
-  local pr="$1" number sha check reviews threads
-  number=$(jq -r .number <<< "$pr")
-  sha=$(jq -r .headRefOid <<< "$pr")
-  [ "$(jq -r .isDraft <<< "$pr")" = false ] || { echo "下書き"; return 0; }
-  # 競合しているとマージできないので、AI か人間が解消するまで待つ
-  [ "$(jq -r '.mergeable // ""' <<< "$pr")" != CONFLICTING ] || { echo "main と競合している"; return 0; }
-
-  # 同じ版で CI をやり直したときは、最後に始まった実行の結果を使う
-  check=$(gh api "repos/${GH_REPO}/commits/${sha}/check-runs?check_name=check&per_page=100" \
+# 次の2つは、残っているものを1つ返し、なければ何も返さない
+ci_problem() { # ci_problem <版> : 同じ版で CI をやり直したときは、最後に始まった実行の結果を使う
+  local check
+  check=$(gh api "repos/${GH_REPO}/commits/${1}/check-runs?check_name=check&per_page=100" \
     --jq '.check_runs | sort_by(.started_at) | last | .conclusion // "なし"') || return 1
-  [ "$check" = success ] || { echo "CI が成功していない（${check}）"; return 0; }
-
-  reviews=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/reviews?per_page=100" \
-    | jq -s --arg reviewer "$REVIEWER" '[add[] | select(.user.login == $reviewer)]') || return 1
-  # Dependabot の PR は、ai-review の select-pr.sh がレビューしないので、AI レビューを待たない
-  if [[ "$(jq -r '.author.login // ""' <<< "$pr")" != *dependabot* ]] \
-    && [ "$(jq --arg sha "$sha" 'any(.[]; .commit_id == $sha)' <<< "$reviews")" != true ]; then
-    local count
-    count=$(jq --arg marker "$MANUAL_MARKER" '[.[] | select(.body // "" | endswith($marker) | not)] | length' <<< "$reviews")
-    [ "$count" -ge "$MAX_REVIEWS" ] || { echo "AI レビューが終わっていない"; return 0; }
-  fi
-
+  [ "$check" = success ] || echo "CI が成功していない（${check}）"
+}
+ai_reviews() { # ai_reviews <PR の番号> : AI レビューの一覧
+  gh api --paginate "repos/${GH_REPO}/pulls/${1}/reviews?per_page=100" | jq -s --arg reviewer "$REVIEWER" '[add[] | select(.user.login == $reviewer)]'
+}
+open_findings() { # open_findings <PR の番号> : 返信していない AI レビューの指摘
+  local number="$1" reviews threads
+  reviews=$(ai_reviews "$number") || return 1
   # shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数
   threads=$(gh api graphql --paginate -F owner="$owner" -F name="${GH_REPO#*/}" -F number="$number" -f query='
     query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
@@ -88,6 +78,31 @@ not_ready_reason() { # not_ready_reason <PR の JSON>
     | [$reviews[] | select(.body // "" | contains("### 差分にない行への指摘")) | select((.id | tostring) as $id | $answered | index($id) | not)]
     | length') || return 1
   [ "$open_bodies" = 0 ] || { echo "返信していない AI のレビューの本文の指摘がある（${open_bodies}件）"; return 0; }
+}
+
+# 満たさない理由を1つ返す。満たすときは何も返さない。GitHub からの読み取りに失敗したら、終了コード 1
+# コマンド置換の中では set -e が効かないので、読み取りのたびに失敗を確かめる
+not_ready_reason() { # not_ready_reason <PR の JSON>
+  local pr="$1" number sha problem reviews
+  number=$(jq -r .number <<< "$pr")
+  sha=$(jq -r .headRefOid <<< "$pr")
+  [ "$(jq -r .isDraft <<< "$pr")" = false ] || { echo "下書き"; return 0; }
+  # 競合しているとマージできないので、AI か人間が解消するまで待つ
+  [ "$(jq -r '.mergeable // ""' <<< "$pr")" != CONFLICTING ] || { echo "main と競合している"; return 0; }
+
+  problem=$(ci_problem "$sha") || return 1
+  [ -z "$problem" ] || { echo "$problem"; return 0; }
+
+  reviews=$(ai_reviews "$number") || return 1
+  # Dependabot の PR は、ai-review の select-pr.sh がレビューしないので、AI レビューを待たない
+  if [[ "$(jq -r '.author.login // ""' <<< "$pr")" != *dependabot* ]] \
+    && [ "$(jq --arg sha "$sha" 'any(.[]; .commit_id == $sha)' <<< "$reviews")" != true ]; then
+    local count
+    count=$(jq --arg marker "$MANUAL_MARKER" '[.[] | select(.body // "" | endswith($marker) | not)] | length' <<< "$reviews")
+    [ "$count" -ge "$MAX_REVIEWS" ] || { echo "AI レビューが終わっていない"; return 0; }
+  fi
+
+  open_findings "$number"
 }
 
 has_label() { jq -e --arg label "$2" 'any(.labels[]; .name == $label)' <<< "$1" > /dev/null; } # has_label <PR の JSON> <ラベル>
@@ -119,6 +134,15 @@ while IFS= read -r pr; do
     changed=true
     gh pr edit "$number" --remove-label "$label" || failed=1
   done
+  if has_label "$pr" "$STUCK_LABEL"; then
+    if ! problem=$(ci_problem "$(jq -r .headRefOid <<< "$pr")" && open_findings "$number"); then
+      echo "::error::#${number}: GitHub から読み取れなかったので、${STUCK_LABEL} を変えません"
+      failed=1
+    elif [ -z "$problem" ]; then
+      changed=true
+      gh pr edit "$number" --remove-label "$STUCK_LABEL" || failed=1
+    fi
+  fi
   if [ -n "$want" ] && ! has_label "$pr" "$want"; then
     changed=true
     gh pr edit "$number" --add-label "$want" || { failed=1; continue; }

@@ -36,6 +36,7 @@
 | [infra-0028](infra-0028-language-parts.md) | アプリの言語に関わる部分を少数のファイルに集め、次のリポジトリにはコピーして使う | 承認 |
 | [infra-0029](infra-0029-review-first-version.md) | 自動実装が作った PR も、最初の版から必ず AI レビューを付ける | 承認 |
 | [infra-0030](infra-0030-document-locations.md) | 1つのフォルダだけの説明はそのフォルダに置き、`docs/` には全体に関わる文書だけを置く | 承認 |
+| [infra-0031](infra-0031-ai-working-labels.md) | AI がレビューか修正をしている PR に、専用のラベルを付ける | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 | [impl-0002](impl-0002-archunit.md) | コードの構造の規則を ArchUnit のテストで確かめる | 承認 |
 

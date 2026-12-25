@@ -22,7 +22,7 @@
 #     b. 設定を変える PR か、失敗したのが、コードを直せば治るステップ（fixable_steps）だけでなければ、直さずに理由（ci_notice）を出す
 #     c. この PR で CI の失敗を直した回数が MAX_CI_FIXES に達していれば、直さずに理由（ci_notice）を出す
 #     d. 失敗したステップと、ログの最後の部分を、1件の指摘にする
-#   結果: ステップの出力に go（true か false）、pr、sha、branch と、2のときは notice、b と c のときは ci_notice を書く。
+#   結果: ステップの出力に go（true か false）、pr、sha、branch と、2のときは notice と ai_findings（AI レビューの指摘が残っていれば true）、b と c のときは ci_notice を書く。
 #         指摘は $RUNNER_TEMP/findings/ の findings.json（返信に使う）と issue.md（Claude が読む）に書く。
 #         issue.md には、持ち主がこの PR で頼んだこと（対応済みのものも含む）も書く
 #
@@ -84,7 +84,7 @@ ci_notice() { # ci_notice <理由>
     echo "ci_notice<<NOTICE_END"
     echo "$1"
     echo
-    echo "失敗した CI: [実行ログ]($ci_url)（版 \`$(cut -c1-7 <<< "$CI_HEAD_SHA")\`）。人間が直して CI が成功すると、ラベル「${CI_LABEL}」は自動で外れます。"
+    echo "失敗した CI: [実行ログ]($ci_url)（版 \`$(cut -c1-7 <<< "$CI_HEAD_SHA")\`）。人間が直して CI が成功すると、返信していない AI レビューの指摘がなければ、ラベル「${CI_LABEL}」は自動で外れます。"
     echo "NOTICE_END"
   } >> "$GITHUB_OUTPUT"
   exit 0
@@ -179,6 +179,7 @@ if [ -n "$unsupported" ]; then
   {
     echo "go=false"
     echo "pr=$number"
+    echo "ai_findings=$(jq 'any(.[]; .talk[0].role == "AI レビュー")' "$out/findings.json")"
     echo "notice<<NOTICE_END"
     echo "$unsupported"
     echo

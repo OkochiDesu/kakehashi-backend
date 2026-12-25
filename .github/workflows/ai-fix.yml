@@ -16,11 +16,13 @@
 #     3. Claude を動かす列を決める … scripts/claude-concurrency/choose-concurrency-group.sh
 #     4. 次のジョブに渡す
 #     │ 指摘のファイル、PR の番号と版。直さない PR では、PR に書く理由
-#   [notify-unsupported]  直さない PR に指摘が付いたときだけ、理由を PR のコメントに書く。権限は PR への書き込み。fix と同時に動くことはない
+#   [notify-unsupported]  直さない PR に指摘が付いたときだけ、理由を PR のコメントに書く。権限は PR と Issue への書き込み。fix と同時に動くことはない
 #     1. 前に書いたコメントがあれば書き直し、なければ新しく書く
+#     2. AI レビューの指摘が残っていれば、ラベル「PR_AI対応不可」を付ける
 #   [notify-ci]  CI の失敗を直さないとき（コードのせいではない失敗、上限に達した）だけ動く。権限は PR と Issue への書き込み。fix と同時に動くことはない
 #     1. 理由を PR のコメントに書く。前に書いたコメントがあれば書き直す
 #     2. ラベル「PR_AI対応不可」を付ける
+#   [mark-working]  Claude が直す PR に、ラベル「PR_AI修正中」を付ける。fix と同時に動く。権限は PR と Issue への書き込み
 #   [fix]      Claude が直す。権限は読み取りだけ
 #     1. PR の版と、指摘のファイルを受け取る
 #     2. 文章の書き方の規約を、tech-writing スキルから読み込む
@@ -40,24 +42,26 @@
 #   [notify-failure]  上のどれかが失敗したときだけ、PR に知らせる。権限は PR と Issue への書き込み
 #     CI の失敗を直していたときは、やり直し方を変えて案内し、ラベル「PR_AI対応不可」も付ける
 #
-#   [clear-ci-label]  select とは別に、CI が成功したときだけ動く。権限は PR と Issue への書き込み
-#     1. CI が成功した PR から、ラベル「PR_AI対応不可」を外す
+#   [unmark-working]  mark-working が付けたラベルを外す。上のどれかが失敗しても、止められても動く。
+#                     同じ PR で、同じラベルを付けるほかの作業が動いていれば残す … scripts/pr-ready/clear-working-labels.sh
 #
 # 前提
 #   - 直すのは、kakehashi-ai[bot] が作った PR だけ。Claude に変えさせないファイル（.github/workflows/ など。一覧は scripts/config-files/filter-config-files.sh）を変える PR は対象にしない
 #   - AI の指摘に自動で対応し続けることはない。自動のレビューが、1つの PR で2回までのため（ai-review.yml の MAX_REVIEWS）
 #   - CI の失敗を直すのは、1つの PR で2回まで（MAX_CI_FIXES）。コードを直せば治るステップの一覧は select-findings.sh の fixable_steps
-#   - ラベル「PR_AI対応不可」（CI_LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
+#   - ラベル「PR_AI対応不可」（CI_LABEL）と「PR_AI修正中」（FIXING_LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
 #   - claude-code-action の PR の信用の確認（restrict_untrusted_prs）は止め、select の確認だけで動かす（docs/adr/infra-0014-claude-trust-ai-prs.md）
 #   - Claude が同時に動く数は、ai-implement.yml と同じ変数 CLAUDE_MAX_PARALLEL で変える。指摘への対応どうしは、変数によらず1件ずつ動く
 #   - やり取りの文章は、リポジトリの変数 TRANSCRIPT_CERTIFICATE（暗号化する証明書）が未設定なら残さない（docs/notes/github-actions.md）
 
 name: PR - AI fix
+# 最後の（）は、どの PR の実行かを clear-working-labels.sh が見分けるために使う
+run-name: PR - AI fix（${{ github.event.workflow_run.head_branch || format('#{0}', github.event.issue.number || inputs.pr_number) }}）
 
 on:
   workflow_run:
-    # CI は、失敗したら直し、成功したらラベルを外すために使う
+    # CI は、失敗したら直すために使う
     workflows: [PR - Review submitted (trigger only), CI]
     types: [completed]
   # PR の会話欄のコメント。このイベントは main の版で動くので、review-submitted.yml のように中継しない
@@ -75,8 +79,10 @@ on:
 permissions: {}
 
 env:
-  # CI の失敗を AI が直さないときに、PR に付けるラベル
+  # CI の失敗か AI レビューの指摘を、AI が直さないときに、PR に付けるラベル
   CI_LABEL: PR_AI対応不可
+  # AI が直している間だけ、PR に付けるラベル
+  FIXING_LABEL: PR_AI修正中
 
 # 同じ指摘に二重に対応しないように、集めるところから返信までを、1つずつ順番に動かす。
 # きっかけの情報からは PR の番号が分からないことがあり、PR ごとに分けると自動と手動の実行が重なるので、全体で1つの列にする
@@ -120,6 +126,7 @@ jobs:
       sha: ${{ steps.select.outputs.sha }}
       branch: ${{ steps.select.outputs.branch }}
       notice: ${{ steps.select.outputs.notice }}
+      ai_findings: ${{ steps.select.outputs.ai_findings }}
       ci_notice: ${{ steps.select.outputs.ci_notice }}
       lane: ${{ steps.lane.outputs.lane }}
     steps:
@@ -170,6 +177,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      issues: write
       pull-requests: write
     steps:
       - name: 自動では直さない理由を、PR のコメントに書く
@@ -180,6 +188,15 @@ jobs:
           # workflow_run で動くので、PR の番号を渡す
           number: ${{ needs.select.outputs.pr }}
           message: ${{ needs.select.outputs.notice }}
+
+      # 人間のコメントだけのときは付けない。AI の指摘が残っていなければ、人間が確認してよい PR のため
+      - name: AI の指摘が残っていれば、ラベルを付ける
+        if: needs.select.outputs.ai_findings == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.select.outputs.pr }}
+        run: gh pr edit "$PR_NUMBER" --add-label "$CI_LABEL"
 
   # CI の失敗を直さないときは、何も書かないと、人間には AI が直すのを待てばよいのかが分からない。
   # ラベルも付け、PR の一覧から、人間が対応する PR を探せるようにする
@@ -207,30 +224,22 @@ jobs:
           PR_NUMBER: ${{ needs.select.outputs.pr }}
         run: gh pr edit "$PR_NUMBER" --add-label "$CI_LABEL"
 
-  # 人間が直して CI が成功したら、notify-ci が付けたラベルは要らない
-  clear-ci-label:
-    if: >-
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.name == 'CI' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+  # 人間が Actions の画面を開かなくても、AI が直していることが PR の一覧で分かるようにする
+  mark-working:
+    needs: select
+    if: needs.select.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       issues: write
       pull-requests: write
     steps:
-      - name: CI が成功した PR から、ラベルを外す
+      - name: 作業中のラベルを付ける
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: |
-          # fork にも同じ名前のブランチを作れるので、このリポジトリのものだけを選ぶ
-          number=$(gh pr list --head "$HEAD_BRANCH" --state open --json number,isCrossRepository,labels \
-            | jq -r --arg label "$CI_LABEL" 'map(select((.isCrossRepository | not) and any(.labels[]; .name == $label)))[0].number // empty')
-          if [ -n "$number" ]; then gh pr edit "$number" --remove-label "$CI_LABEL"; fi
+          PR_NUMBER: ${{ needs.select.outputs.pr }}
+        run: gh pr edit "$PR_NUMBER" --add-label "$FIXING_LABEL"
 
   # Claude はこのジョブのトークンを読めるため、読み取り権限だけにする
   fix:
@@ -678,3 +687,28 @@ jobs:
           else
             gh pr comment "$PR_NUMBER" --body "指摘への自動の対応に失敗しました。やり直すときは、Actions の「PR - AI fix」の「Run workflow」で PR の番号を指定するか、手元の Claude Code に頼んでください。実行ログ: $run_url"
           fi
+
+  # 失敗しても、途中で止められても外す。外せずに残ったラベルは、pr-ready.yml が外す
+  unmark-working:
+    needs: [select, mark-working, fix, publish]
+    if: always() && needs.select.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # 同じ PR の、ほかの AI の作業が動いているかを読む
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: 作業中のラベルを外す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash .github/scripts/pr-ready/clear-working-labels.sh

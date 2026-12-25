@@ -15,6 +15,7 @@
 #     2. イベントの中身を確かめ、列を決める … scripts/claude-concurrency/choose-concurrency-group.sh
 #        PR が閉じたか、イベントの版より進んでいれば、後のジョブを動かさずに終える
 #     │ PR の番号、版、ブランチ、取り込む main の版、列
+#   [mark-working]  PR に、ラベル「PR_AI修正中」を付ける。resolve と同時に動く。権限は PR と Issue への書き込み
 #   [resolve]  Claude が競合を解消する。権限は読み取りだけ
 #     1. PR の版を取得する
 #     2. main を取り込み、競合したファイルを調べる
@@ -31,6 +32,9 @@
 #     2. main を取得し、ファイルを受け取る
 #     3. main を取り込むコミットを push し、PR に知らせる … scripts/ai-resolve-conflict/apply-merge.sh
 #        解消できなかったときは、ラベル「PR_競合あり」を付け、理由を書く
+#     │
+#   [unmark-working]  mark-working が付けたラベルを外す。上のどれかが失敗しても、止められても動く。
+#                     同じ PR で、同じラベルを付けるほかの作業が動いていれば残す … scripts/pr-ready/clear-working-labels.sh
 #
 # 前提
 #   - どの PR を解消させるかは、pr-conflict-scan.yml が決める。ここでは選び直さない。
@@ -46,6 +50,8 @@
 #   - やり取りの文章は、リポジトリの変数 TRANSCRIPT_CERTIFICATE（暗号化する証明書）が未設定なら残さない（docs/notes/github-actions.md）
 
 name: PR - Conflict resolve (AI)
+# 最後の（）は、どの PR の実行かを clear-working-labels.sh が見分けるために使う
+run-name: PR - Conflict resolve (AI)（#${{ github.event.client_payload.pr }}）
 
 on:
   repository_dispatch:
@@ -57,6 +63,8 @@ permissions: {}
 env:
   # 解消できなかったときに、PR に付けるラベル
   LABEL: PR_競合あり
+  # AI が解消している間だけ、PR に付けるラベル。ai-fix.yml と同じ値にする
+  FIXING_LABEL: PR_AI修正中
 
 # 同じ PR を二重に解消しないように、PR ごとに1つずつ順番に動かす。
 # 順番を待つ間に PR か main が進んでいれば、publish が古い版を push せずに止まる
@@ -119,6 +127,23 @@ jobs:
             jq -r '"sha=\(.sha)", "branch=\(.branch)", "main=\(.main)"' <<< "$PAYLOAD"
             echo "lane=$lane"
           } >> "$GITHUB_OUTPUT"
+
+  # 人間が Actions の画面を開かなくても、AI が競合を解消していることが PR の一覧で分かるようにする
+  mark-working:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: 作業中のラベルを付ける
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.prepare.outputs.pr }}
+        run: gh pr edit "$PR_NUMBER" --add-label "$FIXING_LABEL"
 
   # Claude はこのジョブのトークンを読めるため、読み取り権限だけにする
   resolve:
@@ -517,3 +542,28 @@ jobs:
           HEAD_BRANCH: ${{ needs.prepare.outputs.branch }}
           MAIN_SHA: ${{ needs.prepare.outputs.main }}
         run: bash .github/scripts/ai-resolve-conflict/apply-merge.sh
+
+  # 失敗しても、途中で止められても外す。外せずに残ったラベルは、pr-ready.yml が外す
+  unmark-working:
+    needs: [prepare, mark-working, resolve, publish]
+    if: always() && needs.prepare.result == 'success' && needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # 同じ PR の、ほかの AI の作業が動いているかを読む
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: 作業中のラベルを外す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash .github/scripts/pr-ready/clear-working-labels.sh

@@ -114,7 +114,8 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 | ファイル | 内容 |
 | --- | --- |
 | [update-pr-ready.sh](pr-ready/update-pr-ready.sh) | 開いている PR を調べ、CI と AI の作業が終わった PR に、「PR_確認待ち」か「PR_確認不要」を付ける（複数の PR に付く）。条件を満たさなくなった PR からは外す |
-| [test-pr-ready.sh](pr-ready/tests/test-pr-ready.sh) | 上のスクリプトと、`ai-review.yml` との食い違いを試す |
+| [clear-working-labels.sh](pr-ready/clear-working-labels.sh) | AI の作業が終わった PR から「PR_AIレビュー中」と「PR_AI修正中」を外す。AI を動かす3つのワークフローも使う |
+| [test-pr-ready.sh](pr-ready/tests/test-pr-ready.sh) | 上のスクリプトと、ほかのワークフローとの食い違いを試す |
 
 ## pr-impact/
 
