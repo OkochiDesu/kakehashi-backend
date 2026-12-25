@@ -22,7 +22,7 @@ flowchart TD
 | `human_questions` | 人間のコメントのうち、ファイルを変えなかったもの |
 | `ai_findings` | AI レビューが、行かファイルに付けた指摘の数 |
 | `first_ci_passed` | PR を作った後の最初の CI が成功したか。やり直した CI は、1回目の結果を使う |
-| `judged_human_review_needed` | [確認が要るかどうかの判定](pr-impact.md)。一度でも確認不要と判定したら `false`、要確認だけなら `true` |
+| `judged_human_review_needed` | [確認が要るかどうかの判定](pr-impact.md)。一度でも `PR_確認不要` が付くか、自動でマージしたら `false`、`PR_確認待ち` だけなら `true` |
 | `fix_pushes` | 自動修正が push した回数 |
 | `ai_questions` | AI が「確認させてください」と返して止まった回数 |
 | `manual_commits` | 人間のコミットと、自動実装の PR を手元の Claude が直したコミットの数 |
@@ -74,7 +74,7 @@ Claude とのやり取りを、Langfuse でだけ読めます。GitHub には、
 ### 比べるときの注意
 
 - `judged_human_review_needed` が `false` で、`human_findings` が1以上の PR は、確認不要という判定が外れたものです。
-- `judged_human_review_needed` が `false` で、`manual_commits` だけが1以上の PR は、「PR_影響小」が付いた後に手直しのコミットがあるときだけ、判定の外れに数えます。`manual_commits` には付く前の手直しも入るので、順番は PR の画面で確かめます。
+- `judged_human_review_needed` が `false` で、`manual_commits` だけが1以上の PR は、「PR_確認不要」が付いた後に手直しのコミットがあるときだけ、判定の外れに数えます。`manual_commits` には付く前の手直しも入るので、順番は PR の画面で確かめます。
 - `auto` と `local` は分けて比べます。手元の PR は会話の中で直してから作るので、指摘が少なく出るためです。
 - 使用量に、手元の Claude の分は入りません。数えられなかった項目は、0 ではなく空（`null`）にします。
 
@@ -102,3 +102,5 @@ Actions の「PR - Record metrics」の「Run workflow」を使います。
 | 数え方を変えた後に、記録し直す | 直したい日数 | オン |
 
 数え直しても、`metrics` ブランチの使用量は消えません。記録済みの使用量と、残っている成果物を合わせ、同じものは1回だけ数えます。
+
+`judged_human_review_needed` は、最初に記録した値を残します。ラベルの付け方が変わっても、当時の判定を比べられるようにするためです。

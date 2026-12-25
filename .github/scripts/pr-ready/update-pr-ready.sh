@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 開いている PR を調べ、人間がレビューしてよい版にだけ、ラベル「PR_確認待ち」を付ける。
+# 開いている PR を調べ、CI と AI の作業が終わった版に、ラベル「PR_確認待ち」（人間が見る）か「PR_確認不要」（自動マージの対象）のどちらかを付ける。
 #
 # 目的
 #   人間は、CI が成功し、AI レビューと指摘への対応が終わった版だけをレビューしたい。
 #   それを PR ごとに自分で確かめるのは手間で、壊れた版や、AI がまだ直している版を見てしまう。
-#   条件を満たした PR にラベルを付け、PR の一覧から、今レビューしてよい PR を探せるようにする。
+#   ラベルで、今レビューする PR だけを探せるようにする。影響の小さい PR は人間が見ずにマージするので、別のラベルにする。
 #
 # 全体の流れ
 #
@@ -19,11 +19,12 @@
 #          - AI レビューの指摘に、すべて返信が付いている。行への指摘は、解決済みか、最後に Claude の返信があるもの。
 #            レビューの本文の「差分にない行への指摘」は、返信済みを示す HTML コメント（<!-- ai-fix:review-<番号> -->）があるもの。
 #            Claude の返信は、kakehashi-ai の投稿か、持ち主のアカウントで「Claude Code からの返信です。」から始まる投稿
-#     3. 満たせばラベルを付け、満たさなければ外す。どちらも、今の状態と同じなら何もしない
-#   結果: PR ごとに、付けた、外した、そのままのどれかと、満たさない理由を表示する。GitHub からの読み取りか書き込みに失敗したら、終了コード 1。読み取れなかった PR のラベルは変えない
+#     3. 満たせば、人間の確認が要るかを判定し、どちらかのラベルを付ける。満たさなければ両方外す … pr-impact/check-review-needed.sh
+#     4. 「PR_確認不要」の PR が1つでもあれば、ステップの出力 found を true にする。マージするジョブを動かすかを決めるため
+#   結果: PR ごとに、付けた、外した、そのままのどれかと、満たさない理由を表示する。GitHub からの読み取りか書き込みに失敗したら、終了コード 1。読み取れなかった PR のラベルは変えない。判定だけを読み取れなければ、「PR_確認待ち」にする
 #
 # 使い方: bash .github/scripts/pr-ready/update-pr-ready.sh
-# 使う環境変数: GH_TOKEN、GH_REPO、LABEL（付けるラベル）、REVIEWER（レビュー役の bot の名前）、
+# 使う環境変数: GH_TOKEN、GH_REPO、READY_LABEL（人間が見る）、SKIP_LABEL（人間が見なくてよい）、GITHUB_OUTPUT、REVIEWER（レビュー役の bot の名前）、
 #               MAX_REVIEWS（自動レビューの上限）、MANUAL_MARKER（手動の実行のレビューの本文の最後にある HTML コメント）
 #
 # 前提
@@ -33,6 +34,7 @@
 set -euo pipefail
 
 owner="${GH_REPO%/*}"
+found=false
 failed=0
 
 # 満たさない理由を1つ返す。満たすときは何も返さない。GitHub からの読み取りに失敗したら、終了コード 1
@@ -88,28 +90,43 @@ not_ready_reason() { # not_ready_reason <PR の JSON>
   [ "$open_bodies" = 0 ] || { echo "返信していない AI のレビューの本文の指摘がある（${open_bodies}件）"; return 0; }
 }
 
+has_label() { jq -e --arg label "$2" 'any(.labels[]; .name == $label)' <<< "$1" > /dev/null; } # has_label <PR の JSON> <ラベル>
+
 prs=$(gh pr list --state open --base main --limit 100 --json number,author,headRefName,headRefOid,isDraft,isCrossRepository,labels,mergeable \
   | jq -c '.[] | select(.isCrossRepository | not)')
 while IFS= read -r pr; do
   [ -n "$pr" ] || continue
   number=$(jq -r .number <<< "$pr")
-  has=$(jq --arg label "$LABEL" 'any(.labels[]; .name == $label)' <<< "$pr")
   if ! reason=$(not_ready_reason "$pr"); then
     # 読み取れないまま外すと、人間は AI の作業中だと思って待ち続けるので、ラベルは変えない
     echo "::error::#${number}: GitHub から読み取れなかったので、ラベルを変えません"
     failed=1
     continue
   fi
-  if [ -z "$reason" ] && [ "$has" = false ]; then
-    echo "#${number}: ラベルを付けます"
-    gh pr edit "$number" --add-label "$LABEL" || failed=1
-  elif [ -n "$reason" ] && [ "$has" = true ]; then
-    echo "#${number}: ラベルを外します（${reason}）"
-    gh pr edit "$number" --remove-label "$LABEL" || failed=1
-  else
-    echo "#${number}: そのまま（${reason:-レビューしてよい}）"
+  want=""
+  if [ -z "$reason" ]; then
+    if ! needed=$(bash "$(dirname "$0")/../pr-impact/check-review-needed.sh" "$number" "$(jq -r .headRefOid <<< "$pr")"); then
+      echo "::error::#${number}: 確認が要るかを GitHub から読み取れなかったので、人間が見る PR にします"
+      needed="判定できない"
+      failed=1
+    fi
+    if [ -n "$needed" ]; then want="$READY_LABEL" reason="人間が見る: ${needed}"; else want="$SKIP_LABEL" reason="人間の確認は要らない"; fi
   fi
+  # 外す方を先にして、2つが同時に付いている時間を作らない
+  changed=false
+  for label in "$READY_LABEL" "$SKIP_LABEL"; do
+    if [ "$label" = "$want" ] || ! has_label "$pr" "$label"; then continue; fi
+    changed=true
+    gh pr edit "$number" --remove-label "$label" || failed=1
+  done
+  if [ -n "$want" ] && ! has_label "$pr" "$want"; then
+    changed=true
+    gh pr edit "$number" --add-label "$want" || { failed=1; continue; }
+  fi
+  [ "$want" != "$SKIP_LABEL" ] || found=true
+  echo "#${number}: ${want:-ラベルなし}（${reason}。変更: ${changed}）"
 done <<< "$prs"
+echo "found=${found}" >> "$GITHUB_OUTPUT"
 
 if [ "$failed" = 1 ]; then echo "::error::ラベルを付け外しできなかった PR か、GitHub から読み取れなかった PR があります。実行ログの「Re-run jobs」でやり直してください"; fi
 exit "$failed"
