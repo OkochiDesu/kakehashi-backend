@@ -79,16 +79,33 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 
 残した ADR にある `#80` のような番号は、このリポジトリの Issue と PR を指します。そのことを、新しいリポジトリの `docs/adr/README.md` に書きます。
 
-精度テストは、一部だけ消すと CI か地図の公開が失敗します。次のファイルを消し、`git grep review-accuracy` で出る行も消します。
+精度テストは、一部だけ消すと CI か地図の公開が失敗します。次のファイルを消し、`git grep review-accuracy` で出る場所から、精度テストに関わる部分だけを消します。
 
 - `.github/workflows/review-accuracy.yml`
 - `.github/scripts/review-accuracy/`
 - `docs/workflows/review-accuracy.md`
 - `docs/adr/infra-0024-review-accuracy.md`
 
+次の3つのファイルは、出た行だけをそのまま消すと、残すべき設定や試験が壊れます。
+
+| ファイル | 消すところ | 残すところ |
+| --- | --- | --- |
+| `.github/actionlint.yaml` | `.github/workflows/review-accuracy.yml:` の行と、その下の `ignore:` からの3行 | ほかのワークフローの設定 |
+| `.github/scripts/config-files/tests/test-config-files.sh` | `.github/scripts/review-accuracy/cases/pr-6/case.json` のパスだけ | 同じ行のほかのパスと、行末の `\` |
+| `docs/notes/github-actions.md` の `ai-implement` の行 | 「`review-accuracy.yml` の `review`」だけ | 行と、ほかのジョブの名前 |
+
 ### 最初の push
 
-ここまでの書き換えをすべて終え、`mise run build` と `bash .github/scripts/ci/check-docs.sh`、`.github/scripts/*/tests/` の試験が成功してから行います。`main` に直接 push できるのは、保護ができる前（3 の前）のこの1回だけです。`<リポジトリ>` は `持ち主/名前` です。
+ここまでの書き換えをすべて終え、次の確認がすべて成功してから行います。
+
+- `mise run build`
+- `bash .github/scripts/ci/check-docs.sh`
+- `.github/scripts/*/tests/` の試験
+- actionlint（ワークフローの書き方の検査）: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:<版>`
+
+actionlint の `<版>` は、`ci.yml` の「actionlint を用意する」の `VERSION` に合わせます。開発環境から Docker を外したときは、同じステップにある URL から actionlint を取得し、リポジトリのフォルダで実行します。
+
+`main` に直接 push できるのは、保護ができる前（3 の前）のこの1回だけです。`<リポジトリ>` は `持ち主/名前` です。
 
 ```bash
 gh repo create <リポジトリ> --public
