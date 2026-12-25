@@ -35,8 +35,8 @@ case "$*" in
   "pr list"*) cat "$WORK/prs.json" ;;
   "api repos/o/r/pulls/7") jq --arg sha "${HEAD_NOW:-new}" '.[0] | {user: {login: (.author.login | sub("^app/(?<n>.*)$"; "\(.n)[bot]"))}, head: {sha: $sha}}' "$WORK/prs.json" ;;
   *"/check-runs?check_name="*) all="$*"; name="${all#*check_name=}"; jq -r --arg name "${name%%&*}" '.[$name] // "なし"' "$WORK/checks.json" ;;
-  "api graphql"*closingIssuesReferences*) [ -n "${FAIL_ISSUES:-}" ] && exit 1; jq '{data: {repository: {pullRequest: {closingIssuesReferences: {nodes: .}}}}}' "$WORK/issues.json" ;;
-  "issue close"*) [ -n "${FAIL_CLOSE:-}" ] && exit 1; echo "close($GH_TOKEN) $3" >> "$WORK/log" ;;
+  "api graphql"*closingIssuesReferences*) [ -n "${FAIL_ISSUES:-}" ] && exit 1; [[ "$*" == *"label=PR_自動マージ"* && "$*" == *"states: MERGED, labels: [\$label]"* ]] || exit 1; jq '{data: {repository: {pullRequests: {nodes: [{closingIssuesReferences: {nodes: .}}]}}}}' "$WORK/issues.json" ;;
+  "issue close"*) [ "$3" = "${FAIL_CLOSE:-}" ] && exit 1; echo "close $3" >> "$WORK/log" ;;
   "api graphql"*) jq '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}' "$WORK/conversations.json" ;;
   "api -X PUT repos/o/r/pulls/7/merge"*) [ -n "${FAIL_MERGE:-}" ] && exit 1; echo "merge($GH_TOKEN) ${*:5:2}" >> "$WORK/log" ;;
   "api repos/o/r/pulls/7 --jq .merged") [ -n "${MERGED:-}" ] || exit 1; echo "$MERGED" ;;
@@ -135,7 +135,6 @@ all() { # all <自動マージのラベルを付けるなら true> [足す PR �
 }
 ready() {
   reset; pr '.[0] |= (.labels += [{name: "PR_影響小"}] | .isDraft = false)'; all true
-  echo '[]' > "$work/issues.json"
   echo '{"check": "success", "human-tasks": "success"}' > "$work/checks.json"; echo '[{"isResolved": true}]' > "$work/conversations.json"
   git -C "$repo" reset -q --hard "$start"
 }
@@ -146,15 +145,18 @@ merging() { # merging <説明> <期待する gh の操作> [期待する終了�
 }
 done_log="--add-label PR_自動マージ merge(merge) -f sha=new comment"
 ready; merging "条件を満たせば、目印を付け、マージ専用のトークンで、調べた版だけをマージする" "$done_log"
-linked() { # linked <状態> [リポジトリ]
-  jq -n --arg state "$1" --arg repo "${2:-o/r}" '[{number: 3, state: $state, repository: {nameWithOwner: $repo}}]' > "$work/issues.json"
+closing() { # closing <説明> <期待する gh の操作> <期待する終了コード> <番号:状態:理由:リポジトリ...>
+  local text="$1" expected="$2" want="$3" code=0; shift 3
+  : > "$work/log"
+  printf '%s\n' "$@" | jq -R 'split(":") | {number: (.[0] | tonumber), state: .[1], stateReason: (.[2] | if . == "" then null else . end), repository: {nameWithOwner: .[3]}}' | jq -s . > "$work/issues.json"
+  bash "$scripts/close-merged-issues.sh" > "$work/close-out" 2>&1 || code=$?
+  check "$text" "$expected/$want" "$(paste -sd' ' "$work/log")/$code"
 }
-ready; linked OPEN; merging "マージした後に、元の Issue を標準のトークンで閉じる" "$done_log close(read) 3"
-ready; linked CLOSED; merging "もう閉じている Issue には、何もしない" "$done_log"
-ready; linked OPEN o/other; merging "ほかのリポジトリの Issue は、閉じない" "$done_log"
-ready; linked OPEN; FAIL_CLOSE=1 merging "Issue を閉じられなければ、失敗する" "$done_log" 1
-ready; FAIL_ISSUES=1 merging "元の Issue を調べられなければ、失敗する" "$done_log" 1
-ready; linked OPEN; FAIL_MERGE=1 MERGED=false merging "マージできなければ、Issue を閉じない" "--add-label PR_自動マージ --remove-label PR_自動マージ" 1
+closing "自動でマージした PR の、開いている Issue を閉じる。同じ Issue は1回だけ" "close 3 close 4" 0 3:OPEN::o/r 3:OPEN::o/r 4:OPEN::o/r
+closing "閉じている Issue、人間が開き直した Issue、ほかのリポジトリの Issue は、閉じない" "" 0 3:CLOSED:COMPLETED:o/r 4:OPEN:REOPENED:o/r 5:OPEN::o/other
+FAIL_CLOSE=3 closing "1つ閉じられなくても残りを閉じ、失敗にする" "close 4" 1 3:OPEN::o/r 4:OPEN::o/r
+closing "閉じ損ねた Issue は、次の実行で閉じる" "close 3" 0 3:OPEN::o/r
+FAIL_ISSUES=1 closing "Issue を調べられなければ、失敗する" "" 1 3:OPEN::o/r
 for label in PR_確認待ち PR_影響小; do
   ready; pr ".[0] |= (.labels = [{name: \"$label\"}] | .isDraft = false)"; merging "$label だけでは、マージしない" ""
 done

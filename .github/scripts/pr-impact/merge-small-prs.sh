@@ -18,11 +18,10 @@
 #          - 解決していない会話がない
 #     4. 調べた版のままなら、マージ専用の App でマージし、取り消し方をコメントする。
 #        失敗が返ったときは、マージされていないと確かめられたときだけ、目印のラベルを外す
-#     5. PR の本文の「Closes #番号」で結び付いた Issue を閉じる。App は Issue の権限を持たないので、GitHub は自動では閉じない
-#   結果: PR ごとに、マージしたか、しない理由を表示する。GitHub からの読み取りか、マージか、Issue を閉じるのに失敗したら、終了コード 1
+#   結果: PR ごとに、マージしたか、しない理由を表示する。GitHub からの読み取りか、マージに失敗したら、終了コード 1
 #
 # 使い方: bash .github/scripts/pr-impact/merge-small-prs.sh
-# 使う環境変数: GH_TOKEN（読み取り、ラベル、コメント、Issue を閉じる）、MERGE_TOKEN（マージだけに使う App のトークン）、GH_REPO、
+# 使う環境変数: GH_TOKEN（読み取り、ラベル、コメント）、MERGE_TOKEN（マージだけに使う App のトークン）、GH_REPO、
 #               READY_LABEL、SKIP_LABEL、AUTO_LABEL、REVIEWER、MAX_REVIEWS
 #
 # 前提
@@ -77,22 +76,6 @@ blocked_reason() { # blocked_reason <PR の番号> <版>
   [ "$open" = 0 ] || echo "解決していない会話がある（${open}件）。人間が「Resolve conversation」を押すと、次の実行でマージする"
 }
 
-# PR に結び付いた、このリポジトリの開いている Issue を閉じる
-close_issues() { # close_issues <PR の番号>
-  local issues issue
-  # shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数
-  issues=$(gh api graphql -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F number="$1" -f query='
-    query($owner: String!, $name: String!, $number: Int!) {
-      repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-        closingIssuesReferences(first: 50) { nodes { number state repository { nameWithOwner } } }
-      } }
-    }' | jq -r --arg repo "$GH_REPO" '.data.repository.pullRequest.closingIssuesReferences.nodes[]
-      | select(.state == "OPEN" and .repository.nameWithOwner == $repo) | .number') || return 1
-  for issue in $issues; do
-    gh issue close "$issue" --reason completed || return 1
-  done
-}
-
 prs=$(gh pr list --state open --base main --limit 100 --json number,headRefOid,isDraft,isCrossRepository,labels \
   | jq -r --arg ready "$READY_LABEL" --arg skip "$SKIP_LABEL" '.[] | select((.isDraft or .isCrossRepository) | not)
       | select([.labels[].name] | index($ready) and index($skip)) | "\(.number) \(.headRefOid)"')
@@ -135,10 +118,5 @@ while read -r number sha; do
   gh pr comment "$number" --body "影響レベル小（文書、テストの追加、ラベルの一覧、ひな形だけ）で、AI レビューの指摘がないため、自動でマージしました。
 
 間違いがあれば、この PR の「Revert」を押してください。取り消しの PR ができた時点で、ほかの PR の自動マージも止まります（[説明](https://github.com/${GH_REPO}/blob/main/docs/workflows/auto-merge.md)）。" || failed=1
-  # 毎日の改善は、前の Issue が開いている間は始まらない。閉じ忘れると止まり続けるので、失敗にして知らせる
-  if ! close_issues "$number"; then
-    echo "::error::#${number}: マージしましたが、元の Issue を閉じられませんでした。PR の本文にある Issue を、手で閉じてください"
-    failed=1
-  fi
 done <<< "$prs"
 exit "$failed"

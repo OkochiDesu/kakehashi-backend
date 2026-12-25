@@ -293,7 +293,7 @@ jobs:
             | "| 項目 | 値 |", "| --- | --- |",
               "| モデル | \($model) |",
               "| 指摘の数 | \($findings) |",
-              "| やり取りの回数（上限 40） | \($result.num_turns | tonumber) |",
+              "| やり取りの回数（上限 80） | \($result.num_turns | tonumber) |",
               "| API の料金に換算した使用量（実際の請求ではない） | $\($result.total_cost_usd | tonumber) |"
           ' "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
 
