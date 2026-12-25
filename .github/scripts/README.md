@@ -50,8 +50,9 @@
 | ファイル | 呼び出すジョブ | 内容 |
 | --- | --- | --- |
 | [select-findings.sh](ai-fix/select-findings.sh) | `select` | 返信していない指摘を集め、直すかどうか決める |
+| [collect-ci-failure.sh](ai-fix/collect-ci-failure.sh) | `select`（`select-findings.sh` から） | CI の失敗を直させるかを決め、失敗したステップとログを1件の指摘にする |
 | [apply-fix.sh](ai-fix/apply-fix.sh) | `publish` | 変更を PR のブランチに push し、1件ずつ返信する |
-| [test-ai-fix.sh](ai-fix/tests/test-ai-fix.sh) | なし（CI と手元で実行する） | 上の2つと、`ai-implement.yml` との食い違いを試す |
+| [test-ai-fix.sh](ai-fix/tests/test-ai-fix.sh) | なし（CI と手元で実行する） | 上の3つと、`ai-implement.yml` との食い違いを試す |
 
 ## ai-resolve-conflict/
 
@@ -119,6 +120,16 @@ Claude が書いたものを調べ、使用量を記録します。Claude を動
 | --- | --- |
 | [check-human-tasks.sh](human-tasks/check-human-tasks.sh) | PR の本文の「マージ前に人間がすること」に、チェックの付いていない作業がないか調べる |
 | [test-human-tasks.sh](human-tasks/tests/test-human-tasks.sh) | 上のスクリプトを試す |
+
+## pr-comments/
+
+PR のコメントを、誰が書いたかと、返信が済んだかで見分けます。`ai-fix/`、`ai-review/`、`pr-ready/`、`pr-impact/`、`record-metrics/` のスクリプトが使います。
+
+| ファイル | 内容 |
+| --- | --- |
+| [pr-comments.jq](pr-comments/pr-comments.jq) | 持ち主、AI レビュー、Claude の返信、信用しない相手を見分ける式と、返信が済んだかを調べる式 |
+| [list-threads.sh](pr-comments/list-threads.sh) | 行への指摘を、やり取りと一緒に、すべて読み取る |
+| [test-pr-comments.sh](pr-comments/tests/test-pr-comments.sh) | 上の2つを試す |
 
 ## pr-ready/
 

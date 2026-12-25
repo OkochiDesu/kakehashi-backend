@@ -176,7 +176,9 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
           (select($job as $j | $ruleset and ([$ruleset.rules[] | .parameters.required_status_checks? // [] | .[].context] | index($j))) | {from: "main-rule", to: $p, label: "成功が必須"}))]
   # スクリプトと Claude の設定が、コメント以外で触れているファイル
   + [$file_nodes[] | select(.region == "scripts" or .region == "claude" or .region == "env") | select(.id != "CLAUDE.md" and (.id | endswith("/collect.jq") | not)) | . as $n
-      | ($text[$n.path] | if $n.path | endswith(".md") then . else [lines[] | select(test("^\\s*#") | not)] | join("\n") end) as $body
+      | ($text[$n.path] | if $n.path | endswith(".md") then . else [lines[] | select(test("^\\s*#") | not)] | join("\n") end
+          # jq の include は、拡張子を付けずに書く
+          | gsub("include \"(?<name>[a-z-]+)\""; "\(.name).jq")) as $body
       | $file_nodes[] | select(.id != $n.id and .region != "app" and .region != "docs" or (.path | startswith("docs/rules/")))
       | (.path | token) as $token
       | select(.id != $n.id and $token and ($token | contains("/") or test("\\.(sh|jq|awk)$")) and ($body | mentions($token))) | {from: $n.id, to: .id, label: "使う"}]

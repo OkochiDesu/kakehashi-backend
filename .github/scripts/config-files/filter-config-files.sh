@@ -28,7 +28,8 @@ human_only=(
   # 誰の頼みで Claude を動かすか、Claude の変更を push してよいか、マージしてよいかを決める
   '\.github/scripts/config-files/.*'
   '\.github/scripts/ai-implement/(confirm-start|create-pr)\.sh'
-  '\.github/scripts/ai-fix/(select-findings|apply-fix)\.sh'
+  '\.github/scripts/ai-fix/(select-findings|collect-ci-failure|apply-fix)\.sh'
+  '\.github/scripts/pr-comments/.*'
   '\.github/scripts/ai-resolve-conflict/apply-merge\.sh'
   '\.github/scripts/ai-review/select-pr\.sh'
   '\.github/scripts/pr-conflict-scan/scan-conflicts\.sh'

@@ -49,7 +49,7 @@
 # 前提
 #   - 直すのは、kakehashi-ai[bot] が作った PR だけ。Claude に変えさせないファイル（.github/workflows/ など。一覧は scripts/config-files/filter-config-files.sh）を変える PR は対象にしない
 #   - AI の指摘に自動で対応し続けることはない。自動のレビューが、1つの PR で2回までのため（ai-review.yml の MAX_REVIEWS）
-#   - CI の失敗を直すのは、1つの PR で2回まで（MAX_CI_FIXES）。コードを直せば治るステップの一覧は select-findings.sh の fixable_steps
+#   - CI の失敗を直すのは、1つの PR で2回まで（MAX_CI_FIXES）。コードを直せば治るステップの一覧は collect-ci-failure.sh の fixable_steps
 #   - ラベル「PR_AI対応不可」（CI_LABEL）と「PR_AI修正中」（FIXING_LABEL）は、.github/labels.yml に書く（sync-labels.yml が GitHub に作る）
 #   - シークレットは ai-implement.yml と同じものを使う（手順は docs/notes/github-actions.md）
 #   - claude-code-action の PR の信用の確認（restrict_untrusted_prs）は止め、select の確認だけで動かす（docs/adr/infra-0014-claude-trust-ai-prs.md）

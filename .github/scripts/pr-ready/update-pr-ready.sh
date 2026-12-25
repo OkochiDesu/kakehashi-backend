@@ -18,7 +18,7 @@
 #            Dependabot の PR は、AI レビューが動かないので待たない
 #          - AI レビューの指摘に、すべて返信が付いている。行への指摘は、解決済みか、最後に Claude の返信があるもの。
 #            レビューの本文の「差分にない行への指摘」は、返信済みを示す HTML コメント（<!-- ai-fix:review-<番号> -->）があるもの。
-#            Claude の返信は、kakehashi-ai の投稿か、持ち主のアカウントで「Claude Code からの返信です。」から始まる投稿
+#            誰が書いたかと、返信が済んだかは pr-comments/pr-comments.jq で見分ける
 #     3. 満たせば、人間の確認が要るかを判定し、どちらかのラベルを付ける。満たさなければ両方外す … pr-impact/check-review-needed.sh
 #     4. 「PR_AI対応不可」が付いた PR のうち、CI が成功し、AI レビューの指摘にすべて返信が付いたものから外す。
 #        このラベルは ai-fix.yml が、CI の失敗か指摘を AI が直さないときに付ける。両方の条件を見て外すのは、ここだけにする
@@ -36,6 +36,7 @@
 set -euo pipefail
 
 owner="${GH_REPO%/*}"
+comments_dir="$(dirname "$0")/../pr-comments"
 found=false
 failed=0
 
@@ -50,34 +51,16 @@ ai_reviews() { # ai_reviews <PR の番号> : AI レビューの一覧
   gh api --paginate "repos/${GH_REPO}/pulls/${1}/reviews?per_page=100" | jq -s --arg reviewer "$REVIEWER" '[add[] | select(.user.login == $reviewer)]'
 }
 open_findings() { # open_findings <PR の番号> : 返信していない AI レビューの指摘
-  local number="$1" reviews threads
-  reviews=$(ai_reviews "$number") || return 1
-  # shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数
-  threads=$(gh api graphql --paginate -F owner="$owner" -F name="${GH_REPO#*/}" -F number="$number" -f query='
-    query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
-      repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-        reviewThreads(first: 50, after: $endCursor) {
-          pageInfo { hasNextPage endCursor }
-          nodes { isResolved comments(first: 100) { nodes { author { login __typename } body } } }
-        }
-      } }
-    }' | jq -s '[.[].data.repository.pullRequest.reviewThreads.nodes[]]') || return 1
-  # 返信は、kakehashi-ai か、人間のアカウントで投稿した Claude の返信（CLAUDE.md の「GitHub での名前」）
-  local bot="${REVIEWER%\[bot\]}" open_threads
-  open_threads=$(jq --arg bot "$bot" --arg owner "$owner" '[.[] | select((.isResolved | not)
-      and .comments.nodes[0].author.login == $bot and .comments.nodes[0].author.__typename == "Bot"
-      and (.comments.nodes[-1] | ((.author.login == "kakehashi-ai" and .author.__typename == "Bot")
-        or (.author.login == $owner and .author.__typename == "User" and (.body // "" | startswith("Claude Code からの返信です。")))) | not))] | length' <<< "$threads")
-  [ "$open_threads" = 0 ] || { echo "返信していない AI の行への指摘がある（${open_threads}件）"; return 0; }
+  local number="$1" reviews threads count
+  threads=$(bash "$comments_dir/list-threads.sh" "$number" \
+    | jq -L "$comments_dir" --arg owner "$owner" 'include "pr-comments"; [.[] | select(unanswered($owner) and talk($owner)[0].role == "AI レビュー")] | length') || return 1
+  [ "$threads" = 0 ] || { echo "返信していない AI の行への指摘がある（${threads}件）"; return 0; }
 
-  local open_bodies
-  open_bodies=$(gh api --paginate "repos/${GH_REPO}/issues/${number}/comments?per_page=100" | jq -s --arg owner "$owner" --argjson reviews "$reviews" '
-    [add[] | select((.user.login == "kakehashi-ai[bot]" and .user.type == "Bot")
-        or (.user.login == $owner and .user.type == "User" and (.body // "" | startswith("Claude Code からの返信です。"))))
-      | .body // "" | scan("<!-- ai-fix:review-([0-9]+) -->")[0]] as $answered
-    | [$reviews[] | select(.body // "" | contains("### 差分にない行への指摘")) | select((.id | tostring) as $id | $answered | index($id) | not)]
-    | length') || return 1
-  [ "$open_bodies" = 0 ] || { echo "返信していない AI のレビューの本文の指摘がある（${open_bodies}件）"; return 0; }
+  reviews=$(ai_reviews "$number") || return 1
+  count=$(gh api --paginate "repos/${GH_REPO}/issues/${number}/comments?per_page=100" | jq -s -L "$comments_dir" --arg owner "$owner" --argjson reviews "$reviews" '
+    include "pr-comments"; (add | answered($owner; "review")) as $answered
+    | [$reviews[] | select(has_findings_in_body and (.id | IN($answered[]) | not))] | length') || return 1
+  [ "$count" = 0 ] || { echo "返信していない AI のレビューの本文の指摘がある（${count}件）"; return 0; }
 }
 
 # 満たさない理由を1つ返す。満たすときは何も返さない。GitHub からの読み取りに失敗したら、終了コード 1

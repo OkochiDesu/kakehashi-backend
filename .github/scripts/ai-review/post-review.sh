@@ -24,7 +24,7 @@
 #               MANUAL_MARKER（手動の実行のレビューの本文の最後に入れる HTML コメント）と、GitHub Actions が用意する GITHUB_* と RUNNER_TEMP
 #
 # 前提
-#   - 本文の見出し「### 差分にない行への指摘」は変えない。ai-fix/select-findings.sh と pr-ready/update-pr-ready.sh が、この文字列で指摘の有無を調べるため
+#   - 本文の見出し「### 差分にない行への指摘」は変えない。pr-comments/pr-comments.jq の has_findings_in_body が、この文字列で指摘の有無を調べるため
 set -euo pipefail
 
 handoff="$RUNNER_TEMP/handoff"
