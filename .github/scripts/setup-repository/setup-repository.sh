@@ -176,6 +176,7 @@ sync_ruleset "$(ruleset "main の保護" "[$admin]" "[{\"type\":\"deletion\"},{\
 echo "--- 人間が登録するもの（用意の仕方は docs/notes/new-repository.md）"
 # <Environment、リポジトリなら -> <secrets か variables> <名前> <なくても動くなら、なくても動く>
 while read -r environment kind name optional; do
+  if [ "$environment" = auto-merge ] && [ "${MERGER_APP_ID:-}" = 0 ]; then optional="なくても動く。自動マージをしない"; fi
   place="Environment ${environment}" path="$api/environments/$environment/$kind/$name"
   if [ "$environment" = - ]; then place=リポジトリ path="$api/actions/$kind/$name"; fi
   if gh api "$path" --silent 2> /dev/null; then

@@ -148,5 +148,8 @@ run o/r --apply; check "main のタグの指定を消し、main のブランチ�
 full; change /environments/ai-publish '.deployment_branch_policy = null'; run o/r; check "Environment がブランチを限っていなければ、main の指定が残っていても見つける" "1 違う  ai-publish" "$code $(grep '^違う' "$work/out")"
 full; change /rulesets/1 '.enforcement = "disabled"'; change /rulesets/2 '.enforcement = "disabled"'; FAIL_NAME=人間の承認 run o/r --apply; check "今ある承認の保護を直せないときも、main の保護で承認を求める" 1 "$(approvals "PUT /rulesets/2")"
 full; rm "$work/now/r_environments_langfuse_secrets_LANGFUSE_SECRET_KEY"; run o/r; check "必要な鍵が1つでもなければ、1 で終わる" "1 0" "$code $(grep -c '^違う' "$work/out")"
+full; rm "$work"/now/r_environments_auto-merge_*_KAKEHASHI_MERGER_*; run o/r; check "自動マージを使うなら、App の鍵と変数がなければ、1 で終わる" "1 0" "$code $(grep -c '^違う' "$work/out")"
+change /rulesets/1 '.bypass_actors |= map(select(.actor_id == 5))'
+MERGER_APP_ID=0 run o/r; check "自動マージを使わないなら、App の鍵と変数がなくても、0 で終わる" "0 設定も鍵も、すべてそろっています" "$code $(tail -1 "$work/out")"
 
 if [ "$failures" -eq 0 ]; then echo "すべて期待どおり"; else echo "${failures}件が期待と違う"; exit 1; fi
