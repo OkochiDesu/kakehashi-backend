@@ -14,7 +14,7 @@
 #         --apply のときは、直せたものは違いに数えない
 #
 # 使い方: bash .github/scripts/setup-repository/setup-repository.sh <持ち主/リポジトリ> [--apply]
-# 使う環境変数: MERGER_APP_ID（自動マージの App の App ID。なければ、承認を飛ばせる App のない保護になる）
+# 使う環境変数: MERGER_APP_ID（自動マージの App の App ID。--apply では必須。自動マージを使わないなら 0）
 #
 # 前提
 #   - リポジトリの管理者で gh にログインしておく。GitHub Actions では動かさない
@@ -29,6 +29,11 @@ usage() { echo "使い方: setup-repository.sh <持ち主/リポジトリ> [--ap
 [ "${2:---apply}" = --apply ] || usage
 [[ "${MERGER_APP_ID:-0}" =~ ^[0-9]+$ ]] || { echo "MERGER_APP_ID は、数字だけの App ID にしてください（Client ID ではありません）" >&2; exit 2; }
 repo="$1" apply="${2:-}"
+# 指定を忘れたまま直すと、承認を飛ばせる相手から自動マージの App が外れ、自動マージが止まる
+if [ "$apply" = --apply ] && [ -z "${MERGER_APP_ID:-}" ]; then
+  echo "--apply には MERGER_APP_ID が必要です。自動マージの App の App ID を指定してください。自動マージを使わないなら 0 にします" >&2
+  exit 2
+fi
 api="repos/$repo"
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 different=0 failed=0 missing=0
@@ -155,10 +160,10 @@ sync_ruleset() { # sync_ruleset <ruleset の JSON>
   fi
 }
 # kakehashi-merger は「人間の承認」だけに入れる。「main の保護」に入れると、CI が失敗していても自動でマージできてしまう
-if [ -n "${MERGER_APP_ID:-}" ]; then
+if [ "${MERGER_APP_ID:-0}" != 0 ]; then
   approvers=$(jq -n --argjson admin "$admin" --argjson id "$MERGER_APP_ID" '[$admin, {actor_id: $id, actor_type: "Integration", bypass_mode: "pull_request"}]')
 else
-  echo "注意  MERGER_APP_ID がないので、承認を飛ばせる App のない保護と比べます。このまま --apply を付けると、自動マージは止まります"
+  [ -n "${MERGER_APP_ID:-}" ] || echo "注意  MERGER_APP_ID がないので、承認を飛ばせる App のない保護と比べます"
   approvers="[$admin]"
 fi
 # 15368 は GitHub Actions の番号。ほかのアプリが同じ名前の検査を成功にしても、数えない

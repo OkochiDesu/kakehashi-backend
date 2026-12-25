@@ -102,6 +102,8 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
    bash .github/scripts/setup-repository/setup-repository.sh <持ち主>/<リポジトリ> --apply
    ```
 
+- `--apply` には `MERGER_APP_ID` が必要です。指定がなければ、自動マージの App の許可を外さないように、何も変えずに終わります。
+- 自動マージを使わないなら、`MERGER_APP_ID` を `0` にします。
 - 前に設定したリポジトリで実行するときは、先に手元の `main` を `git pull` で最新にします。古いままだと、使ってよい Action の一覧が古い内容に戻ります。
 - 鍵はまだ登録していないので、「登録が必要なシークレットか変数があります」と出て、終了コードは 1 になります。
 - 「失敗」と出た設定があれば、上に出た GitHub のエラーを直し、もう一度実行します。同じ設定は書き込まないので、何度実行してもかまいません。

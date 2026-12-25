@@ -77,10 +77,12 @@ run; check "リポジトリの名前がなければ止まる" 2 "$code"
 run r; check "持ち主のない名前では止まる" 2 "$code"
 run o/r --aply; check "--apply の書き間違いでは止まる" 2 "$code"
 MERGER_APP_ID=Iv23abc run o/r --apply; check "App ID に Client ID を入れたら、何も変えずに止まる" "2 0" "$code $(wc -l < "$work/log" | tr -d ' ')"
-echo '{"permissions":{"admin":false}}' | now ""; run o/r --apply; check "管理者でなければ、何も変えずに止まる" "1 0" "$code $(wc -l < "$work/log" | tr -d ' ')"
+echo '{"permissions":{"admin":false}}' | now ""; MERGER_APP_ID=0 run o/r --apply; check "管理者でなければ、何も変えずに止まる" "1 0" "$code $(wc -l < "$work/log" | tr -d ' ')"
+empty; run o/r --apply; check "--apply なのに App ID がなければ、何も変えずに止まる" "2 0" "$code $(wc -l < "$work/log" | tr -d ' ')"
 
 echo "--- 作ったばかりのリポジトリ"
 empty; run o/r; check "--apply がなければ、何も変えず、違いがあるので 1 で終わる" "1 0" "$code $(wc -l < "$work/log" | tr -d ' ')"
+check "App ID がなければ、App のない保護と比べることを知らせる" 1 "$(grep -c '^注意  MERGER_APP_ID' "$work/out")"
 check "すべての設定を、違うと表示する" "20 0" "$(grep -c '^違う' "$work/out") $(grep -c '^同じ' "$work/out")"
 export MERGER_APP_ID=99
 run o/r --apply
@@ -92,8 +94,8 @@ check "main の保護で、CI と人間の作業の検査を必須にする" "ch
 check "コミット ID で指定した Action は、その ID だけを許す" true "$(sent "PUT /actions/permissions/selected-actions" | jq '[.patterns_allowed[] | select(startswith("jdx/mise-action@"))] | length == 1 and (.[0] | test("@[0-9a-f]{40}$"))')"
 check "ラベルで指定した Action は、すべての版を許す" true "$(sent "PUT /actions/permissions/selected-actions" | jq '.patterns_allowed | index("anthropics/claude-code-action@*") != null')"
 check "足りない鍵を表示し、変数の値は変えない" "8 0" "$(grep '^ない' "$work/out" | grep -vc 'なくても動く') $(grep -c 'variables/' "$work/log")"
-unset MERGER_APP_ID
-empty; run o/r --apply; check "App ID がなければ知らせ、飛ばせる相手を管理者だけにする" "1 5" "$(grep -c '^注意  MERGER_APP_ID' "$work/out") $(sent "POST /rulesets" | jq -r '.bypass_actors[].actor_id' | sort -u | paste -sd,)"
+export MERGER_APP_ID=0
+empty; run o/r --apply; check "App ID が 0 なら、飛ばせる相手を管理者だけにする" "0 5" "$(grep -c '^注意  MERGER_APP_ID' "$work/out") $(sent "POST /rulesets" | jq -r '.bypass_actors[].actor_id' | sort -u | paste -sd,)"
 empty; FAIL_WRITE=/actions/permissions/workflow run o/r --apply; check "1つ直せなくても、残りを続け、1 で終わる" "1 1 19" "$code $(grep -c '^失敗' "$work/out") $(grep -c '^直した' "$work/out")"
 
 approvals() { sent "$1" | jq -r 'select(.name == "main の保護") | .rules[] | select(.type == "pull_request") | .parameters.required_approving_review_count'; } # approvals <メソッド パス>
