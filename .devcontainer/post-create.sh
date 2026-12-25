@@ -45,7 +45,7 @@ if ! command -v claude > /dev/null 2>&1; then
 fi
 
 echo "---- 入ったツールのバージョン ----"
-~/.local/bin/mise exec -- java -version 2>&1 | head -1
+~/.local/bin/mise run versions 2>&1
 docker --version
 gh --version | head -1
 claude --version || true

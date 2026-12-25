@@ -70,8 +70,8 @@
     { "from": "claude-actions", "to": "CLAUDE.md", "label": "読み込む" },
     { "from": "claude-actions", "to": ".claude/settings.json", "label": "読み込む" },
     { "from": ".claude/scripts/gh-ai.sh", "to": "app-kakehashi-ai", "label": "この bot で操作" },
-    { "from": ".github/actions/setup-toolchain/action.yml", "to": "mise.toml", "label": "JDK の版を読む" },
-    { "from": ".devcontainer/post-create.sh", "to": "mise.toml", "label": "JDK の版を読む" },
+    { "from": ".github/actions/setup-toolchain/action.yml", "to": "mise.toml", "label": "開発ツールの版を読む" },
+    { "from": ".devcontainer/post-create.sh", "to": "mise.toml", "label": "開発ツールの版を読む" },
     { "from": ".devcontainer/post-create.sh", "to": ".githooks/pre-push", "label": "有効にする" },
     { "from": ".devcontainer/post-create.sh", "to": ".githooks/commit-msg", "label": "有効にする" },
     { "from": ".github/dependabot.yml", "to": "build.gradle.kts", "label": "更新の PR" },
@@ -140,7 +140,7 @@
         { "at": ".github/workflows/pr-conflict-scan.yml", "branch": true, "text": "ほかの開いている PR が、main と競合していないかを調べる。続きは「main と競合したとき」。" },
         { "at": ".github/workflows/project-map.yml", "branch": true, "text": "この地図を作り直して公開する。" },
         { "at": "codeql", "branch": true, "text": "コードの脆弱性を調べる。" },
-        { "at": ".github/workflows/gradle-cache.yml", "branch": true, "text": "Gradle の設定を変えたときだけ、ライブラリをキャッシュに保存する。" },
+        { "at": ".github/workflows/dependency-cache.yml", "branch": true, "text": "今のライブラリのキャッシュがなければ、保存する。" },
         { "at": ".github/workflows/sync-labels.yml", "branch": true, "text": "ラベルの一覧を変えたときだけ、GitHub のラベルに反映する。" }
       ]
     },
@@ -149,7 +149,7 @@
       "steps": [
         { "at": "event:schedule", "text": "決まった時刻（日本時間）に、次のワークフローが動く。" },
         { "at": ".github/workflows/daily-improve.yml", "text": "6時: Claude が、文書かテストの直すところを1つ選び、Issue を作る。" },
-        { "at": ".github/workflows/gradle-cache.yml", "branch": true, "text": "5時30分: ライブラリのキャッシュがなければ、保存し直す。" },
+        { "at": ".github/workflows/dependency-cache.yml", "branch": true, "text": "5時30分: ライブラリのキャッシュがなければ、保存し直す。" },
         { "at": ".github/workflows/report-failures.yml", "branch": true, "text": "9時: main で失敗したワークフローがあれば、Issue を作る。" },
         { "at": ".github/workflows/codeql-issues.yml", "branch": true, "text": "9時30分: 見つかった脆弱性の Issue を作る。直っていれば、Issue を閉じる。" },
         { "at": ".github/workflows/record-metrics.yml", "branch": true, "text": "10時: マージのときに記録できなかった PR を、Langfuse に送る。" },

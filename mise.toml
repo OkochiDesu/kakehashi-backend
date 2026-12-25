@@ -4,3 +4,13 @@
 
 [tools]
 java = "temurin-25"   # Kotlin のビルドに使う JDK。最新の LTS（理由は docs/adr/infra-0006-jdk-spring-boot-versions.md）。Gradle と Kotlin 本体は Gradle Wrapper（gradlew）で固定する
+
+# CI、自動化の Claude、手元のどれも、次の名前で呼ぶ。アプリの言語やビルドの道具を変えるときは、run の中身だけを変える。
+
+[tasks.build]
+description = "アプリのビルドとテストをすべて行う"
+run = "./gradlew build"
+
+[tasks.versions]
+description = "開発ツールが動くことを確かめ、版を表示する"
+run = "java -version"

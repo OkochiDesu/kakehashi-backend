@@ -107,8 +107,9 @@ AI レビューの分は作った（[review-accuracy.md](workflows/review-accura
 
 ### 6. 別のリポジトリへの展開
 
-[手順書](notes/new-repository.md)と、GitHub の設定をまとめて作るスクリプトを用意した。
+[手順書](notes/new-repository.md)と、GitHub の設定をまとめて作るスクリプトを用意した。アプリの言語に関わる部分は、少数のファイルに集めた（[infra-0028](adr/infra-0028-language-parts.md)）。
 
+- [ ] Kotlin のコードと、このリポジトリの過去の記録を除いた、テンプレート用のリポジトリを作る。名前と公開範囲は人間が決める
 - [ ] 手順を、実際に別のリポジトリで通して試し、足りない作業を書き足す
 
 ## 将来検討（今回は対応しない）

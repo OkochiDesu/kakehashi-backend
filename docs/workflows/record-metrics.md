@@ -40,7 +40,7 @@ flowchart TD
 | 名前 | 内容 |
 | --- | --- |
 | `name` | 道具の名前。`Read`、`Edit`、`Bash` など |
-| `command` | `Bash` のときだけ、コマンドの最初の1語。`git`、`gradlew` など |
+| `command` | `Bash` のときだけ、コマンドの最初の1語。`git`、`mise` など |
 | `agent` | `Agent` のときだけ、呼び出した別の Claude の種類。`goldfish-review` など |
 | `subagent` | レビュー役など、呼び出された別の Claude が使ったか |
 | `parent` | 別の Claude が使ったとき、その Claude を呼び出した道具の番号（`tools` の何番目か。0 から） |

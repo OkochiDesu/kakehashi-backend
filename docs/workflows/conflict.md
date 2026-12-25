@@ -87,7 +87,7 @@ AI が解消する条件は、次の3つです。
 
 | 決めたこと | 理由 |
 | --- | --- |
-| 今の版の CI を始めた人を確かめる | Claude は `./gradlew build` で PR のビルドスクリプトを実行し、そのジョブには Claude のトークンがあるため。`ai-review.yml` と `ai-fix.yml` も同じ条件で動く |
+| 今の版の CI を始めた人を確かめる | Claude は `mise run build` で PR のビルドスクリプトを実行し、そのジョブには Claude のトークンがあるため。`ai-review.yml` と `ai-fix.yml` も同じ条件で動く |
 | Claude には書き込みをさせない | [自動実装](ai-implement.md)と同じ守り方 |
 | push の前に、競合の印と、Claude への制限を決めるファイルを調べる | 印が残ったままの版や、Claude が制限を書き換えた版を push しないため。制限を決めるファイルは、`main` の版と同じかを見る |
 | `kakehashi-ai` に workflows の権限を足さない | 足すと、`kakehashi-ai` のトークンでワークフローを書き換えられるため。`.github/workflows/` の変更を取り込んで push が拒否されたら、人間に知らせる |

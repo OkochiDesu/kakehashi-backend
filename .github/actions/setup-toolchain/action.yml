@@ -1,18 +1,21 @@
 name: Setup toolchain
-description: mise.toml に書かれたバージョンの JDK を入れ、main で保存した Gradle 本体とライブラリを取り出す。JDK は devcontainer と同じ定義を使う
+description: mise.toml に書かれた版の開発ツールを入れ、main で保存したライブラリを取り出す。開発ツールは devcontainer と同じ定義を使う
 
 inputs:
   cache:
-    description: 入れた JDK をキャッシュに保存し、次から使うか。Claude が動くジョブでは "false" にする（Claude が書き換えた JDK を、ほかのワークフローが使わないようにするため）
+    description: 入れた開発ツールをキャッシュに保存し、次から使うか。Claude が動くジョブでは "false" にする（Claude が書き換えた開発ツールを、ほかのワークフローが使わないようにするため）
     default: "true"
 
 outputs:
-  gradle-cache-key:
-    description: 今の Gradle の設定に対応するキャッシュの名前。gradle-cache.yml が保存に使う
-    value: ${{ steps.gradle.outputs.cache-primary-key }}
-  gradle-cache-hit:
-    description: 今の Gradle の設定と同じキャッシュがあったら "true"
-    value: ${{ steps.gradle.outputs.cache-hit }}
+  cache-path:
+    description: ライブラリの置き場所。dependency-cache.yml が保存に使う
+    value: ${{ steps.app.outputs.path }}
+  cache-key:
+    description: 今のライブラリの設定に対応するキャッシュの名前。dependency-cache.yml が保存に使う
+    value: ${{ steps.app.outputs.key }}
+  cache-hit:
+    description: 今のライブラリの設定と同じキャッシュがあったら "true"
+    value: ${{ steps.dependencies.outputs.cache-hit }}
 
 runs:
   using: composite
@@ -22,16 +25,31 @@ runs:
         cache: ${{ inputs.cache }}
     - name: バージョンを表示する
       shell: bash
+      run: mise run versions
+
+    # アプリの言語で変えるのは、このステップだけ。今は Gradle 本体とライブラリ
+    - name: ライブラリの置き場所と、キャッシュの名前を決める
+      id: app
+      shell: bash
+      env:
+        PREFIX: gradle-${{ runner.os }}-
+        HASH: ${{ hashFiles('*.gradle.kts', 'gradle/**') }}
+        CLAUDE_JOB: ${{ inputs.cache == 'false' }}
       run: |
-        java -version 2>&1 | head -1
-    # 毎回ダウンロードすると、配布元（Maven Central）が「アクセスが多すぎる」（429）と断り、ビルドが失敗することがある。
-    # 保存は gradle-cache.yml だけが行う。Gradle の設定を変えた PR では、近いキャッシュを使い、足りない分だけをダウンロードする
-    - name: Gradle 本体とライブラリを、キャッシュから取り出す
-      id: gradle
+        {
+          echo "prefix=$PREFIX"
+          echo "key=$PREFIX$HASH"
+          printf 'path<<PATH_END\n%s\n%s\nPATH_END\n' '~/.gradle/caches' '~/.gradle/wrapper'
+        } >> "$GITHUB_OUTPUT"
+        # 1回しかビルドしないジョブでは、Gradle を裏に残さない。残すと、動いたままのファイルを保存することになる
+        [ "$CLAUDE_JOB" = true ] || echo "GRADLE_OPTS=-Dorg.gradle.daemon=false" >> "$GITHUB_ENV"
+
+    # 毎回ダウンロードすると、配布元が「アクセスが多すぎる」（429）と断り、ビルドが失敗することがある。
+    # 保存は dependency-cache.yml だけが行う。ライブラリの設定を変えた PR では、近いキャッシュを使い、足りない分だけをダウンロードする
+    - name: ライブラリを、キャッシュから取り出す
+      id: dependencies
       uses: actions/cache/restore@v6
       with:
-        path: |
-          ~/.gradle/caches
-          ~/.gradle/wrapper
-        key: gradle-${{ runner.os }}-${{ hashFiles('*.gradle.kts', 'gradle/**') }}
-        restore-keys: gradle-${{ runner.os }}-
+        path: ${{ steps.app.outputs.path }}
+        key: ${{ steps.app.outputs.key }}
+        restore-keys: ${{ steps.app.outputs.prefix }}

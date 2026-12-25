@@ -65,7 +65,7 @@ title="[AI] $(jq -r '.title | gsub("[\r\n]"; " ")' <<< "$PROPOSAL")"
 body=$(jq -r '
   "### 目的", "", .goal, "",
   "### 作るもの・変更するもの", "", (.changes[] | "- `\(.path)`（\(if .status == "added" then "新しく作る" else "変更" end)）: \(.what)"), "",
-  "### 完了の条件", "", (.acceptance[] | "- \(.)"), "- `./gradlew build` と `bash .github/scripts/ci/check-docs.sh` が成功する", "",
+  "### 完了の条件", "", (.acceptance[] | "- \(.)"), "- `mise run build` と `bash .github/scripts/ci/check-docs.sh` が成功する", "",
   "### やらないこと", "",
   "- 上に書いたファイル以外の変更。必要だと分かったときは、変えずに `.ai/followups/` に書く",
   "- 構成の地図の説明（`docs/map/extra.json`）の変更。説明が足りなくても、`.ai/followups/` に書かない",

@@ -22,7 +22,7 @@ GitHub Actions のワークフロー本体。19あります。
 | [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 | [project-map.yml](project-map.yml) | `main` への push / 手動実行 | 構成の地図（[docs/map](../../docs/map/README.md)）を作り直し、GitHub Pages に公開する |
-| [gradle-cache.yml](gradle-cache.yml) | Gradle の設定を変える `main` への push / 毎日5時30分（日本時間） / 手動実行 | CI と Claude のジョブが使う Gradle 本体とライブラリを、キャッシュに保存する |
+| [dependency-cache.yml](dependency-cache.yml) | `main` への push / 毎日5時30分（日本時間） / 手動実行 | CI と Claude のジョブが使うライブラリを、キャッシュに保存する |
 
 次のワークフローの流れと設計の理由は、長いので [docs/workflows/](../../docs/workflows/README.md) に分けています。
 
@@ -63,18 +63,19 @@ GitHub Actions のワークフロー本体。19あります。
 | シェルスクリプトの書き方 | [shellcheck](https://www.shellcheck.net/) |
 | スクリプトの試験 | [scripts/](../scripts/README.md) の各フォルダと `.claude/hooks/` の `tests/test-*.sh` |
 | 文書のリンク切れと、`docs/` の目次への載せ忘れ | [check-docs.sh](../scripts/ci/check-docs.sh) |
-| アプリのビルドとテスト | `./gradlew build`。JDK は `mise.toml` の版（[setup-toolchain](../actions/setup-toolchain/README.md)） |
+| アプリのビルドとテスト | `mise run build`。中身のコマンドと開発ツールの版は `mise.toml` に書く（[setup-toolchain](../actions/setup-toolchain/README.md)） |
 
-PR の中のファイルを実行するので、シークレットと書き込みの権限は渡しません。自動実装と自動修正の Claude も、同じ JDK で `./gradlew build` を実行し、成功を確かめてから終えます。
+PR の中のファイルを実行するので、シークレットと書き込みの権限は渡しません。自動実装と自動修正の Claude も、同じ開発ツールで `mise run build` を実行し、成功を確かめてから終えます。
 
-## gradle-cache.yml
+## dependency-cache.yml
 
-CI と Claude のジョブが `./gradlew build` で使う Gradle 本体とライブラリを、`main` で保存します。毎回ダウンロードすると、配布元の Maven Central が「アクセスが多すぎる」（429）と断り、変更と関係なく CI が失敗することがあるためです。
+CI と Claude のジョブが `mise run build` で使うライブラリ（今は Gradle 本体とライブラリ）を、`main` で保存します。毎回ダウンロードすると、配布元の Maven Central が「アクセスが多すぎる」（429）と断り、変更と関係なく CI が失敗することがあるためです。
 
 | 決めたこと | 理由 |
 | --- | --- |
 | CI ではなく、`main` で動く専用のワークフローで保存する | PR で保存したキャッシュは、ほかの PR から使えないため |
 | PR と Claude のジョブは、取り出すだけにする | PR の変更や Claude が書き換えたものを、ほかの実行に使わせないため |
+| `main` へのすべての push で動かし、キャッシュがあれば何もしない | 言語ごとに違うファイルの名前を、ここに書かないため |
 | 毎日、キャッシュがあるかを確かめる | 使われないキャッシュや古いキャッシュは、GitHub が消すため |
 
 ## human-tasks.yml
@@ -230,7 +231,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     PR["mise.toml / .devcontainer/**\nを変更するPR"] --> J1["actions-toolchainジョブ\nsetup-toolchain action が動くか確認"]
-    PR --> J2["devcontainer-buildジョブ\nDockerfileから実際にビルドし\njava -versionを確認"]
+    PR --> J2["devcontainer-buildジョブ\nDockerfileから実際にビルドし\nmise run versionsを確認"]
 ```
 
-開発環境の定義（JDKバージョンやdevcontainer）を変えたときに、手元の環境が壊れた状態で `main` に入るのを防ぐゲート役です。
+開発環境の定義（開発ツールの版やdevcontainer）を変えたときに、手元の環境が壊れた状態で `main` に入るのを防ぐゲート役です。
