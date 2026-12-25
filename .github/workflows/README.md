@@ -19,7 +19,7 @@ GitHub Actions のワークフロー本体。19あります。
 | [daily-improve.yml](daily-improve.yml) | 毎日6時（日本時間） / 手動実行 | Claudeが文書か足りないテストの改善を1つ選んでIssueを作り、`ai-implement.yml` を始める |
 | [record-metrics.yml](record-metrics.yml) | `main` への push / 毎日10時（日本時間） / 手動実行 | マージされた PR ごとに、人間の指摘の数や使用量を数え、`metrics` ブランチと Langfuse に記録する |
 | [review-accuracy.yml](review-accuracy.yml) | AI レビューの指示かモデルを変えるPR（案内だけ） / 手動実行 | 問題が分かっている過去の PR を AI にレビューさせ、見つけられた数を変える前と比べる |
-| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | 人間がレビューしてよい PR に「PR_確認待ち」ラベルと、確認が要るかどうかの判定のラベルを付ける |
+| [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | CI と AI の作業が終わった PR に「PR_確認待ち」か「PR_確認不要」を付け、影響の小さい PR をマージする。終わった PR のラベルを片付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 | [project-map.yml](project-map.yml) | `main` への push / 手動実行 | 構成の地図（[docs/map](../../docs/map/README.md)）を作り直し、GitHub Pages に公開する |
 | [dependency-cache.yml](dependency-cache.yml) | `main` への push / 毎日5時30分（日本時間） / 手動実行 | CI と Claude のジョブが使うライブラリを、キャッシュに保存する |
@@ -143,13 +143,13 @@ CodeQL のアラートごとに Issue を作ります。本文は Issue のフ�
 
 ## pr-ready.yml
 
-人間がレビューしてよい PR に、ラベル「PR_確認待ち」を付けます。PR の一覧をこのラベルで絞ると、今レビューしてよい PR だけが出ます（リンクは [README](../../README.md) の「人間が行うこと」）。
+CI と AI の作業が終わった PR に、「PR_確認待ち」（人間が見る）か「PR_確認不要」（自動マージの対象）のどちらかを付けます。見分け方は[判定の条件](../../docs/workflows/pr-impact.md)、ラベル全体の移り変わりは [status.md](../status.md#pr-の状態) にあります。
 
-あわせて、確認が要るかどうかの判定のラベルも付けます（[判定の条件](../../docs/workflows/pr-impact.md)）。影響の小さい PR は、`merge` ジョブが自動でマージします（[自動マージの説明](../../docs/workflows/auto-merge.md)）。
+あわせて、影響レベルのラベルも付けます。「PR_確認不要」の PR は、`merge` ジョブが自動でマージします（[自動マージの説明](../../docs/workflows/auto-merge.md)）。
 
 ### ラベルが付く条件
 
-次をすべて満たす PR に付け、満たさなくなったら外します。
+次をすべて満たす PR に、2つのうちどちらかを付け、満たさなくなったら外します。
 
 | 条件 | 補足 |
 | --- | --- |
@@ -168,6 +168,7 @@ Claude の返信とは、`kakehashi-ai` の投稿か、持ち主のアカウン�
 
 ### ラベルの動き
 
+- マージするか閉じると、確認中のラベルは次の実行で外れます。マージした PR には、影響レベル（「PR_影響小」「PR_影響中」「PR_影響大」）と、「PR_自動マージ」か「PR_人間マージ」が残ります。
 - push すると、競合の確認が終わったとき（目安は1分以内）に、新しい版の CI がまだ成功していないので外れます。CI、AI レビュー、指摘への対応が終わると、また付きます。
 - 条件を満たす PR が複数あれば、すべてに付きます。
 - GitHub から読み取れなかった PR のラベルは変えず、実行を失敗にします。

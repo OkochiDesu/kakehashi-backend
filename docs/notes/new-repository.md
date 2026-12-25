@@ -209,8 +209,8 @@ gh workflow disable record-metrics.yml --repo <リポジトリ>
 1. PR を1つ作り、CI が成功し、AI レビューが付く
 2. Issue に「Issue_Workflows実行依頼」を付けると、PR ができる
 3. PR の行にコメントすると、AI が直して返信する
-4. CI とレビューが終わった PR に、「PR_確認待ち」と、「PR_影響小」か「PR_要確認」が付く
-5. 「PR_影響小」が正しく付くことを数件で確かめてから、`gh variable set AUTO_MERGE --body on` で自動マージを始める
+4. CI とレビューが終わった PR に、「PR_確認待ち」か「PR_確認不要」と、影響レベルのラベルが付く
+5. 「PR_確認不要」が正しく付くことを数件で確かめてから、`gh variable set AUTO_MERGE --body on` で自動マージを始める
 
 最初の push の後に止めた2つのワークフローは、使う鍵を登録してから、`gh workflow enable` で動かします。`daily-improve.yml` は、`CLAUDE_CODE_OAUTH_TOKEN` と、PR を作るための `KAKEHASHI_AI_PRIVATE_KEY` を使います。`record-metrics.yml` は、 `langfuse` の鍵を使います。
 
