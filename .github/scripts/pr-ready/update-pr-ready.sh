@@ -14,8 +14,7 @@
 #          - 下書きではない
 #          - main と競合していない（GitHub が計算し終えていないときは、競合していないとみなす。pr-conflict-scan.yml の終了で調べ直す）
 #          - 今の版で、CI（ci.yml のジョブ「check」）が成功している
-#          - 今の版の AI レビューが終わっている。今の版をレビュー済みか、自動のレビューが上限（MAX_REVIEWS）に達したか、
-#            自動実装が作ったばかりで、人間が確かめるファイルがある PR（ai-review の check-first-version.sh で調べる。select-pr.sh が、レビューせずに PR に理由を書く）。
+#          - 今の版の AI レビューが終わっている。今の版をレビュー済みか、自動のレビューが上限（MAX_REVIEWS）に達した PR。
 #            Dependabot の PR は、AI レビューが動かないので待たない
 #          - AI レビューの指摘に、すべて返信が付いている。行への指摘は、解決済みか、最後に Claude の返信があるもの。
 #            レビューの本文の「差分にない行への指摘」は、返信済みを示す HTML コメント（<!-- ai-fix:review-<番号> -->）があるもの。
@@ -39,7 +38,7 @@ failed=0
 # 満たさない理由を1つ返す。満たすときは何も返さない。GitHub からの読み取りに失敗したら、終了コード 1
 # コマンド置換の中では set -e が効かないので、読み取りのたびに失敗を確かめる
 not_ready_reason() { # not_ready_reason <PR の JSON>
-  local pr="$1" number sha check reviews threads files
+  local pr="$1" number sha check reviews threads
   number=$(jq -r .number <<< "$pr")
   sha=$(jq -r .headRefOid <<< "$pr")
   [ "$(jq -r .isDraft <<< "$pr")" = false ] || { echo "下書き"; return 0; }
@@ -56,14 +55,9 @@ not_ready_reason() { # not_ready_reason <PR の JSON>
   # Dependabot の PR は、ai-review の select-pr.sh がレビューしないので、AI レビューを待たない
   if [[ "$(jq -r '.author.login // ""' <<< "$pr")" != *dependabot* ]] \
     && [ "$(jq --arg sha "$sha" 'any(.[]; .commit_id == $sha)' <<< "$reviews")" != true ]; then
-    local count first
+    local count
     count=$(jq --arg marker "$MANUAL_MARKER" '[.[] | select(.body // "" | endswith($marker) | not)] | length' <<< "$reviews")
-    first=$(bash "$(dirname "$0")/../ai-review/check-first-version.sh" "$number") || return 1
-    if [ "$first" = true ]; then
-      files=$(bash "$(dirname "$0")/../pr-impact/list-files-to-review.sh" "$number") || return 1
-      [ -n "$files" ] || first=false
-    fi
-    [ "$count" -ge "$MAX_REVIEWS" ] || [ "$first" = true ] || { echo "AI レビューが終わっていない"; return 0; }
+    [ "$count" -ge "$MAX_REVIEWS" ] || { echo "AI レビューが終わっていない"; return 0; }
   fi
 
   # shellcheck disable=SC2016 # $ で始まるのは GraphQL の変数

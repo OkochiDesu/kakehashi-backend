@@ -39,7 +39,6 @@
 | ファイル | 呼び出すジョブ | 内容 |
 | --- | --- | --- |
 | [select-pr.sh](ai-review/select-pr.sh) | `select` | 対象の PR と、レビューする必要があるかを調べる |
-| [check-first-version.sh](ai-review/check-first-version.sh) | `select`（`select-pr.sh` から）、`pr-ready.yml` | 自動実装が作った最初の版のままで、作る前のレビューの結果が残っているかを調べる |
 | [collect-pr.sh](ai-review/collect-pr.sh) | `review`（Claude が動く前） | 差分、依頼、前の指摘をファイルにまとめる |
 | [post-review.sh](ai-review/post-review.sh) | `publish` | 指摘を、差分の行か、ファイル全体へのコメントとして書く。変更していないファイルへの指摘は、レビューの本文に書く。承認はしない |
 | [test-ai-review.sh](ai-review/tests/test-ai-review.sh) | なし（CI と手元で実行する） | 上の4つを試す |
@@ -123,7 +122,7 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 
 | ファイル | 呼び出すところ | 内容 |
 | --- | --- | --- |
-| [list-files-to-review.sh](pr-impact/list-files-to-review.sh) | `ai-review/select-pr.sh`、`pr-ready/update-pr-ready.sh`、`check-review-needed.sh` | PR が変えたファイルから、人間が確かめるものを選ぶ |
+| [list-files-to-review.sh](pr-impact/list-files-to-review.sh) | `check-review-needed.sh` | PR が変えたファイルから、人間が確かめるものを選ぶ |
 | [files-to-review.jq](pr-impact/files-to-review.jq) | 上のスクリプト、`daily-improve/create-issue.sh` | 影響レベルの分け方 |
 | [check-review-needed.sh](pr-impact/check-review-needed.sh) | 下の2つのスクリプト | 1つの PR について、人間の確認が要るかを判定する |
 | [update-impact-label.sh](pr-impact/update-impact-label.sh) | `pr-ready.yml` | 判定のラベルを付け外しする |

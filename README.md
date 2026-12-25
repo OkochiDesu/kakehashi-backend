@@ -43,7 +43,7 @@ flowchart TD
     D --> E{"ファイルの変更は\nあった?"}
     E -- いいえ --> F["元の Issue にコメントして終了"]
     E -- はい --> H["スクリプトがコミットして push し、\nPR を作成"]
-    H --> CI["CI が検査し、成功したら\n別の Claude がレビューして\n指摘をコメントする（※）"]
+    H --> CI["CI が検査し、成功したら\n別の Claude がレビューして\n指摘をコメントする"]
     CI --> I{"人間: PR を確認"}
     CI -->|指摘あり| M
     I -- 直してほしい --> C["人間: PR の行にコメントする"]
@@ -58,8 +58,6 @@ flowchart TD
     P -- する --> R["人間: 回答欄にチェックを付ける"]
     R --> S
 ```
-
-※ 自動実装が PR を作った直後の1回は、作る前に確かめているため、レビューを省きます。
 
 ### 人間が行うこと
 
@@ -87,7 +85,7 @@ flowchart TD
 ### Claude の権限と、従うルール
 
 - Claude Code を動かすジョブには読み取り専用のトークンだけを渡し、`git commit` / `git push` / `gh` コマンドの実行も禁止しています。コミット・push・PR 作成・Issue 操作は、すべて別ジョブのスクリプトが行います（詳細: [自動実装の説明](docs/workflows/ai-implement.md)）。
-- PR を出す前に、変更を作った経緯を知らない別の Claude が変更を確かめます（最大2往復）。結果は PR の「別の Claude によるレビュー」に書かれます。
+- PR を出す前に、変更を作った経緯を知らない別の Claude が変更を確かめます（最大2往復）。結果は PR の「別の Claude によるレビュー」に書かれます。PR を作った後の AI レビューとは別に行います。
 - 手元の Claude Code が作った PR と、後から直した PR は、CI が成功した後に Claude がレビューし、`kakehashi-reviewer[bot]` の名前で指摘を書きます。1つの PR で2回までで、承認はしません（詳細: [AI レビューの説明](docs/workflows/ai-review.md)）。
 - 自動実装の Claude は、`main` にある [CLAUDE.md](CLAUDE.md) に従います。マージ前の変更は反映されません。手元の Claude Code は、開いているブランチの CLAUDE.md に従います。
 

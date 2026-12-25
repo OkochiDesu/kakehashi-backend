@@ -35,10 +35,6 @@ case "$*" in
   "pr list"*) cat "$WORK/prs.json" ;;
   *"/check-runs"*) [ -n "${FAIL_READ:-}" ] && exit 1; jq -r "${@: -1}" "$WORK/checks.json" ;;
   "api --paginate repos/o/r/pulls/7/reviews"*) cat "$WORK/reviews.json" ;;
-  "api repos/o/r/pulls/7") jq --argjson commits "$COMMITS" --arg body "${BODY-## 別の Claude によるレビュー}" '.[0] | {head: {ref: .headRefName}, body: $body, commits: $commits}' "$WORK/prs.json" ;;
-  *"/issues/7/timeline?"*) echo "[{\"event\": \"${EVENT:-committed}\"}]" ;;
-  *"/pulls/7/files?"*) echo "[{\"filename\": \"${CHANGED:-src/main/A.kt}\", \"status\": \"modified\"}]" ;;
-  "api repos/o/r/pulls/7 --jq .changed_files") echo 1 ;;
   "api graphql"*) jq '{data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}' "$WORK/threads.json" ;;
   "api --paginate repos/o/r/issues/7/comments"*) cat "$WORK/comments.json" ;;
   "pr edit"*)
@@ -71,10 +67,10 @@ comment() { # comment <書いた人> <種類> <本文> : 会話欄のコメン�
   jq --arg login "$1" --arg type "$2" --arg body "$3" '. + [{user: {login: $login, type: $type}, body: $body}]' "$work/comments.json" > "$work/c.json" \
     && mv "$work/c.json" "$work/comments.json"
 }
-reset() { pr; checks success; reviews new; echo '[]' > "$work/threads.json"; echo '[]' > "$work/comments.json"; COMMITS=3; }
+reset() { pr; checks success; reviews new; echo '[]' > "$work/threads.json"; echo '[]' > "$work/comments.json"; }
 labeled() { # labeled <説明> <期待: 付ける、外す、なし> [期待する終了コード]
   : > "$work/log"
-  COMMITS="$COMMITS" bash "$scripts/update-pr-ready.sh" > "$work/out" 2>&1
+  bash "$scripts/update-pr-ready.sh" > "$work/out" 2>&1
   local status=$? got=なし
   grep -q -- "--add-label PR_確認待ち" "$work/log" && got=付ける
   grep -q -- "--remove-label PR_確認待ち" "$work/log" && got=外す
@@ -96,11 +92,7 @@ checks failure success; labeled "やり直した CI が成功すれば、その�
 reset; reviews old; labeled "今の版の AI レビューが終わっていなければ付けない" なし
 reviews a b; labeled "自動のレビューが上限に達していれば、今の版を見ていなくても付ける" 付ける
 reviews a b:manual; labeled "手動の実行のレビューは、上限の回数に数えない" なし
-reset; reviews; pr '.[0].headRefName = "ai/issue-5-1"'; COMMITS=1; labeled "自動実装が作ったばかりの PR は、AI レビューなしで付ける" 付ける
-CHANGED=docs/a.md labeled "自動実装が作ったばかりでも、人間が確かめるファイルがなければ、AI レビューを待つ" なし
-BODY="" labeled "自動実装の PR でも、作る前のレビューの結果がなければ、AI レビューを待つ" なし
-EVENT=head_ref_force_pushed labeled "コミットを作り直した版は、1つのままでも AI レビューを待つ" なし
-COMMITS=2; labeled "自動実装の PR も、直した後は AI レビューを待つ" なし
+reset; reviews; pr '.[0].headRefName = "ai/issue-5-1"'; labeled "自動実装が作ったばかりの PR も、AI レビューを待つ" なし
 reset; reviews; pr '.[0].author.login = "app/dependabot"'; labeled "Dependabot の PR は、AI レビューを待たずに付ける" 付ける
 pr '.[0].author.login = "app/dependabot" | .[0].isDraft = true'; labeled "Dependabot の PR も、下書きには付けない" なし
 

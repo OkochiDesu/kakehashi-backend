@@ -30,7 +30,7 @@ human_only=(
   '\.github/scripts/ai-implement/(confirm-start|create-pr)\.sh'
   '\.github/scripts/ai-fix/(select-findings|apply-fix)\.sh'
   '\.github/scripts/ai-resolve-conflict/apply-merge\.sh'
-  '\.github/scripts/ai-review/(select-pr|check-first-version)\.sh'
+  '\.github/scripts/ai-review/select-pr\.sh'
   '\.github/scripts/pr-conflict-scan/scan-conflicts\.sh'
   '\.github/scripts/human-tasks/check-human-tasks\.sh'
   '\.github/scripts/pr-impact/.*'
