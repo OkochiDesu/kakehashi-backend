@@ -21,7 +21,7 @@
 #     1. main、試す版、問題の PR の当時の版を取得する
 #     2. 答えにつながるファイルを消し、当時の差分と説明を置く … scripts/review-accuracy/prepare-case.sh
 #     3. Claude が、試す版の指示とモデルでレビューする。使えるのはファイルを読む道具だけ
-#     4. 結果にトークンが含まれていないか調べ、ファイルにする
+#     4. 結果にトークンが含まれていないか調べ、ファイルにする … scripts/claude-output/save-result.sh
 #     5. 消したファイルを戻し、別の Claude が、正解と同じ問題を指摘しているかを照らし合わせる
 #     6. 点数のファイルにする                               … scripts/review-accuracy/record-score.sh
 #     │ 点数のファイル、指摘の内容
@@ -226,20 +226,10 @@ jobs:
           JOB_TOKEN: ${{ github.token }}
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
-          if [ -z "$RESULT" ] || [ -z "$CLAUDE_TOKEN" ] || [ -z "$JOB_TOKEN" ]; then
-            echo "::error::レビューの結果かトークンが空のため、中止しました"
-            exit 1
-          fi
-          for token in "$CLAUDE_TOKEN" "$JOB_TOKEN"; do
-            encoded=$(printf '%s' "$token" | base64 -w0)
-            case "$RESULT" in
-              *"$token"* | *"$encoded"*)
-                echo "::error::レビューの結果にトークンが含まれているため、中止しました。トークンを無効にして作り直してください"
-                exit 1
-                ;;
-            esac
-          done
-          jq -e 'select(has("summary") and has("findings"))' <<< "$RESULT" > "$RUNNER_TEMP/review.json"
+          # 作業フォルダのスクリプトは、答えにつながるファイルと一緒に消してある
+          git checkout -q HEAD -- .github/scripts/claude-output
+          bash .github/scripts/claude-output/save-result.sh "$RUNNER_TEMP/review.json"
+          jq -e 'has("summary") and has("findings")' "$RUNNER_TEMP/review.json" > /dev/null
           jq 'map(select(.type == "result")) | last | .total_cost_usd | tonumber' "$EXECUTION_FILE" > "$RUNNER_TEMP/review-cost"
 
       # レビューが終わったので、正解とスクリプトを main の版に戻す

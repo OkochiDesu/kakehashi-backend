@@ -31,24 +31,11 @@ summary="$handoff/summary.md"
 names="$RUNNER_TEMP/names.txt"
 find "$handoff" > "$names"
 
-# 見つからなかったとき（grep の終了コードが 1）だけ先へ進む。読み取りに失敗したとき（2 以上）も止める
-stop_if_found() {
-  local message="$1" status=0
-  shift
-  grep -rqa "$@" || status=$?
-  if [ "$status" -eq 0 ]; then
-    echo "::error::${message}"
-    exit 1
-  elif [ "$status" -ne 1 ]; then
-    echo "::error::成果物を調べられなかったため、中止しました"
-    exit 1
-  fi
-}
-
 # トークンや秘密鍵の形をした文字列があれば、公開せずに止める（implement の検査との二重の確認）
-stop_if_found "成果物に、トークンや秘密鍵のような文字列が含まれているため、中止しました" \
-  -E 'sk-ant-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9_]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----' \
-  "$handoff" "$names"
+if ! reason=$(bash "$(dirname "$0")/../claude-output/find-secrets.sh" --shapes-only "$handoff" "$names"); then
+  echo "::error::成果物に、${reason:-問題がある}ため、中止しました"
+  exit 1
+fi
 
 # 先頭の「[AI]」と「要確認:」は、PR のタイトルでは重複するので除く
 title=$(gh issue view "$ISSUE_NUMBER" --json title --jq '.title')
