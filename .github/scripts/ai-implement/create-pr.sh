@@ -66,21 +66,30 @@ create_followups() {
 
 if [ ! -s "$patch" ]; then
   create_followups "ファイルの変更なし"
-  # 続きの Issue が1件でも作れていなければ、元の Issue を閉じると残りの作業が見えなくなるので、引き継いだことにしない。
-  # CodeQL のアラートの Issue は、閉じてもアラートが残っていれば開き直されるので（codeql-issues/sync-issues.sh）、閉じない。
-  # 本文を読めず、どちらか分からないときも閉じない。止めずに、続きの Issue の一覧を元の Issue に残す
+  # 次のどれかなら、引き継いだことにせず、元の Issue を開いたままにする（理由は .github/docs/ai-implement.md の「確認用の Issue」）
+  #   - 続きの Issue を1件でも作れていない
+  #   - Claude が要約を書かずに終わった（no-summary）
+  #   - CodeQL のアラートの Issue
+  #   - 「Issue_Workflows実行依頼」が付いている。start ジョブが外した後に付け直されたもので、次の実行が待っている
+  #   - 本文とラベルを読めず、上の2つか分からない。止めずに、続きの Issue の一覧を元の Issue に残す
   handed_over=false
-  if [ "$followup_failed" = 0 ] && grep -q '^- http' "$followup_comment" && ! grep -q '^- ほかにも' "$followup_comment"; then
-    if issue_body=$(gh issue view "$ISSUE_NUMBER" --json body --jq '.body'); then
-      grep -q '<!-- codeql-alert:' <<< "$issue_body" || handed_over=true
+  if [ "$followup_failed" = 0 ] && [ ! -e "$handoff/no-summary" ] && grep -q '^- http' "$followup_comment" && ! grep -q '^- ほかにも' "$followup_comment"; then
+    if issue=$(gh issue view "$ISSUE_NUMBER" --json body,labels); then
+      if jq -e '((.body // "") | contains("<!-- codeql-alert:") | not) and all(.labels[]; .name != "Issue_Workflows実行依頼")' <<< "$issue" > /dev/null; then
+        handed_over=true
+      fi
     else
-      echo "::warning::Issue #${ISSUE_NUMBER} の本文を読めなかったため、閉じずに残します"
+      echo "::warning::Issue #${ISSUE_NUMBER} の本文とラベルを読めなかったため、閉じずに残します"
     fi
   fi
   comment="$RUNNER_TEMP/comment.md"
   {
     echo "AI が作業しましたが、ファイルの変更はありませんでした。"
     echo
+    if [ -e "$handoff/no-summary" ]; then
+      echo "Claude が最後の要約を書かずに終わったため、作業が途中の可能性があります。頼んだ作業が残っていないかを確かめてください。"
+      echo
+    fi
     if [ -s "$followup_comment" ]; then
       cat "$followup_comment"
       if [ "$handed_over" = true ]; then

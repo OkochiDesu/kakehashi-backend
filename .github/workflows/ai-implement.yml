@@ -363,6 +363,8 @@ jobs:
               echo "> [!WARNING]"
               echo "> Claude が最後の要約を書かずに終わりました。作業が途中の可能性があり、別の Claude によるレビューの結果も確かめられません。変更をそのまま信用せず、この PR を閉じてから、Issue に「Issue_Workflows実行依頼」ラベルをもう一度付けて、作り直すことを勧めます。"
             } > "$out/summary.md"
+            # 変更がないときは PR を作らないので、create-pr.sh はこの目印を見て、元の Issue を閉じずに知らせる
+            : > "$out/no-summary"
           fi
 
           # コミットメッセージの種類。中身は publish ジョブが確かめる

@@ -43,7 +43,11 @@ kind="$1 $2"
 case "$kind" in
   "issue view")
     if [ "${4:-}" = --json ] && [ "${5:-}" = author,labels,state ]; then echo "$DAILY_ISSUE"; exit; fi
-    if [ -n "${FAIL_BODY:-}" ] && [ "${5:-}" = body ]; then exit 1; fi
+    if [ "${5:-}" = body,labels ]; then
+      if [ -n "${FAIL_BODY:-}" ]; then exit 1; fi
+      jq -n --arg body "$ISSUE_TITLE" --argjson labels "${ISSUE_LABELS:-[]}" '{body: $body, labels: ($labels | map({name: .}))}'
+      exit
+    fi
     if [ -n "${ISSUE_LABELS:-}" ]; then jq "{labels: map({name: .})}" <<< "$ISSUE_LABELS"; exit; fi
     if [ -n "${ISSUE_BODY:-}" ]; then jq -Rs '{title: "t", body: .}' "$ISSUE_BODY"; else echo "$ISSUE_TITLE"; fi
     exit ;;
@@ -141,8 +145,12 @@ setup handed-fail; for i in 1 2; do echo "# t$i" | followup "$i.md"; done; FAIL_
 setup handed-many; for i in 1 2 3 4 5 6; do echo "# t$i" | followup "$i.md"; done; create_pr t; handed "5件を超えて作れない続きがある: 引き継いでいない" 0//なし
 setup handed-codeql; echo "# t1" | followup 1.md; create_pr "<!-- codeql-alert:3 -->"; handed "CodeQL のアラートの Issue: 閉じない" 0//なし
 
-setup handed-unread; echo "# t1" | followup 1.md; FAIL_BODY=1 create_pr t; handed "本文を読めない: 閉じない" 0//なし
-check "本文を読めなくても、続きの Issue の一覧を元の Issue に残す" あり "$(sed -n '/^>>> gh issue comment 9 /,$p' "$LOG" | grep -qF -- '- https://example.com/issues/1' && echo あり || echo なし)"
+setup handed-running; echo "# t1" | followup 1.md; ISSUE_LABELS='["bug"]' create_pr t; handed "ほかのラベルだけが付いている: 引き継いだ" 0/true/あり
+setup handed-again; echo "# t1" | followup 1.md; ISSUE_LABELS='["bug","Issue_Workflows実行依頼"]' create_pr t; handed "実行中に「Issue_Workflows実行依頼」を付け直した: 閉じない" 0//なし
+setup handed-nosummary; echo "# t1" | followup 1.md; : > "$handoff/no-summary"; create_pr t; handed "Claude が要約を書かずに終わった: 閉じない" 0//なし
+check "作業が途中の可能性があることを、元の Issue に書く" あり "$(log_has '作業が途中の可能性があります')"
+setup handed-unread; echo "# t1" | followup 1.md; FAIL_BODY=1 create_pr t; handed "本文とラベルを読めない: 閉じない" 0//なし
+check "本文とラベルを読めなくても、続きの Issue の一覧を元の Issue に残す" あり "$(sed -n '/^>>> gh issue comment 9 /,$p' "$LOG" | grep -qF -- '- https://example.com/issues/1' && echo あり || echo なし)"
 
 echo "--- 確認用の Issue の「進め方」"
 label_guide='その後、右の「Labels」で「Issue_Workflows実行依頼」を付けると実装が始まります'
