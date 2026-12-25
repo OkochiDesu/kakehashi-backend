@@ -58,12 +58,23 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 
 `kakehashi-merger` の Client ID だけは、ファイルではなく変数に登録します（4）。
 
-### Kotlin 以外のリポジトリで変えるもの
+### アプリの言語に合わせて変えるもの
 
-- `ci.yml` のビルドの手順、`setup-toolchain`、`gradle-cache.yml`
-- `.github/scripts/pr-impact/files-to-review.jq` の、テストの場所と拡張子（`src/test/` の `.kt`）
-- `dependabot.yml` のパッケージの種類
-- AI レビューの精度テストの問題（`review-accuracy/cases/`）。このリポジトリの過去の PR なので、新しく作るまで精度テストは使わない
+ほかのワークフローとスクリプトには、言語に関わることを書いていません（理由は [infra-0028](../adr/infra-0028-language-parts.md)）。
+
+| ファイル | 変えるところ | Nuxt の例（未確認） |
+| --- | --- | --- |
+| `mise.toml` | 開発ツールの版、`build` と `versions` のコマンド | `node`、`pnpm install && pnpm test && pnpm build` |
+| `.github/actions/setup-toolchain/action.yml` | ライブラリの置き場所と、キャッシュの名前 | pnpm の置き場所と、`pnpm-lock.yaml` |
+| `.github/scripts/pr-impact/files-to-review.jq` | 先頭の、アプリのテストの場所 | `test/` の `.test.ts` |
+| `.github/dependabot.yml` | パッケージの種類 | `npm` |
+| `.devcontainer/` | VS Code の拡張機能、保存する場所 | `~/.gradle` の指定を外す |
+| `CLAUDE.md`、`README.md`、`docs/rules/testing.md` | アプリの説明と、テストの決まり | Kotlin と DB の説明を外す |
+
+次の2つは、そのままでは使えません。
+
+- **構成の地図**: `.github/scripts/project-map/collect.jq` の、アプリの部分は Kotlin のコードを前提にしている
+- **AI レビューの精度テスト**: 問題（`review-accuracy/cases/`）はこのリポジトリの過去の PR なので、新しく作るまで使わない
 
 ## 2. GitHub App を用意する
 

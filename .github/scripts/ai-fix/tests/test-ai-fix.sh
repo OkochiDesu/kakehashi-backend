@@ -156,7 +156,7 @@ pr '.state = "MERGED"'; selected "閉じた PR には対応しない" false 0 wo
 echo "--- CI の失敗を集める"
 # 偽の CI の実行。jobs.json の失敗したステップと、ci-raw.log のログを返す
 jobs() { printf '%s\n' "$@" | jq -R 'split(":") | {name: .[0], conclusion: .[1]}' | jq -s '{jobs: [{steps: .}]}' > "$work/jobs.json"; }
-printf 'check\tGradle でビルドとテストを行う\t2026-12-21T01:02:03.4567890Z > Task :test FAILED\ncheck\tGradle でビルドとテストを行う\t2026-12-21T01:02:04.0000000Z BUILD FAILED\n' > "$work/ci-raw.log"
+printf 'check\tアプリのビルドとテストを行う\t2026-12-21T01:02:03.4567890Z > Task :test FAILED\ncheck\tアプリのビルドとテストを行う\t2026-12-21T01:02:04.0000000Z BUILD FAILED\n' > "$work/ci-raw.log"
 ci_selected() { # ci_selected <説明> <期待する go> <期待する件数> [CI の結果] [CI の版]
   CI_RUN_ID=900 CI_CONCLUSION="${4:-failure}" CI_HEAD_SHA="${5:-new}" MAX_CI_FIXES=2 CI_LABEL=PR_AI対応不可 selected "$1" "$2" "$3"
 }
@@ -165,20 +165,20 @@ fixes() { # fixes <kakehashi-ai が CI の失敗に返信した回数> : 知ら�
   jq -n --argjson n "$1" '[range($n) | {id: ., body: "x <!-- ai-fix:ci-\(.) -->", user: {login: "kakehashi-ai[bot]", type: "Bot"}}]
     + [{id: 99, body: "<!-- ai-fix:ci-1 -->", user: {login: "stranger", type: "User"}}]' > "$work/comments.json"
 }
-pr; files src/a.kt; fixes 0; jobs "リポジトリを取得する:success" "Gradle でビルドとテストを行う:failure"
+pr; files src/a.kt; fixes 0; jobs "リポジトリを取得する:success" "アプリのビルドとテストを行う:failure"
 ci_selected "ビルドとテストの失敗を、1件の指摘として集める" true 1
 check "CI の実行の番号と、場所を付けて渡す" "ci/900/CI の失敗" "$(jq -r '.[0] | "\(.kind)/\(.run)/\(.place)"' "$work/tmp/findings/findings.json")"
 check "ログから、ジョブ名、ステップ名、時刻を除く" "> Task :test FAILED,BUILD FAILED" "$(grep -E '^(> Task|BUILD)' "$work/tmp/findings/issue.md" | paste -sd,)"
-check "失敗したステップを書く" 1 "$(grep -c '^\*\*CI\*\*: 失敗したステップ: Gradle でビルドとテストを行う$' "$work/tmp/findings/issue.md")"
+check "失敗したステップを書く" 1 "$(grep -c '^\*\*CI\*\*: 失敗したステップ: アプリのビルドとテストを行う$' "$work/tmp/findings/issue.md")"
 check "直すときは、理由を出さない" "" "$(ci_notice)"
-jobs "Gradle でビルドとテストを行う:failure" "文書のリンク切れと、目次への載せ忘れを調べる:failure"; ci_selected "直せるステップが2つ失敗しても、直す" true 1
-jobs "JDK を入れる:failure" "Gradle でビルドとテストを行う:skipped"; ci_selected "コードのせいではないステップの失敗は直さない" false 0
-check "コードのせいではない失敗は、理由とステップと実行ログを PR に書く" "true/true/true" "$(ci_notice | grep -q '治らない理由' && echo true)/$(ci_notice | grep -q 'JDK を入れる' && echo true)/$(ci_notice | grep -qF 'actions/runs/900' && echo true)"
-jobs "Gradle でビルドとテストを行う:failure" "JDK を入れる:failure"; ci_selected "直せないステップがまざっていれば直さない" false 0
-jobs "Gradle でビルドとテストを行う:failure"; ci_selected "時間切れは直さない" false 0 timed_out
+jobs "アプリのビルドとテストを行う:failure" "文書のリンク切れと、目次への載せ忘れを調べる:failure"; ci_selected "直せるステップが2つ失敗しても、直す" true 1
+jobs "開発ツールを入れる:failure" "アプリのビルドとテストを行う:skipped"; ci_selected "コードのせいではないステップの失敗は直さない" false 0
+check "コードのせいではない失敗は、理由とステップと実行ログを PR に書く" "true/true/true" "$(ci_notice | grep -q '治らない理由' && echo true)/$(ci_notice | grep -q '開発ツールを入れる' && echo true)/$(ci_notice | grep -qF 'actions/runs/900' && echo true)"
+jobs "アプリのビルドとテストを行う:failure" "開発ツールを入れる:failure"; ci_selected "直せないステップがまざっていれば直さない" false 0
+jobs "アプリのビルドとテストを行う:failure"; ci_selected "時間切れは直さない" false 0 timed_out
 check "時間切れは、理由を PR に書く" true "$(ci_notice | grep -q 'timed_out' && echo true)"
 jobs; ci_selected "ジョブが始まらなかった失敗は直さない" false 0 startup_failure
-jobs "Gradle でビルドとテストを行う:failure"; fixes 1; ci_selected "1回直した後も、もう1回直す" true 1
+jobs "アプリのビルドとテストを行う:failure"; fixes 1; ci_selected "1回直した後も、もう1回直す" true 1
 fixes 2; ci_selected "2回直したら、もう直さない" false 0
 check "上限に達したら、人間に頼むことを PR に書く" true "$(ci_notice | grep -q '2回直しましたが' && echo true)"
 fixes 0; ci_selected "CI の後に push があれば、何もしない" false 0 failure older
@@ -189,9 +189,9 @@ files src/a.kt; pr '.author.login = "owner"'; ci_selected "人間が作った PR
 check "人間が作った PR では、CI について何も書かない" "/" "$(ci_notice)/$(notice)"
 pr; echo '[]' > "$work/comments.json"
 missing=""
-for step in "Gradle でビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる"; do grep -qF -- "- name: $step" "$workflows/ci.yml" || missing="$missing $step"; done
+for step in "アプリのビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる"; do grep -qF -- "- name: $step" "$workflows/ci.yml" || missing="$missing $step"; done
 check "直せるステップの名前が、ci.yml にある" "" "$missing"
-check "試験の直せるステップの名前が、select-findings.sh と同じ" 1 "$(grep -cF 'fixable_steps=("Gradle でビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる")' "$scripts/select-findings.sh")"
+check "試験の直せるステップの名前が、select-findings.sh と同じ" 1 "$(grep -cF 'fixable_steps=("アプリのビルドとテストを行う" "文書のリンク切れと、目次への載せ忘れを調べる")' "$scripts/select-findings.sh")"
 
 echo "--- push と返信"
 git init -q --bare "$work/origin.git"; git init -q -b main "$work/repo"; cd "$work/repo" || exit 1

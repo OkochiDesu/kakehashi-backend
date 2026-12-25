@@ -167,7 +167,7 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
           ($file_nodes[] | select(.path | startswith(".claude/agents/")) | select(.label as $l | $s | contains($l)) | {from: "claude-actions", to: .id, label: "レビューを依頼"}),
           (select($s | test("\\./\\.github/actions/[a-z-]+")) | $s | found("\\./(\\.github/actions/[a-z-]+)")[] | {from: $p, to: "\(.)/action.yml", label: $job}),
           (select($s | contains("anthropics/claude-code-action")) | {from: $p, to: "claude-actions", label: $job}),
-          (select($s | contains("\"run\":\"./gradlew")) | {from: $p, to: "build.gradle.kts", label: $job}),
+          (select($s | contains("\"run\":\"mise run build")) | {from: $p, to: "build.gradle.kts", label: $job}),
           (select($s | contains("tests/test-")) | {from: $p, to: "script-tests", label: $job}),
           (environment_name // empty | {from: $p, to: "env:\(.)", label: $job}),
           ($s | found("vars\\.([A-Z_]+)")[] | {from: $p, to: "var:\(.)", label: $job}),

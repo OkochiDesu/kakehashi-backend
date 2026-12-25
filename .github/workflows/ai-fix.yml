@@ -24,8 +24,8 @@
 #   [fix]      Claude が直す。権限は読み取りだけ
 #     1. PR の版と、指摘のファイルを受け取る
 #     2. 文章の書き方の規約を、tech-writing スキルから読み込む
-#     3. JDK を入れる                         … actions/setup-toolchain/action.yml
-#     4. Claude が直す。Gradle のファイルがあれば、ビルドとテストの成功を確かめさせる
+#     3. 開発ツールを入れる     … actions/setup-toolchain/action.yml
+#     4. Claude が直す。ビルドとテストの成功を確かめさせる
 #        別の Claude が変更を確かめる（1回）  … .claude/agents/goldfish-review.md
 #     5. 使用量と、許可されなかった操作を記録する。使用量と使った道具は、暗号化したやり取りの文章と一緒に、評価の記録のためにファイルでも残す（record-metrics.yml が集める）
 #     6. 変更内容と返信をファイルにまとめる
@@ -274,9 +274,9 @@ jobs:
           fi
           printf 'rules<<RULES_END\n%s\nRULES_END\n' "$rules" >> "$GITHUB_OUTPUT"
 
-      # Claude が Gradle でビルドとテストを確かめられるように、JDK を入れる。
-      # Claude が JDK のファイルを書き換えられるので、キャッシュには保存しない
-      - name: JDK を入れる
+      # Claude がビルドとテストを確かめられるように、開発ツールを入れる。
+      # Claude が開発ツールのファイルを書き換えられるので、キャッシュには保存しない
+      - name: 開発ツールを入れる
         uses: ./.github/actions/setup-toolchain
         with:
           cache: "false"
@@ -294,7 +294,7 @@ jobs:
           # CI の失敗では、始めた人が、その版を push した kakehashi-ai になる（#122）
           allowed_bots: kakehashi-reviewer,kakehashi-ai
           # PR の作成者の kakehashi-ai[bot] は App なので、action は書き込みの権限を確かめられず、PR を信用できないものとして扱う。
-          # そのままでは ./gradlew などのコマンドとファイルの書き換えが拒否され、指摘を直せない。
+          # そのままでは mise などのコマンドとファイルの書き換えが拒否され、指摘を直せない。
           # 信用してよい PR かは select ジョブが確かめている（fork ではなく、kakehashi-ai が作り、Claude に変えさせないファイルを変えない PR だけ）。
           # このリポジトリに push できるのは持ち主と App だけなので、同じリポジトリのブランチの版は信用する。
           # 理由は docs/adr/infra-0014-claude-trust-ai-prs.md
@@ -322,7 +322,7 @@ jobs:
             - ワークフロー（.github/workflows/）など、変更してはいけないファイルがある。変更を終えたら `git add -N . && git diff --name-only HEAD | bash .github/scripts/config-files/filter-config-files.sh human-only` を実行し、何も出ないことを確かめる。出たファイルは元に戻し、その指摘は question にして、理由を書く。1つでも含まれていると、すべての変更が push されない。
             - 設定（.github/、.claude/、.githooks/、.devcontainer/、CLAUDE.md、mise.toml）は、指摘がその設定についてのものであるときだけ変更する。CI の失敗を直すときは、1つも変更しない。必要なら question にして、理由を書く。
             - .ai/followups/ と .ai/summary.md は作らない。範囲外のバグを見つけたら、関係する指摘の返信に書く。
-            - ファイルを変更し、リポジトリの一番上に gradlew があれば、レビューの前に `./gradlew build` を実行し、ビルドとテストが成功することを確かめる。失敗を直せないときは、関係する指摘の返信に理由を書く。
+            - ファイルを変更したら、レビューの前に `mise run build` を実行し、ビルドとテストが成功することを確かめる。失敗を直せないときは、関係する指摘の返信に理由を書く。
             - ファイルを変更したら、終える前に、次の「レビュー」を行う。変更していなければ行わない。
 
             ## レビュー

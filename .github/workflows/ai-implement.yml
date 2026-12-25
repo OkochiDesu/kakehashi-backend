@@ -16,8 +16,8 @@
 #   [implement]  Claude を動かす。権限は読み取りだけ
 #     1. リポジトリを取得する
 #     2. Issue を読み込む             … scripts/ai-implement/read-issue.sh（回答欄が空なら止める）
-#     3. JDK を入れる                 … actions/setup-toolchain/action.yml
-#     4. Claude Code で成果物を作る。Gradle のファイルがあれば、ビルドとテストの成功を確かめさせる
+#     3. 開発ツールを入れる     … actions/setup-toolchain/action.yml
+#     4. Claude Code で成果物を作る。ビルドとテストの成功を確かめさせる
 #        別の Claude が変更を確かめる（最大2往復） … .claude/agents/goldfish-review.md
 #     5. 使用量とレビューの回数を記録する。使用量と使った道具は、暗号化したやり取りの文章と一緒に、評価の記録のためにファイルでも残す（record-metrics.yml が集める）
 #     6. 変更内容と要約をファイルにまとめる
@@ -154,9 +154,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/ai-implement/read-issue.sh
 
-      # Claude が Gradle でビルドとテストを確かめられるように、JDK を入れる。
-      # Claude が JDK のファイルを書き換えられるので、キャッシュには保存しない
-      - name: JDK を入れる
+      # Claude がビルドとテストを確かめられるように、開発ツールを入れる。
+      # Claude が開発ツールのファイルを書き換えられるので、キャッシュには保存しない
+      - name: 開発ツールを入れる
         uses: ./.github/actions/setup-toolchain
         with:
           cache: "false"
@@ -187,7 +187,7 @@ jobs:
             - ワークフロー（.github/workflows/）など、AI に変更させないファイルがあります。変更を終えたら `git add -N . && git diff --name-only HEAD | bash .github/scripts/config-files/filter-config-files.sh human-only` を実行し、何も出ないことを確かめてください。出たファイルは元に戻し、必要だった変更を .ai/followups/ に書いてください。1つでも含まれていると、PR は作られません。
             - Issue に「回答欄」があれば、チェックの付いた選択肢と補足が人間の決定です。それに従ってください。
             - Issue の内容が曖昧で判断できない点、今回は対応しないと判断したこと、作業中に見つけた Issue の範囲外のバグは、推測で埋めずに、1件につき1つのファイルを .ai/followups/1.md、.ai/followups/2.md のように作って書いてください。形式は .github/followup-issue.md に合わせ、見出しは変えないでください。「回答欄」は人間が記入する場所なので、選択肢の名前だけを書き換え、チェックは付けず、補足も空のままにしてください。後続の処理が、1つのファイルから1つの Issue を作ります。書くことがなければ、ファイルを作らないでください。
-            - リポジトリの一番上に gradlew があれば、レビューの前に `./gradlew build` を実行し、ビルドとテストが成功することを確かめてください。失敗を直せないときは、理由を要約の「見てほしい点」に書いてください。
+            - レビューの前に `mise run build` を実行し、ビルドとテストが成功することを確かめてください。失敗を直せないときは、理由を要約の「見てほしい点」に書いてください。
             - ファイルを変更したら、要約を書く前に、次の「レビュー」を行ってください。ファイルを変更していなければ、行いません。
             - 最後に、作業内容の要約を .ai/summary.md に Markdown で書いてください。見出しは「見てほしい点」「変更したファイル」「やったこと」「別の Claude によるレビュー」の4つにしてください。「見てほしい点」には、この PR をマージしてよいかを決めるために見てほしいことだけを、重要な順に書いてください。なければ「なし」と書いてください。マージした後に人間が決めることや、次の作業が必要になることは、ここではなく .ai/followups/ に書いてください（PR をマージすると見えなくなり、次の作業につながらないため）。選択肢の報告を頼まれたときも同じです。
             - ファイルを変更したら、コミットメッセージの種類（docs/rules/commit-message.md の表にある feat や docs など）を1語だけ .ai/commit-type.txt に書いてください。要約より先に書いてください。

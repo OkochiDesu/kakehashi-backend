@@ -12,14 +12,14 @@
 #
 #   [actions-toolchain]   GitHub Actions で、mise.toml と同じ版のツールが入るか確かめる
 #     1. リポジトリを取得する
-#     2. JDK を入れて、版を表示する       … actions/setup-toolchain/action.yml
+#     2. 開発ツールを入れて、版を表示する       … actions/setup-toolchain/action.yml
 #
 #   [devcontainer-build]  devcontainer のイメージをビルドできるか確かめる
 #     1. リポジトリを取得する
 #     2. devcontainer をビルドして、ツールを確認する
 #
 # 前提
-#   - 手元の環境が壊れた状態で main に入るのを防ぐためのもの。Kotlin のコードは調べない
+#   - 手元の環境が壊れた状態で main に入るのを防ぐためのもの。アプリのコードは調べない
 
 name: PR - Toolchain check
 
@@ -45,7 +45,7 @@ jobs:
       - name: リポジトリを取得する
         uses: actions/checkout@v7
 
-      - name: JDK を入れて、版を表示する
+      - name: 開発ツールを入れて、版を表示する
         uses: ./.github/actions/setup-toolchain
 
   devcontainer-build:
@@ -62,4 +62,4 @@ jobs:
         with:
           push: never
           runCmd: |
-            ~/.local/bin/mise exec -- java -version
+            ~/.local/bin/mise trust && ~/.local/bin/mise run versions
