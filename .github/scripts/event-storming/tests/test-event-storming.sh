@@ -87,9 +87,9 @@ stopped() { [ "$code" = 1 ] && grep -qF -- "$1" "$work/log" && [ ! -e "$board" ]
 
 setup; run
 check "取得に成功する" test "$code" = 0
-check "色が一覧にあれば、そのまま使う" has '| `1` | sticky_note | light_blue | 100 | 10 | フレーム | 注文する |'
-check "色が一覧になければ取り直し、記号と段落を読める形にする" has "| \`2\` | sticky_note | orange | 300 | 10 | フレーム | 注文が / 確定<した> \\| '済' |"
-check "2ページ目の図形も読み、文章がなければ空と書く" has '| `3` | shape | #f16c7f | 5 | 90 | フレーム | （空） |'
+check "色が一覧にあれば、そのまま使う" has '| `1` | sticky_note | light_blue | 100 | 10 | フレーム | `100` | 注文する |'
+check "色が一覧になければ取り直し、記号と段落を読める形にする" has "| \`2\` | sticky_note | orange | 300 | 10 | フレーム | \`100\` | 注文が / 確定<した> \\| '済' |"
+check "2ページ目の図形も読み、文章がなければ空と書く" has '| `3` | shape | #f16c7f | 5 | 90 | フレーム | `100` | （空） |'
 check "線を、始点と終点の文章で書く" has "| 注文する \`1\` | 注文が / 確定<した> \\| '済' \`2\` | arrow | 成功 |"
 check "端がつながっていない線も書く" has '| （つながっていない） | 不明 |'
 check "フレームの外は書かない" lacks '外の文章' "$board"
@@ -101,6 +101,25 @@ check "トークンを標準入力で渡す" grep -qF 'Bearer secret-token' "$wo
 
 setup; run 'https://miro.com/app/board/uXtest_1=/'
 check "フレームの指定がなければ、ボード全体を読む" has '外の文章'
+check "フレームに入っていなければ、フレームをなしと書く" has '| `9` | text | なし | 5 | 90 | ボード | なし | 外の文章 |'
+
+setup
+# 位置だけで並べると、2つのフレームの付箋が交互になる
+cat > "$work/fake/items_limit_50" <<'JSON'
+{"total":6,"data":[
+{"id":"200","type":"frame","data":{"title":"フレーム B"},"position":{"x":900,"y":0}},
+{"id":"100","type":"frame","data":{"title":"フレーム A"},"position":{"x":0,"y":0}},
+{"id":"21","type":"sticky_note","style":{"fillColor":"violet"},"data":{"content":"B の1枚目"},"position":{"x":243,"y":200,"relativeTo":"parent_top_left"},"parent":{"id":"200"}},
+{"id":"12","type":"sticky_note","style":{"fillColor":"orange"},"data":{"content":"A の2枚目"},"position":{"x":386,"y":200,"relativeTo":"parent_top_left"},"parent":{"id":"100"}},
+{"id":"22","type":"sticky_note","style":{"fillColor":"light_blue"},"data":{"content":"B の2枚目"},"position":{"x":100,"y":300,"relativeTo":"parent_top_left"},"parent":{"id":"200"}},
+{"id":"11","type":"sticky_note","style":{"fillColor":"orange"},"data":{"content":"A の1枚目"},"position":{"x":100,"y":200,"relativeTo":"parent_top_left"},"parent":{"id":"100"}}]}
+JSON
+echo '{"total":0,"data":[]}' > "$work/fake/connectors_limit_50"
+run 'https://miro.com/app/board/uXtest_1=/'
+check "フレームが2つあれば、1つ目のフレームの ID を付箋の行に書く" has '| `11` | sticky_note | orange | 100 | 200 | フレーム | `100` | A の1枚目 |'
+check "フレームが2つあれば、2つ目のフレームの ID を付箋の行に書く" has '| `21` | sticky_note | violet | 243 | 200 | フレーム | `200` | B の1枚目 |'
+order=$(sed -n 's/^| `\([0-9]*\)` | sticky_note .*/\1/p' "$board" | paste -sd ' ')
+check "フレームが2つあれば、付箋をフレームごとにまとめ、上から、左から並べる" test "$order" = '11 12 21 22'
 
 for case in '401:無効か、期限が切れて' '403:ボードを読めません' '404:ボードを読めません' '429:回数の上限' '500:API が失敗しました（500）'; do
   setup; printf '%s' "${case%%:*}" > "$work/fake/status"; run
