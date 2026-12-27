@@ -88,6 +88,25 @@ bash .claude/scripts/gh-ai.sh git push -u origin <ブランチ>    # git も使�
 4. 受け取った人が、上の「秘密鍵の置き場所」のとおりに、自分の devcontainer に置く
 5. その人が抜けるときは、持ち主がその人の鍵だけを消す
 
+## 秘密鍵が漏れたとき
+
+App の持ち主が、新しい鍵に入れ替えてから、漏れた鍵を消します。対象は `kakehashi-ai`、`kakehashi-reviewer`、`kakehashi-merger` の3つの App です。
+
+1. 漏れた鍵の App の設定で、「Credentials」>「Key pairs」>「New key」から新しい鍵（`.pem`）を作る
+2. 新しい鍵を、次の表にある、その App の置き場所すべてに登録し直す。登録し直していない場所は、3 で漏れた鍵を消すと動かなくなる
+3. 漏れた鍵だけを、App の設定から消す。ほかのリポジトリや招待した人が使っている鍵は消さない
+4. ダウンロードした `.pem` を消す
+
+| App | 置き場所 |
+| --- | --- |
+| `kakehashi-ai` | 次の2か所の両方。Environment `ai-publish` のシークレット `KAKEHASHI_AI_PRIVATE_KEY` と、手元の devcontainer の `~/.config/gh/kakehashi-ai.pem`（[置き方](#秘密鍵の置き場所)） |
+| `kakehashi-reviewer` | Environment `ai-review` のシークレット `KAKEHASHI_REVIEWER_PRIVATE_KEY` だけ |
+| `kakehashi-merger` | Environment `auto-merge` のシークレット `KAKEHASHI_MERGER_PRIVATE_KEY` だけ |
+
+Environment のシークレットには、`.pem` の中身すべてを登録します。
+
+招待した人に渡した鍵が漏れたときは、Environment は変えず、[その人に新しい鍵を渡し直して](#招待した人が使うとき)から、漏れた鍵を消します。
+
 ## つまずいた点
 
 - **秘密鍵を作る場所が見つからない**: 「General」の画面にはない。古い説明には「Private keys」の「Generate a private key」と書かれているが、今は「Credentials」の中にある。
