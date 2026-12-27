@@ -61,13 +61,14 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 
 ## Environment の作り方
 
-リポジトリの Settings > Environments で、次の5つを作ります。どれも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
+リポジトリの Settings > Environments で、次の6つを作ります。どれも「Deployment branches and tags」で「Selected branches and tags」を選び、`main` だけを追加します。
 
 | Environment | シークレット | 使うジョブ |
 | --- | --- | --- |
 | `ai-implement` | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で作る） | Claude を動かすジョブ（`ai-implement.yml` の `implement`、`ai-review.yml` の `review`、`ai-fix.yml` の `fix`、`ai-resolve-conflict.yml` の `resolve`、`review-accuracy.yml` の `review`、`daily-improve.yml` の `propose`） |
 | `ai-publish` | `KAKEHASHI_AI_PRIVATE_KEY`（GitHub App `kakehashi-ai` の `.pem` の中身すべて） | push、PR の作成、返信をする、`ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` の `publish` |
 | `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY`（GitHub App `kakehashi-reviewer` の `.pem` の中身すべて） | PR に指摘を書く、`ai-review.yml` の `publish` |
+| `event-storming` | `CLAUDE_CODE_OAUTH_TOKEN`（`ai-implement` と同じ作り方）、`MIRO_ACCESS_TOKEN` と `MIRO_BOARD_URL`（[miro.md](miro.md)） | ドメインモデルと Miro を比べる、`domain-model-check.yml` の `compare` |
 | `langfuse` | `LANGFUSE_SECRET_KEY`（Langfuse のプロジェクトの API キーのうち、`sk-lf-` で始まる秘密の鍵）、`TRANSCRIPT_PRIVATE_KEY`（下の「やり取りの文章を開く鍵」） | 評価の数字と、やり取りの文章を送る、`record-metrics.yml` の `send` |
 | `auto-merge` | `KAKEHASHI_MERGER_PRIVATE_KEY`（GitHub App `kakehashi-merger` の `.pem` の中身すべて） | 影響の小さい PR をマージする、`pr-ready.yml` の `merge` |
 
@@ -112,10 +113,11 @@ rm ids.txt
 
 ## Claude のモデル
 
-Claude が動くワークフローは、すべて Opus 5.6（`claude-opus-5-6`）を使います。書いてある場所は次の7つで、変えるときはすべて直します。
+Claude が動くワークフローは、すべて Opus 5.6（`claude-opus-5-6`）を使います。書いてある場所は次の8つで、変えるときはすべて直します。
 
 - `ai-implement.yml`、`ai-review.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml`、`daily-improve.yml` の `--model`（`ai-review.yml` は、記録に使う `MODEL` も）
 - `review-accuracy.yml` の `--model`（採点をする Claude。変えると、前の点数と比べられない）
+- `domain-model-check.yml` の `--model`
 - 自動実装のレビュー役 `.claude/agents/goldfish-review.md` の `model`
 
 `opus` のような短い名前は使いません。どの版になるかは、`claude-code-action` が入れる Claude Code の版で変わるためです（2026-12-22 には、`opus` で Opus 5.5 が使われた）。

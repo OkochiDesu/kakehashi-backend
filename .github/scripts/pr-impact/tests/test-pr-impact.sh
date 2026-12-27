@@ -62,7 +62,7 @@ echo "--- 人間が確かめるファイル"
 files modified:docs/TODO.md added:docs/notes/a.md modified:README.md modified:SECURITY.md added:src/test/kotlin/ATests.kt \
   modified:.github/docs/ai-fix.md added:.github/docs/a.md modified:.github/status.md modified:.github/labels.yml modified:.github/ISSUE_TEMPLATE/ai-task.yml modified:.github/pull_request_template.md modified:.github/followup-issue.md
 check "文書の追加と変更、テストの追加、ラベルの一覧、ひな形は任せる" "" "$(listed)"
-for file in modified:docs/rules/testing.md added:docs/adr/infra-9999-a.md modified:docs/map/extra.json removed:docs/TODO.md removed:.github/docs/ai-fix.md removed:.github/status.md added:.github/docs/a.sh \
+for file in modified:docs/rules/testing.md added:docs/adr/infra-9999-a.md added:docs/domain/model.md modified:docs/domain/model.md modified:docs/map/extra.json removed:docs/TODO.md removed:.github/docs/ai-fix.md removed:.github/status.md added:.github/docs/a.sh \
   modified:src/test/kotlin/ATests.kt removed:src/test/kotlin/ATests.kt added:src/test/resources/application.properties; do
   files modified:docs/TODO.md "$file"
   check "影響レベル中: $file" "中 ${file#*:}" "$(listed)"

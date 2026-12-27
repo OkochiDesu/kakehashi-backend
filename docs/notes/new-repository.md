@@ -155,7 +155,7 @@ gh workflow disable record-metrics.yml --repo <リポジトリ>
 | リポジトリ | 機能、マージの方法、Issue と PR を作れる人、Pages |
 | 脆弱性の検査と通知 | Dependabot、秘密の文字列の検査、非公開の報告、CodeQL |
 | GitHub Actions | 使ってよい Action、標準のトークンの権限、外部の人の PR の承認 |
-| Environment | 6つの Environment。`main` のワークフローからだけ使える |
+| Environment | 7つの Environment。`main` のワークフローからだけ使える |
 | `main` の保護 | 「人間の承認」と「main の保護」 |
 
 1. 管理者のアカウントで `gh` にログインし、**新しいリポジトリのフォルダ**で実行する。使ってよい Action の一覧を、そのフォルダのワークフローから作るため
@@ -195,6 +195,8 @@ gh workflow disable record-metrics.yml --repo <リポジトリ>
 | `ai-review` | `KAKEHASHI_REVIEWER_PRIVATE_KEY` | シークレット | `kakehashi-reviewer` の `.pem` の中身 |
 | `auto-merge` | `KAKEHASHI_MERGER_PRIVATE_KEY` | シークレット | `kakehashi-merger` の `.pem` の中身 |
 | `auto-merge` | `KAKEHASHI_MERGER_CLIENT_ID` | 変数 | App の「General」の Client ID |
+| `event-storming` | `CLAUDE_CODE_OAUTH_TOKEN` | シークレット | `ai-implement` と同じ。3つとも、イベントストーミングを使わなければ要らない |
+| `event-storming` | `MIRO_ACCESS_TOKEN`、`MIRO_BOARD_URL` | シークレット | [Miro のボードを読むための設定](miro.md)の手順で作る |
 | `langfuse` | `LANGFUSE_SECRET_KEY` | シークレット | Langfuse に新しいプロジェクトを作り、API キーを発行する |
 | `langfuse` | `LANGFUSE_PROJECT_ID` | 変数 | Langfuse の画面の URL の `/project/` の後ろ |
 | `langfuse` | `TRANSCRIPT_PRIVATE_KEY` | シークレット | [やり取りの文章を開く鍵](github-actions.md#やり取りの文章を開く鍵)のコマンドで作る |

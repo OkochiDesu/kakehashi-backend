@@ -1,6 +1,6 @@
 # .github/workflows/
 
-GitHub Actions のワークフロー本体。19あります。
+GitHub Actions のワークフロー本体。20あります。
 
 | ワークフロー | トリガー | 役割 |
 | --- | --- | --- |
@@ -19,6 +19,7 @@ GitHub Actions のワークフロー本体。19あります。
 | [daily-improve.yml](daily-improve.yml) | 毎日6時（日本時間） / 手動実行 | Claudeが文書か足りないテストの改善を1つ選んでIssueを作り、`ai-implement.yml` を始める |
 | [record-metrics.yml](record-metrics.yml) | `main` への push / 毎日10時（日本時間） / 手動実行 | マージされた PR ごとに、人間の指摘の数や使用量を数え、`metrics` ブランチと Langfuse に記録する |
 | [review-accuracy.yml](review-accuracy.yml) | AI レビューの指示かモデルを変えるPR（案内だけ） / 手動実行 | 問題が分かっている過去の PR を AI にレビューさせ、見つけられた数を変える前と比べる |
+| [domain-model-check.yml](domain-model-check.yml) | CIの成功 / 手動実行 | ドメインモデルを変えたPRで、モデルとMiroのイベントストーミングをClaudeが比べ、ずれをコメントする |
 | [pr-ready.yml](pr-ready.yml) | CI、AI レビュー、自動修正、競合の確認と解消、レビューの送信の終了（PR の作成と push では、競合の確認が動く） / PR の会話欄へのコメント / 手動実行 | CI と AI の作業が終わった PR に「PR_確認待ち」か「PR_確認不要」を付け、影響の小さい PR をマージする。終わった PR のラベルを片付ける |
 | [sync-labels.yml](sync-labels.yml) | `.github/labels.yml` を変える PR と、その `main` への push / 手動実行 | GitHub のラベルを、`.github/labels.yml` の一覧に合わせる |
 | [project-map.yml](project-map.yml) | `main` への push / 手動実行 | 構成の地図（[docs/map](../../docs/map/README.md)）を作り直し、GitHub Pages に公開する |
@@ -28,7 +29,7 @@ GitHub Actions のワークフロー本体。19あります。
 
 ## 起動できる人
 
-次の7つのうち、手動の実行があるものは、リポジトリの持ち主だけが動かせます。
+次の8つのうち、手動の実行があるものは、リポジトリの持ち主だけが動かせます。
 
 | ワークフロー | 自動で動く条件 |
 | --- | --- |
@@ -39,6 +40,7 @@ GitHub Actions のワークフロー本体。19あります。
 | `pr-conflict-scan.yml` | `main` に push された。または、このリポジトリのブランチから作った PR の CI が始まった |
 | `ai-resolve-conflict.yml` | `pr-conflict-scan.yml` がイベントを送った。ほかの人や App が送ったイベントでは動かない |
 | `review-accuracy.yml` | なし。手動の実行だけ |
+| `domain-model-check.yml` | リポジトリの持ち主か `kakehashi-ai[bot]` が push した、ドメインモデルを変える PR で、CI が成功した |
 
 - **ラベルを付ける前に**: Issue の本文に、Claude への不審な指示がないか確かめてください。ほかの人や AI が作った Issue も、持ち主がラベルを付けると動きます。
 - **Issue を作れる人**: リポジトリの設定で、招待した人だけに制限しています（[設定の場所](../../docs/notes/repository-access.md)）。
