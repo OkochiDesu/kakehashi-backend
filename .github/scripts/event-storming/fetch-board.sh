@@ -7,7 +7,7 @@
 #
 # 全体の流れ
 #
-#   きっかけ: 手元での実行（ドメインモデリングを始める前）
+#   きっかけ: domain-modeling スキルの最初の手順
 #     1. ボードの付箋、図形、線をすべて取得する
 #     2. 色が付いていない付箋と図形は、1つずつ取り直す
 #     3. フレームの中のものだけを選び、位置と線のつながりを表にする
@@ -20,7 +20,7 @@
 #   MIRO_ACCESS_TOKEN_FILE（トークンの場所。なければ ~/.config/gh/miro-access-token）
 #
 # 前提
-#   - トークンの権限は boards:read だけにする
+#   - トークンの権限は boards:read だけにする。作り方は docs/notes/miro.md
 #   - 公開のログに業務の内容を残さないため、付箋の文章と API の応答は表示しない
 set -euo pipefail
 
@@ -53,7 +53,7 @@ token_file=${MIRO_ACCESS_TOKEN_FILE:-$HOME/.config/gh/miro-access-token}
 if [ -z "$token" ] && [ -r "$token_file" ]; then
   token=$(tr -d '[:space:]' < "$token_file")
 fi
-[ -n "$token" ] || fail "Miro のトークンがありません。環境変数 MIRO_ACCESS_TOKEN か、$token_file に置いてください"
+[ -n "$token" ] || fail "Miro のトークンがありません。環境変数 MIRO_ACCESS_TOKEN か、$token_file に置いてください（作り方は docs/notes/miro.md）"
 # curl の設定に別の行を差し込めないよう、使う文字を限る
 [[ $token =~ ^[A-Za-z0-9._~+/=-]+$ ]] || fail "Miro のトークンに使えない文字があります。コピーし直してください"
 

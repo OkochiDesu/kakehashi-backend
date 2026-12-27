@@ -68,6 +68,8 @@
     { "from": "claude-local", "to": ".claude/scripts/gh-ai.sh", "label": "push と投稿" },
     { "from": "claude-local", "to": ".claude/skills/adr/SKILL.md", "label": "使う" },
     { "from": "claude-local", "to": ".claude/skills/tech-writing/SKILL.md", "label": "使う" },
+    { "from": "claude-local", "to": ".claude/skills/domain-modeling/SKILL.md", "label": "使う" },
+    { "from": ".claude/skills/domain-modeling/SKILL.md", "to": ".github/scripts/event-storming/fetch-board.sh", "label": "実行する" },
     { "from": "claude-actions", "to": "CLAUDE.md", "label": "読み込む" },
     { "from": "claude-actions", "to": ".claude/settings.json", "label": "読み込む" },
     { "from": ".claude/scripts/gh-ai.sh", "to": "app-kakehashi-ai", "label": "この bot で操作" },

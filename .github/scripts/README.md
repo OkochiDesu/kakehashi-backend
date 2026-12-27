@@ -74,11 +74,11 @@
 
 ## event-storming/
 
-Miro のイベントストーミングを、AI が読めるファイルにします。ワークフローからは、まだ使っていません。
+Miro のイベントストーミングを、AI が読めるファイルにします。[domain-modeling スキル](../../.claude/skills/domain-modeling/SKILL.md)が使います。ワークフローからは、まだ使っていません。
 
 | ファイル | 呼び出すところ | 内容 |
 | --- | --- | --- |
-| [fetch-board.sh](event-storming/fetch-board.sh) | なし（手元で実行する） | ボードの付箋、図形、線を取得し、`.ai/event-storming/board.md` に表で書く |
+| [fetch-board.sh](event-storming/fetch-board.sh) | `domain-modeling` スキル | ボードの付箋、図形、線を取得し、`.ai/event-storming/board.md` に表で書く |
 | [test-event-storming.sh](event-storming/tests/test-event-storming.sh) | なし（CI と手元で実行する） | 上の1つを試す |
 
 ## claude-concurrency/
