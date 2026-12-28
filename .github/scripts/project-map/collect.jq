@@ -160,6 +160,7 @@ def comment_line: test("^\\s*(#|//|/?\\*|<!--)");
                   else ([$extra.architecture.style, $extra.architecture.pattern] | map(select(. != "")) | join(" × ")) end),
         facts: [$extra.architecture.layers[] | [.name, .summary]]}]
    + [{id: "adr", region: "docs", label: "設計判断（ADR）", path: "docs/adr/README.md", summary: "何を、なぜ決めたかの記録。\($adrs | length)件。", adrs: [$adrs[] | {path, title}]}]
+   + [{id: "domain", region: "docs", label: "ドメインモデル", path: "docs/domain/README.md", summary: "使う人と操作、業務の言葉、守るルールを表す4種類の図。人間と AI が手元で一緒に作る。"}]
    + [{id: "script-tests", region: "scripts", label: "スクリプトのテスト", folder: "tests/", path: ".github/scripts/README.md", summary: "スクリプトごとのテスト。\($tests | length)本。CI がすべて動かす。", tests: $tests}]
   ) as $other_nodes
 

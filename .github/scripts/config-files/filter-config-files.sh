@@ -32,6 +32,7 @@ human_only=(
   '\.github/scripts/pr-comments/.*'
   '\.github/scripts/ai-resolve-conflict/apply-merge\.sh'
   '\.github/scripts/ai-review/select-pr\.sh'
+  '\.github/scripts/domain-model-check/select-pr\.sh'
   '\.github/scripts/pr-conflict-scan/scan-conflicts\.sh'
   '\.github/scripts/human-tasks/check-human-tasks\.sh'
   '\.github/scripts/pr-impact/.*'

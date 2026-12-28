@@ -153,7 +153,7 @@ for name in ai-implement ai-review ai-fix ai-resolve-conflict; do
   check "$name は、自分の名前で使用量を書き、集める側が探す名前で残す" "1/1" \
     "$(grep -cE "write-usage.sh\"? $name\$" "$workflows/$name.yml")/$(grep -cE '^          name: usage-(pr|issue)-\$\{\{' "$workflows/$name.yml")"
 done
-for name in ai-review daily-improve review-accuracy; do
+for name in ai-review daily-improve review-accuracy domain-model-check; do
   check "$name は、答えを調べてから渡し、Claude にファイルを書き換える道具を渡さない" "1/0" \
     "$(grep -c 'bash .github/scripts/claude-output/save-result.sh' "$workflows/$name.yml")/$(grep -E '^ +--tools ' "$workflows/$name.yml" | grep -cE 'Bash|Edit|Write')"
 done

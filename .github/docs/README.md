@@ -11,6 +11,7 @@
 | [pr-ready.md](pr-ready.md) | `pr-ready.yml` | 「PR_確認待ち」か「PR_確認不要」が付く条件と、外れる時期を調べる・変えるとき |
 | [pr-impact.md](pr-impact.md) | `pr-ready.yml` | 人間の確認が要るかどうかの判定の条件と、影響レベルの分け方を調べる・変えるとき |
 | [auto-merge.md](auto-merge.md) | `pr-ready.yml` | 影響の小さい PR の自動マージを始める・止める・再開するとき |
+| [domain-model-check.md](domain-model-check.md) | `domain-model-check.yml` | ドメインモデルと Miro のずれのコメントが付いたとき、比べ方を調べる・変えるとき |
 | [record-metrics.md](record-metrics.md) | `record-metrics.yml` | AI の作業の評価に使う数字の、数え方と記録先を調べる・変えるとき |
 | [review-accuracy.md](review-accuracy.md) | `review-accuracy.yml` | AI レビューの指示やモデルを変えるとき、精度テストの結果を読むとき |
 | [daily-improve.md](daily-improve.md) | `daily-improve.yml` | 毎日の改善で AI に頼む範囲を調べる・変えるとき、止めるとき |

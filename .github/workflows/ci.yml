@@ -15,11 +15,12 @@
 #     4. シェルスクリプトの書き方を調べる … shellcheck
 #     5. スクリプトの試験を行う           … scripts/ の各フォルダと .claude/hooks/ の tests/test-*.sh
 #     6. 文書のリンク切れと、目次への載せ忘れを調べる … scripts/ci/check-docs.sh
-#     7. 開発ツールを入れ、アプリのビルドとテストを行う … actions/setup-toolchain/action.yml
+#     7. ドメインモデルの置き場所と形を調べる … scripts/ci/check-domain-model.sh
+#     8. 開発ツールを入れ、アプリのビルドとテストを行う … actions/setup-toolchain/action.yml
 #
 # 前提
 #   - ジョブの名前「check」は、main の保護で成功を必須にしている。変えると、どの PR もマージできなくなる
-#   - ワークフローの名前「CI」は、ai-review.yml と ai-fix.yml がきっかけと条件に使う。変えるときは3つとも直す
+#   - ワークフローの名前「CI」は、ai-review.yml、ai-fix.yml、pr-conflict-scan.yml、pr-ready.yml、domain-model-check.yml がきっかけと条件に使う。変えるときはすべて直す
 #   - ステップの名前「文書のリンク切れと、目次への載せ忘れを調べる」と「アプリのビルドとテストを行う」は、
 #     scripts/ai-fix/collect-ci-failure.sh の fixable_steps（AI が直す失敗）が使う。変えるときは両方を直す（食い違いは test-ai-fix.sh が見つける）
 
@@ -88,6 +89,11 @@ jobs:
       - name: 文書のリンク切れと、目次への載せ忘れを調べる
         if: ${{ !cancelled() }}
         run: bash .github/scripts/ci/check-docs.sh
+
+      # 図の内容は人間が決めるので、失敗しても AI には直させない（ai-fix の fixable_steps に入れない）
+      - name: ドメインモデルの置き場所と形を調べる
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/ci/check-domain-model.sh
 
       - name: 開発ツールを入れる
         id: toolchain

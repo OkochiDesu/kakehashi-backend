@@ -16,6 +16,8 @@
 
 ## 置き場所
 
+### 手元
+
 devcontainer の `~/.config/gh/miro-access-token` に置きます。リポジトリの外にあり、コンテナを作り直しても残ります。devcontainer のターミナルで次を実行し、トークンを貼って Enter を押します。貼った文字は表示されません。
 
 ```bash
@@ -23,6 +25,19 @@ read -rsp 'トークン: ' t && (umask 077; printf '%s' "$t" > ~/.config/gh/miro
 ```
 
 トークンは、リポジトリのフォルダに置かず、チャットや Issue にも貼りません。
+
+### GitHub Actions
+
+[ドメインモデルと Miro の確認](../../.github/docs/domain-model-check.md)が使います。Environment `event-storming` に、次の3つを登録します。1行ずつ実行し、値を聞かれたら貼って Enter を押します。
+
+```bash
+gh secret set MIRO_ACCESS_TOKEN --repo OkochiDesu/kakehashi-backend --env event-storming
+gh secret set MIRO_BOARD_URL --repo OkochiDesu/kakehashi-backend --env event-storming
+gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OkochiDesu/kakehashi-backend --env event-storming
+```
+
+- `MIRO_BOARD_URL` は、モデルの元にするフレームのリンクです。公開しないように、変数ではなくシークレットにします。
+- `CLAUDE_CODE_OAUTH_TOKEN` は、自分の端末で `claude setup-token` を実行して作ります。
 
 ## 使い方
 
@@ -34,4 +49,4 @@ bash .github/scripts/event-storming/fetch-board.sh '<フレームのリンク>'
 
 ## トークンをやめるとき
 
-このトークンには期限がありません。漏れたときや使わなくなったときは、先に Miro でアプリを削除し、その後で手元のファイルを消します。ファイルを消すだけでは、トークンは使えるままです。
+このトークンには期限がありません。漏れたときや使わなくなったときは、先に Miro でアプリを削除し、その後で手元のファイルと GitHub のシークレットを消します。ファイルとシークレットを消すだけでは、トークンは使えるままです。

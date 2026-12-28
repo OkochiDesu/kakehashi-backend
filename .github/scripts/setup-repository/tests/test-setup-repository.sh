@@ -83,10 +83,10 @@ empty; run o/r --apply; check "--apply なのに App ID がなければ、何も
 echo "--- 作ったばかりのリポジトリ"
 empty; run o/r; check "--apply がなければ、何も変えず、違いがあるので 1 で終わる" "1 0" "$code $(wc -l < "$work/log" | tr -d ' ')"
 check "App ID がなければ、App のない保護と比べることを知らせる" 1 "$(grep -c '^注意  MERGER_APP_ID' "$work/out")"
-check "すべての設定を、違うと表示する" "20 0" "$(grep -c '^違う' "$work/out") $(grep -c '^同じ' "$work/out")"
+check "すべての設定を、違うと表示する" "21 0" "$(grep -c '^違う' "$work/out") $(grep -c '^同じ' "$work/out")"
 export MERGER_APP_ID=99
 run o/r --apply
-check "すべての設定を作る。鍵がないので 1 で終わる" "1 20 0" "$code $(grep -c '^直した' "$work/out") $(grep -c '^失敗' "$work/out")"
+check "すべての設定を作る。鍵がないので 1 で終わる" "1 21 0" "$code $(grep -c '^直した' "$work/out") $(grep -c '^失敗' "$work/out")"
 check "Environment は、main だけが使えるようにする" '{"name":"main","type":"branch"}' "$(sent "POST /environments/auto-merge/deployment-branch-policies")"
 check "承認の保護を先に作る" "人間の承認 main の保護" "$(sent "POST /rulesets" | jq -r .name | paste -sd' ')"
 check "自動マージの App は、承認だけを飛ばせる" "人間の承認:5,99 main の保護:5" "$(sent "POST /rulesets" | jq -r '"\(.name):\([.bypass_actors[].actor_id] | sort | map(tostring) | join(","))"' | paste -sd' ')"
@@ -96,7 +96,7 @@ check "ラベルで指定した Action は、すべての版を許す" true "$(s
 check "足りない鍵を表示し、変数の値は変えない" "8 0" "$(grep '^ない' "$work/out" | grep -vc 'なくても動く') $(grep -c 'variables/' "$work/log")"
 export MERGER_APP_ID=0
 empty; run o/r --apply; check "App ID が 0 なら、飛ばせる相手を管理者だけにする" "0 5" "$(grep -c '^注意  MERGER_APP_ID' "$work/out") $(sent "POST /rulesets" | jq -r '.bypass_actors[].actor_id' | sort -u | paste -sd,)"
-empty; FAIL_WRITE=/actions/permissions/workflow run o/r --apply; check "1つ直せなくても、残りを続け、1 で終わる" "1 1 19" "$code $(grep -c '^失敗' "$work/out") $(grep -c '^直した' "$work/out")"
+empty; FAIL_WRITE=/actions/permissions/workflow run o/r --apply; check "1つ直せなくても、残りを続け、1 で終わる" "1 1 20" "$code $(grep -c '^失敗' "$work/out") $(grep -c '^直した' "$work/out")"
 
 approvals() { sent "$1" | jq -r 'select(.name == "main の保護") | .rules[] | select(.type == "pull_request") | .parameters.required_approving_review_count'; } # approvals <メソッド パス>
 empty; run o/r --apply; check "承認の保護を作れたら、main の保護では承認を求めない" 0 "$(approvals "POST /rulesets")"
@@ -114,7 +114,7 @@ full() {
   for path in automated-security-fixes private-vulnerability-reporting; do echo '{"enabled":true}' | now /$path; done
   echo '{"state":"configured","query_suite":"default","languages":["actions"]}' | now /code-scanning/default-setup
   for path in actions/permissions actions/permissions/selected-actions actions/permissions/workflow actions/permissions/fork-pr-contributor-approval; do sent "PUT /$path" | now /$path; done
-  for name in ai-implement ai-publish ai-review auto-merge github-pages langfuse; do
+  for name in ai-implement ai-publish ai-review auto-merge event-storming github-pages langfuse; do
     echo '{"deployment_branch_policy":{"custom_branch_policies":true}}' | now /environments/$name
     echo '{"branch_policies":[{"id":1,"name":"main","type":"branch"}]}' | now /environments/$name/deployment-branch-policies
   done
@@ -133,7 +133,7 @@ environments/langfuse/variables/LANGFUSE_PROJECT_ID
 environments/langfuse/secrets/TRANSCRIPT_PRIVATE_KEY
 LIST
 }
-full; run o/r; check "すべて同じで、必要な鍵もあれば、0 で終わる" "0 20 0" "$code $(grep -c '^同じ' "$work/out") $(grep -c '^違う' "$work/out")"
+full; run o/r; check "すべて同じで、必要な鍵もあれば、0 で終わる" "0 21 0" "$code $(grep -c '^同じ' "$work/out") $(grep -c '^違う' "$work/out")"
 run o/r --apply; check "同じなら、--apply でも何も書き込まない" "0 0" "$code $(wc -l < "$work/log" | tr -d ' ')"
 change() { jq "$2" "$work/now/r${1//\//_}" > "$work/changed"; mv "$work/changed" "$work/now/r${1//\//_}"; } # change <パス> <jq の式>
 change /rulesets/2 '.bypass_actors += [{actor_id: 99, actor_type: "Integration", bypass_mode: "pull_request"}]'

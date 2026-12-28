@@ -1,6 +1,6 @@
 # .github/scripts/
 
-ワークフローが呼び出すシェルスクリプト（`setup-repository/` と `event-storming/` は、手元で実行します）。ワークフローには順番、権限、シークレットを書き、処理の中身はここに書きます。
+ワークフローが呼び出すシェルスクリプト（`setup-repository/` は、手元で実行します）。ワークフローには順番、権限、シークレットを書き、処理の中身はここに書きます。
 
 ## 名前の付け方
 
@@ -74,12 +74,22 @@
 
 ## event-storming/
 
-Miro のイベントストーミングを、AI が読めるファイルにします。[domain-modeling スキル](../../.claude/skills/domain-modeling/SKILL.md)が使います。ワークフローからは、まだ使っていません。
+Miro のイベントストーミングを、AI が読めるファイルにします。手元の [domain-modeling スキル](../../.claude/skills/domain-modeling/SKILL.md)と、[domain-model-check.yml](../workflows/domain-model-check.yml) が使います。
 
 | ファイル | 呼び出すところ | 内容 |
 | --- | --- | --- |
-| [fetch-board.sh](event-storming/fetch-board.sh) | `domain-modeling` スキル | ボードの付箋、図形、線を取得し、`.ai/event-storming/board.md` に表で書く |
+| [fetch-board.sh](event-storming/fetch-board.sh) | `domain-modeling` スキル、`domain-model-check.yml` の `compare` | ボードの付箋、図形、線を取得し、`.ai/event-storming/board.md` に表で書く |
 | [test-event-storming.sh](event-storming/tests/test-event-storming.sh) | なし（CI と手元で実行する） | 上の1つを試す |
+
+## domain-model-check/
+
+[domain-model-check.yml](../workflows/domain-model-check.yml) が使います。
+
+| ファイル | 呼び出すジョブ | 内容 |
+| --- | --- | --- |
+| [select-pr.sh](domain-model-check/select-pr.sh) | `select` | ドメインモデルを変えた PR かを調べる |
+| [post-result.sh](domain-model-check/post-result.sh) | `publish` | 比べた結果を、PR の1つのコメントに書く。比べられなければ「未確認」と書く |
+| [test-domain-model-check.sh](domain-model-check/tests/test-domain-model-check.sh) | なし（CI と手元で実行する） | 上の2つを試す |
 
 ## claude-concurrency/
 
@@ -92,13 +102,13 @@ Claude を動かすジョブの同時実行を決めるスクリプトです。`
 
 ## claude-output/
 
-Claude が書いたものを調べ、使用量を記録します。Claude を動かす6つのワークフローが使います。
+Claude が書いたものを調べ、使用量を記録します。Claude を動かす7つのワークフローが使います。
 
 | ファイル | 呼び出すところ | 内容 |
 | --- | --- | --- |
-| [find-secrets.sh](claude-output/find-secrets.sh) | 下の3つと、書き込むジョブのスクリプト（`create-pr.sh`、`apply-fix.sh`、`apply-merge.sh`、`post-review.sh`、`create-issue.sh`） | トークンや秘密鍵を探す。探す形は、ここだけに書く |
+| [find-secrets.sh](claude-output/find-secrets.sh) | 下の3つと、書き込むジョブのスクリプト（`create-pr.sh`、`apply-fix.sh`、`apply-merge.sh`、`post-review.sh`、`post-result.sh`、`create-issue.sh`） | トークンや秘密鍵を探す。探す形は、ここだけに書く |
 | [check-handoff.sh](claude-output/check-handoff.sh) | `ai-implement.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` | 書き込むジョブに渡すファイルと、変更したファイルを調べる |
-| [save-result.sh](claude-output/save-result.sh) | `ai-review.yml`、`daily-improve.yml`、`review-accuracy.yml` | Claude の答えを調べてから、ファイルに書く |
+| [save-result.sh](claude-output/save-result.sh) | `ai-review.yml`、`daily-improve.yml`、`review-accuracy.yml`、`domain-model-check.yml` | Claude の答えを調べてから、ファイルに書く |
 | [write-usage.sh](claude-output/write-usage.sh) | `ai-implement.yml`、`ai-review.yml`、`ai-fix.yml`、`ai-resolve-conflict.yml` | 使用量、使った道具、暗号化したやり取りの文章を、ファイルに書く |
 | [usage.jq](claude-output/usage.jq)、[transcript.jq](claude-output/transcript.jq) | `write-usage.sh` | 実行の記録から、数字と道具の名前、文章を取り出す |
 | [test-claude-output.sh](claude-output/tests/test-claude-output.sh) | なし（CI と手元で実行する） | 上のファイルと、ワークフローでの使い方を試す |
@@ -119,7 +129,8 @@ Claude が書いたものを調べ、使用量を記録します。Claude を動
 | ファイル | 内容 |
 | --- | --- |
 | [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` と `.github/docs/` の目次への載せ忘れを調べる |
-| [test-ci.sh](ci/tests/test-ci.sh) | 上のスクリプトを試す |
+| [check-domain-model.sh](ci/check-domain-model.sh) | `docs/domain/` の図が、決めた場所に、決めた形で書かれているか調べる |
+| [test-ci.sh](ci/tests/test-ci.sh) | 上の2つを試す |
 
 ## human-tasks/
 
@@ -255,4 +266,5 @@ for test in .github/scripts/*/tests/test-*.sh .claude/hooks/tests/test-*.sh; do
   bash "$test" || echo "失敗: $test"
 done
 bash .github/scripts/ci/check-docs.sh
+bash .github/scripts/ci/check-domain-model.sh
 ```

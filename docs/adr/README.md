@@ -27,7 +27,7 @@
 | [infra-0019](infra-0019-project-map-pages.md) | 構成の地図は、マージのたびにファイルの中身から作り直し、GitHub Pages に公開する | 承認 |
 | [infra-0020](infra-0020-ai-config-changes.md) | 設定の変更も GitHub Actions の Claude に任せ、Claude への制限を決めるファイルだけを人間側に残す | 承認 |
 | [infra-0021](infra-0021-record-metrics.md) | AI の作業の評価は、Claude のジョブから切り離したジョブで、数字だけを Langfuse に送る | 置き換え |
-| [infra-0022](infra-0022-record-tool-usage.md) | AI の作業の評価では、数字に加えて Claude が使った道具と、暗号化して渡したやり取りの文章も、別のジョブから Langfuse に送る | 承認 |
+| [infra-0022](infra-0022-record-tool-usage.md) | AI の作業の評価では、数字に加えて Claude が使った道具と、暗号化して渡したやり取りの文章も、Claude が動くジョブとは別のジョブから Langfuse に送る | 承認 |
 | [infra-0023](infra-0023-pr-impact.md) | 人間の確認が要るかどうかを、変えたファイルの種類と AI レビューの結果で判定し、ラベルで残す | 承認 |
 | [infra-0024](infra-0024-review-accuracy.md) | AI レビューの指示やモデルを変えるときは、答えの分かっている過去の PR をレビューさせて比べる | 承認 |
 | [infra-0025](infra-0025-daily-improve.md) | 毎日1回、AI が直すところを1つ選び、人間のラベルなしで PR まで作る | 承認 |
@@ -39,6 +39,8 @@
 | [infra-0031](infra-0031-ai-working-labels.md) | AI がレビューか修正をしている PR に、専用のラベルを付ける | 承認 |
 | [infra-0032](infra-0032-claude-output-scripts.md) | Claude の答えを調べる処理を1か所にまとめ、Claude が動いた後に GitHub から取り直して使う | 承認 |
 | [infra-0033](infra-0033-miro-rest-api.md) | Miro のイベントストーミングは、MCP ではなく REST API のスクリプトで取得して AI に読ませる | 承認 |
+| [infra-0034](infra-0034-domain-model-check.md) | ビジネスロジックは人間が決め、AI は補佐と拡張を手伝う。Miro とのずれも AI は知らせるだけにする | 承認 |
+| [infra-0035](infra-0035-sudo-modeling-markdown.md) | ドメインモデルは sudo モデリングの4種類の図で表し、Miro ではなく docs/domain/ に Markdown で書く | 承認 |
 | [impl-0001](impl-0001-ktlint-kover.md) | 静的解析に ktlint、カバレッジに Kover を使い、どちらも ./gradlew build に入れる | 承認 |
 | [impl-0002](impl-0002-archunit.md) | コードの構造の規則を ArchUnit のテストで確かめる | 承認 |
 

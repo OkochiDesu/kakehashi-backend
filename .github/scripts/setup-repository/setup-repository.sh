@@ -135,7 +135,7 @@ read_environment() { # read_environment <名前>
   if [ "$custom" = なし ]; then echo なし; return; fi
   echo "{\"branch_policies\":$(read_api "$api/environments/$1/deployment-branch-policies" '[.branch_policies[] | {name, type}]'),\"custom_branch_policies\":${custom}}"
 }
-for name in ai-implement ai-publish ai-review auto-merge github-pages langfuse; do
+for name in ai-implement ai-publish ai-review auto-merge event-storming github-pages langfuse; do
   sync "$name" "$(read_environment "$name")" '{"custom_branch_policies":true,"branch_policies":[{"name":"main","type":"branch"}]}' write_environment "$name"
 done
 
@@ -195,6 +195,9 @@ ai-publish secrets KAKEHASHI_AI_PRIVATE_KEY
 ai-review secrets KAKEHASHI_REVIEWER_PRIVATE_KEY
 auto-merge secrets KAKEHASHI_MERGER_PRIVATE_KEY
 auto-merge variables KAKEHASHI_MERGER_CLIENT_ID
+event-storming secrets CLAUDE_CODE_OAUTH_TOKEN なくても動く。ドメインモデルと Miro を比べられない
+event-storming secrets MIRO_ACCESS_TOKEN なくても動く。ドメインモデルと Miro を比べられない
+event-storming secrets MIRO_BOARD_URL なくても動く。ドメインモデルと Miro を比べられない
 langfuse secrets LANGFUSE_SECRET_KEY
 langfuse variables LANGFUSE_PROJECT_ID
 langfuse secrets TRANSCRIPT_PRIVATE_KEY
