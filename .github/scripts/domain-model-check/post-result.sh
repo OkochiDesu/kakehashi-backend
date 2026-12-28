@@ -49,7 +49,7 @@ else
     def color: {"アクター": "薄い黄", "コマンド": "青", "集約": "黄", "外部システム": "赤", "イベント": "橙", "ポリシー": "紫", "リードモデル": "黄緑"}[.] // error("知らない付箋の種類");
     def rest: if length > 30 then "\nほかに \(length - 30) 件あります。\n" else "" end;
     (.only_in_miro | length) as $miro | (.only_in_model | length) as $model | (.mismatches | length) as $mismatch
-    | "## ドメインモデルと Miro の確認: \(if $miro + $model + $mismatch == 0 then "ずれなし" else "ずれ \($miro + $model + $mismatch)件" end)\n",
+    | "## ドメインモデルと Miro の確認: \(if $miro + $model + $mismatch == 0 then (if (.unchecked | length) > 0 then "比べた範囲ではずれなし" else "ずれなし" end) else "ずれ \($miro + $model + $mismatch)件" end)\n",
       (if $model > 0 then
         "### Miro に付箋を足してください（\($model)件）\n",
         "モデルにあり、Miro にない内容です。Miro に足すか、モデルから消すかを決めてください。\n",

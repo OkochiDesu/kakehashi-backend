@@ -58,11 +58,12 @@ selected() { # selected <説明> <期待する出力（空白区切り）> [き�
   check "$1" "$2" "$(paste -sd' ' "$GITHUB_OUTPUT")"
 }
 go="go=true pr=7 sha=new"
-pr; files README.md docs/domain/model.md; selected "ドメインモデルを変えた PR は比べる" "$go"
+pr; files README.md docs/domain/use-cases.md; selected "ドメインモデルを変えた PR は比べる" "$go"
 files README.md src/docs/domain/a.md; selected "ほかのファイルだけなら比べない" go=false
 files docs/domain/README.md; selected "置き場所の説明だけなら比べない" go=false
+files docs/domain/object-examples.md; selected "具体例だけなら比べない" go=false
 echo '[{"filename":"docs/a.md","previous_filename":"docs/domain/a.md"}]' > "$work/files.json"; selected "モデルをほかの場所に移したときも比べる" "$go"
-files docs/domain/model.md
+files docs/domain/use-cases.md
 pr '.headRefOid = "newer"'; selected "CI の後に push があれば比べない" go=false
 pr '.isDraft = true'; selected "下書きは比べない" go=false
 selected "手動なら、下書きも比べる" "$go" workflow_dispatch
@@ -80,14 +81,16 @@ post() { # post <ボードの取得の結果> <Claude の答え>
 has() { grep -cF -- "$1" "$work/body.md"; } # has <文字>
 echo '[]' > "$work/comments.json"
 none='{"only_in_miro":[],"only_in_model":[],"mismatches":[],"unchecked":[]}'
-drift='{"only_in_miro":[{"note":"却下された","detail":"停止申請の後"}],"only_in_model":[{"text":"完全削除 | @someone <img src=x> [a](https://example.com)\n次の行","kind":"コマンド","path":"docs/domain/model.md","place":"バッチの右"}],"mismatches":[{"miro":"3日前","model":"3日以上前","question":"どちらにするか"}],"unchecked":["空欄の図形"]}'
+drift='{"only_in_miro":[{"note":"却下された","detail":"停止申請の後"}],"only_in_model":[{"text":"完全削除 | @someone <img src=x> [a](https://example.com)\n次の行","kind":"コマンド","path":"docs/domain/use-cases.md","place":"バッチの右"}],"mismatches":[{"miro":"3日前","model":"3日以上前","question":"どちらにするか"}],"unchecked":["空欄の図形"]}'
 
 post success "$none"
 check "ずれがなければ、そう書く" "0 1 0" "$code $(has '確認: ずれなし') $(has '意図したもの')"
 check "前のコメントがなければ、作る" "POST repos/o/r/issues/7/comments" "$(cat "$work/calls")"
+post success '{"only_in_miro":[],"only_in_model":[],"mismatches":[],"unchecked":["use-cases.md はまだない"]}'
+check "比べていない所があれば、見出しで分かるようにする" "0 1" "$code $(has '確認: 比べた範囲ではずれなし')"
 post success "$drift"
 check "ずれの件数を書く" "0 1" "$code $(has '確認: ずれ 3件')"
-check "Miro に足す付箋を、色と場所と一緒に書く" 1 "$(has 'コマンド（青） | バッチの右 | docs/domain/model.md |')"
+check "Miro に足す付箋を、色と場所と一緒に書く" 1 "$(has 'コマンド（青） | バッチの右 | docs/domain/use-cases.md |')"
 check "モデルにない付箋を書く" 1 "$(has '| 却下された | 停止申請の後 |')"
 check "食い違いを書く" 1 "$(has '| 3日前 | 3日以上前 | どちらにするか |')"
 check "確かめられなかったことを書く" 1 "$(has '- 空欄の図形')"
