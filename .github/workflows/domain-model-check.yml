@@ -23,7 +23,7 @@
 #     2. 前のコメントがあれば書き換え、なければ作る    … scripts/domain-model-check/post-result.sh
 #
 # 前提
-#   - 知らせるだけで、マージは止めない。AI レビューの指摘にすると自動修正がモデルを直してしまうので、別のコメントに書く
+#   - 知らせるだけで、マージは止めない。AI レビューの指摘にすると自動修正がモデルを直してしまうので、指摘とは別の、専用のコメントに書く
 #   - 起動できる人は、リポジトリの持ち主と kakehashi-ai[bot] だけ。持ち主の Claude の利用枠を使うため
 #   - main からしか使えない Environment「event-storming」に、CLAUDE_CODE_OAUTH_TOKEN、MIRO_ACCESS_TOKEN、MIRO_BOARD_URL を登録する（手順は docs/notes/miro.md）
 #   - ボード全体は、成果物にもログにも残さない。誰でも見られるため。ずれのある付箋の文章だけは、PR のコメントと実行ログに出る

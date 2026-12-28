@@ -7,7 +7,7 @@ classDiagram
     class first["データの名前（1件目）"] {
         項目 = 架空の値
     }
-    class second["別のデータの名前（1件目）"] {
+    class second["関係するデータの名前（1件目）"] {
         項目 = 架空の値
     }
     first --> second
