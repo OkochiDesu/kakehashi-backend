@@ -1,0 +1,620 @@
+{
+  "pr": 161,
+  "issue": 160,
+  "made_by": "auto",
+  "started_at": "2026-12-28T21:07:46Z",
+  "created_at": "2026-12-28T21:10:39Z",
+  "merged_at": "2026-12-28T21:16:40Z",
+  "human_findings": 0,
+  "human_questions": 0,
+  "ai_findings": 0,
+  "first_ci_passed": true,
+  "judged_human_review_needed": false,
+  "fix_pushes": 0,
+  "ai_questions": 0,
+  "manual_commits": 0,
+  "usage": [
+    {
+      "workflow": "ai-implement",
+      "finished_at": "2026-12-28T21:10:19Z",
+      "run_id": 52385842005,
+      "version": "ed0002da8f12ad8b7d2dd30e9aa4134b34d82737",
+      "turns": 22,
+      "cost_usd": 0.5578526,
+      "duration_ms": 101947,
+      "models": [
+        "claude-haiku-5-5",
+        "claude-opus-5-6"
+      ],
+      "tools": [
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:38.328Z",
+          "ended_at": "2026-12-28T21:08:38.338Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:38.889Z",
+          "ended_at": "2026-12-28T21:08:38.895Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:39.237Z",
+          "ended_at": "2026-12-28T21:08:39.243Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:39.790Z",
+          "ended_at": "2026-12-28T21:08:39.797Z",
+          "parent": null
+        },
+        {
+          "name": "Bash",
+          "command": "cd",
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:41.390Z",
+          "ended_at": "2026-12-28T21:08:41.630Z",
+          "parent": null
+        },
+        {
+          "name": "Skill",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:41.394Z",
+          "ended_at": "2026-12-28T21:08:41.639Z",
+          "parent": null
+        },
+        {
+          "name": "Bash",
+          "command": "cd",
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:44.168Z",
+          "ended_at": "2026-12-28T21:08:44.229Z",
+          "parent": null
+        },
+        {
+          "name": "other",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:44.170Z",
+          "ended_at": "2026-12-28T21:08:44.231Z",
+          "parent": null
+        },
+        {
+          "name": "Bash",
+          "command": "cd",
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:50.006Z",
+          "ended_at": "2026-12-28T21:08:50.600Z",
+          "parent": null
+        },
+        {
+          "name": "WebFetch",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:50.551Z",
+          "ended_at": "2026-12-28T21:08:50.671Z",
+          "parent": null
+        },
+        {
+          "name": "Bash",
+          "command": "cd",
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:54.861Z",
+          "ended_at": "2026-12-28T21:08:56.319Z",
+          "parent": null
+        },
+        {
+          "name": "Bash",
+          "command": "cd",
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:56.000Z",
+          "ended_at": "2026-12-28T21:08:56.368Z",
+          "parent": null
+        },
+        {
+          "name": "Bash",
+          "command": "cd",
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:08:56.282Z",
+          "ended_at": "2026-12-28T21:08:56.414Z",
+          "parent": null
+        },
+        {
+          "name": "Edit",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:11.690Z",
+          "ended_at": "2026-12-28T21:09:15.264Z",
+          "parent": null
+        },
+        {
+          "name": "Edit",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:13.480Z",
+          "ended_at": "2026-12-28T21:09:15.442Z",
+          "parent": null
+        },
+        {
+          "name": "Bash",
+          "command": "cd",
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:15.118Z",
+          "ended_at": "2026-12-28T21:09:45.598Z",
+          "parent": null
+        },
+        {
+          "name": "Agent",
+          "command": null,
+          "agent": "goldfish-review",
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:47.073Z",
+          "ended_at": "2026-12-28T21:10:06.172Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:48.386Z",
+          "ended_at": "2026-12-28T21:09:48.392Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:48.817Z",
+          "ended_at": "2026-12-28T21:09:48.822Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:50.067Z",
+          "ended_at": "2026-12-28T21:09:50.072Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:50.589Z",
+          "ended_at": "2026-12-28T21:09:50.593Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:51.397Z",
+          "ended_at": "2026-12-28T21:09:51.403Z",
+          "parent": 16
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:52.168Z",
+          "ended_at": "2026-12-28T21:09:52.181Z",
+          "parent": 16
+        },
+        {
+          "name": "Glob",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:52.546Z",
+          "ended_at": "2026-12-28T21:09:52.554Z",
+          "parent": 16
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:53.316Z",
+          "ended_at": "2026-12-28T21:09:53.325Z",
+          "parent": 16
+        },
+        {
+          "name": "Glob",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:53.603Z",
+          "ended_at": "2026-12-28T21:09:53.610Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:56.805Z",
+          "ended_at": "2026-12-28T21:09:56.809Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:57.318Z",
+          "ended_at": "2026-12-28T21:09:57.322Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:58.021Z",
+          "ended_at": "2026-12-28T21:09:58.027Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:58.481Z",
+          "ended_at": "2026-12-28T21:09:58.487Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:59.016Z",
+          "ended_at": "2026-12-28T21:09:59.023Z",
+          "parent": 16
+        },
+        {
+          "name": "Glob",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:59.358Z",
+          "ended_at": "2026-12-28T21:09:59.366Z",
+          "parent": 16
+        },
+        {
+          "name": "Glob",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:09:59.650Z",
+          "ended_at": "2026-12-28T21:09:59.657Z",
+          "parent": 16
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:10:03.393Z",
+          "ended_at": "2026-12-28T21:10:03.399Z",
+          "parent": 16
+        },
+        {
+          "name": "other",
+          "command": null,
+          "agent": null,
+          "subagent": true,
+          "status": "ok",
+          "started_at": "2026-12-28T21:10:06.150Z",
+          "ended_at": "2026-12-28T21:10:06.168Z",
+          "parent": 16
+        },
+        {
+          "name": "Write",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:10:09.499Z",
+          "ended_at": "2026-12-28T21:10:15.371Z",
+          "parent": null
+        },
+        {
+          "name": "Write",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:10:14.598Z",
+          "ended_at": "2026-12-28T21:10:15.378Z",
+          "parent": null
+        },
+        {
+          "name": "Bash",
+          "command": "cd",
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:10:15.360Z",
+          "ended_at": "2026-12-28T21:10:15.438Z",
+          "parent": null
+        }
+      ]
+    },
+    {
+      "workflow": "ai-review",
+      "finished_at": "2026-12-28T21:14:52Z",
+      "run_id": 52386766448,
+      "version": "ed0002da8f12ad8b7d2dd30e9aa4134b34d82737",
+      "turns": 20,
+      "cost_usd": 0.28279380000000004,
+      "duration_ms": 22453,
+      "models": [
+        "claude-haiku-5-5",
+        "claude-opus-5-6"
+      ],
+      "tools": [
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:30.677Z",
+          "ended_at": "2026-12-28T21:14:30.686Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:31.247Z",
+          "ended_at": "2026-12-28T21:14:31.253Z",
+          "parent": null
+        },
+        {
+          "name": "Glob",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:31.567Z",
+          "ended_at": "2026-12-28T21:14:31.576Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:31.849Z",
+          "ended_at": "2026-12-28T21:14:31.855Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:32.946Z",
+          "ended_at": "2026-12-28T21:14:32.957Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:33.507Z",
+          "ended_at": "2026-12-28T21:14:33.514Z",
+          "parent": null
+        },
+        {
+          "name": "Glob",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:33.828Z",
+          "ended_at": "2026-12-28T21:14:33.836Z",
+          "parent": null
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:34.957Z",
+          "ended_at": "2026-12-28T21:14:34.970Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:35.536Z",
+          "ended_at": "2026-12-28T21:14:35.542Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:36.086Z",
+          "ended_at": "2026-12-28T21:14:36.092Z",
+          "parent": null
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:36.692Z",
+          "ended_at": "2026-12-28T21:14:36.705Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:39.320Z",
+          "ended_at": "2026-12-28T21:14:39.328Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:39.881Z",
+          "ended_at": "2026-12-28T21:14:39.888Z",
+          "parent": null
+        },
+        {
+          "name": "Glob",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:40.450Z",
+          "ended_at": "2026-12-28T21:14:40.459Z",
+          "parent": null
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:41.128Z",
+          "ended_at": "2026-12-28T21:14:41.138Z",
+          "parent": null
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:41.894Z",
+          "ended_at": "2026-12-28T21:14:41.904Z",
+          "parent": null
+        },
+        {
+          "name": "Read",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:46.014Z",
+          "ended_at": "2026-12-28T21:14:46.021Z",
+          "parent": null
+        },
+        {
+          "name": "Grep",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:46.355Z",
+          "ended_at": "2026-12-28T21:14:46.367Z",
+          "parent": null
+        },
+        {
+          "name": "StructuredOutput",
+          "command": null,
+          "agent": null,
+          "subagent": false,
+          "status": "ok",
+          "started_at": "2026-12-28T21:14:51.802Z",
+          "ended_at": "2026-12-28T21:14:51.805Z",
+          "parent": null
+        }
+      ]
+    }
+  ],
+  "hours": 0.1,
+  "cost_usd": 0.8406464
+}
