@@ -102,7 +102,7 @@ check "ボードを取得できなければ、未確認と書く" "0 1 1 0" "$co
 post success ""
 check "Claude が失敗したら、未確認と書く" "0 1 1" "$code $(has '確認: 未確認') $(has 'AI が比べる処理に失敗しました')"
 post "" ""
-check "ジョブが始まる前に失敗しても、未確認と書く" "0 1" "$code $(has '確認: 未確認')"
+check "Miro を読む前に失敗したら、Miro の案内をせずに未確認と書く" "0 1 0 1" "$code $(has '確認: 未確認') $(has 'Miro のボードを取得できませんでした') $(has '準備の途中で失敗')"
 
 jq -n '[{id: 1, user: {login: "someone"}, body: "<!-- domain-model-check -->"}, {id: 2, user: {login: "github-actions[bot]"}, body: "ほかの知らせ"}, {id: 3, user: {login: "github-actions[bot]"}, body: "<!-- domain-model-check -->\n前の結果"}]' > "$work/comments.json"
 post success "$none"
@@ -117,6 +117,9 @@ check "知らない種類の付箋なら、書かずに失敗する" "1 " "$([ "
 echo "--- ワークフローの設定"
 check "Miro のトークンを使うのは、取得のステップだけ" 1 "$(grep -c 'secrets.MIRO_ACCESS_TOKEN' "$workflow")"
 check "Claude に、ファイルを読む道具だけを渡す" "$(grep -hE '^ +--(tools|disallowedTools) ' "$workflow" | sort)" "$(grep -hE '^ +--(tools|disallowedTools) ' "$scripts/../../workflows/ai-review.yml" | sort)"
+for job in compare publish; do
+  check "同じ PR の $job を、1つずつ動かす" 1 "$(grep -cF "group: domain-model-check-$job-\${{ needs.select.outputs.pr }}" "$workflow")"
+done
 check "Claude のやり取りを、ログにも成果物にも残さない" 0 "$(grep -cE 'show_full_output|display_report|upload-artifact|execution_file' "$workflow")"
 
 if [ "$failures" -gt 0 ]; then echo "$failures 件が期待と違います"; exit 1; fi

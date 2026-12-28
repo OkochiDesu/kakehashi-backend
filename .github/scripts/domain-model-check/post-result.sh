@@ -36,7 +36,11 @@ fi
 
 run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 if [ -z "${RESULT:-}" ]; then
-  if [ "${BOARD:-}" = success ]; then why="AI が比べる処理に失敗しました。"; else why="Miro のボードを取得できませんでした。トークンの期限と、ボードの URL を確かめてください（[手順](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/notes/miro.md)）。"; fi
+  case "${BOARD:-}" in
+    success) why="AI が比べる処理に失敗しました。" ;;
+    failure) why="Miro のボードを取得できませんでした。トークンが有効かと、ボードの URL を確かめてください（[手順](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/notes/miro.md)）。" ;;
+    *) why="比べる準備の途中で失敗しました。実行ログで原因を確かめて、もう一度動かしてください。" ;;
+  esac
   text="## ドメインモデルと Miro の確認: 未確認
 
 ${why}ずれがないという意味ではありません。

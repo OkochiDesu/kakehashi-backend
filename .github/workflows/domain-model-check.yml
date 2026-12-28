@@ -26,7 +26,7 @@
 #   - 知らせるだけで、マージは止めない。AI レビューの指摘にすると自動修正がモデルを直してしまうので、別のコメントに書く
 #   - 起動できる人は、リポジトリの持ち主と kakehashi-ai[bot] だけ。持ち主の Claude の利用枠を使うため
 #   - main からしか使えない Environment「event-storming」に、CLAUDE_CODE_OAUTH_TOKEN、MIRO_ACCESS_TOKEN、MIRO_BOARD_URL を登録する（手順は docs/notes/miro.md）
-#   - ボードの内容は、成果物にもログにも残さない。誰でも見られるため
+#   - ボード全体は、成果物にもログにも残さない。誰でも見られるため。ずれのある付箋の文章だけは、PR のコメントと実行ログに出る
 
 name: PR - Domain model check
 run-name: PR - Domain model check（${{ github.event.workflow_run.head_branch || format('#{0}', inputs.pr_number) }}）
@@ -91,6 +91,11 @@ jobs:
     needs: select
     if: needs.select.outputs.go == 'true'
     environment: event-storming
+    # 上の concurrency は、自動の実行（ブランチの名前）と手動の実行（PR の番号）で別の列になるので、同じ PR でも同時に動く。
+    # 重なると、先に Miro を読んだ古い結果が後から書かれるので、PR ごとに1つずつ動かす
+    concurrency:
+      group: domain-model-check-compare-${{ needs.select.outputs.pr }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -197,6 +202,10 @@ jobs:
     needs: [select, compare]
     # compare が失敗しても「未確認」と書く。新しい push で止められたときは、新しい方が書く
     if: ${{ !cancelled() && needs.select.outputs.go == 'true' }}
+    # コメントが2つできないように、PR ごとに1つずつ動かす（理由は compare と同じ）
+    concurrency:
+      group: domain-model-check-publish-${{ needs.select.outputs.pr }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
