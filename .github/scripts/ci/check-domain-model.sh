@@ -16,7 +16,8 @@
 # 使い方: bash .github/scripts/ci/check-domain-model.sh（調べたいリポジトリの中で実行する）
 #
 # 前提
-#   - 調べるのは、Git で管理しているファイルだけ。内容が正しいかは調べない
+#   - push する前に手元で気づけるように、まだ git add していないファイルも調べる。.gitignore で除いたファイルは調べない
+#   - 内容が正しいかは調べない
 #   - 必ず書く見出しは、docs/rules/domain-model.md の表と、.claude/skills/domain-modeling/templates/ と合わせる
 set -euo pipefail
 
@@ -28,6 +29,8 @@ report() { # report <ファイル> <内容>
 }
 
 while IFS= read -r -d '' file; do
+  # 消して、まだ git add していないファイルも一覧に出る
+  [ -e "$file" ] || continue
   name=${file#docs/domain/}
   if grep -qiE 'miro\.com/(app|welcomeonboard)' "$file"; then
     report "$file" "Miro のボードの URL を消してください。push した後なら、ボードの共有の設定も確かめてください"
@@ -51,7 +54,7 @@ while IFS= read -r -d '' file; do
   for heading in "${headings[@]}"; do
     grep -qxF "## $heading" <<< "$written" || report "$file" "見出し「## $heading」がありません"
   done
-done < <(git ls-files -z -- docs/domain/)
+done < <(git ls-files -z --cached --others --exclude-standard -- docs/domain/)
 
 if [ "$failures" -gt 0 ]; then
   echo "${failures}件の問題があります"

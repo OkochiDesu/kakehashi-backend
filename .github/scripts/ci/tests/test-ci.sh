@@ -34,7 +34,7 @@ setup() {
   echo '# a' > docs/rules/a.md
 }
 expect() { # expect <期待する終了コード> <説明> [出るべき文]
-  git add -A
+  [ -n "${NO_ADD:-}" ] || git add -A
   bash "$script" > "$work/out" 2>&1
   local status=$?
   if [ "$status" = "$1" ] && grep -qF -- "${3:-}" "$work/out"; then
@@ -72,6 +72,9 @@ model() {
 board="https://miro"".com/app/board/abc=/"
 setup; expect 0 "図がまだなくても通す"
 model; expect 0 "ひな形のとおりに書いた図は通す"
+model; sed -i 's/^## 操作$/## ほか/' docs/domain/use-cases/account.md; NO_ADD=1 expect 1 "git add していない図も調べる" "見出し「## 操作」がありません"
+model; echo "$board" >> docs/domain/glossary.md; NO_ADD=1 expect 1 "git add していないファイルの、ボードの URL も見つける" "docs/domain/glossary.md: Miro のボードの URL を消してください"
+model; git add -A; rm docs/domain/use-cases/account.md; NO_ADD=1 expect 0 "消しただけの図は、問題として数えない"
 model; echo '# a' > docs/domain/account.md; expect 1 "フォルダの外に置いた図を見つける" "docs/domain/account.md: 置き場所か名前が違います"
 model; cp docs/domain/use-cases/account.md docs/domain/use-cases/アカウント.md; expect 1 "日本語のファイル名を見つける" "置き場所か名前が違います"
 model; echo a > docs/domain/use-cases/account.png; expect 1 "画像を見つける" "account.png: 置き場所か名前が違います"

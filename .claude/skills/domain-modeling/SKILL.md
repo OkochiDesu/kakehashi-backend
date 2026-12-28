@@ -100,7 +100,9 @@ bash .github/scripts/event-storming/fetch-board.sh '<ボードの URL>'
 3. 確かめた内容を `docs/domain/` に書く。【推測】は残さず、決まっていない所は「質問」に移す
 
 - 「3. 確かめる」で見つけたボードの直す所は、図には書かず、人間に伝えます。
-- 書いた後に `bash .github/scripts/ci/check-domain-model.sh` を実行し、置き場所と形を確かめます。
+- 書いたら、`docs/domain/README.md` の「図の一覧」に、図と用語集をリンクで載せます。その後、次の順に確かめます。
+  1. `bash .github/scripts/ci/check-domain-model.sh`（置き場所、形、ボードの URL）
+  2. `git add docs/domain` の後に `bash .github/scripts/ci/check-docs.sh`（目次への載せ忘れ。`git add` していないファイルは調べない）
 - 図にあってボードにない内容は、Miro に足すよう人間に頼みます。付箋の種類と色、文章、置く場所の案を付けます。Miro は AI からは変えられません。具体例と属性は、足さなくて構いません。
 - 足さないと人間が決めたものは、「ボードとの違い（意図したもの）」に理由と一緒に書きます。PR で動く[確認](../../../.github/docs/domain-model-check.md)が、ずれとして知らせなくなります。
 - コードは、頼まれるまで書きません。最初から完成させず、1つの業務で4種類の図ができたら、実装して確かめることを勧めます。

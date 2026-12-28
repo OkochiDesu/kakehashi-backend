@@ -1,6 +1,6 @@
 # ドメインモデルの書き方
 
-`docs/domain/` の図と用語集を書くときのルールです。「CI」の印が付いたものは、[check-domain-model.sh](../../.github/scripts/ci/check-domain-model.sh) が調べます。
+`docs/domain/` の図と用語集を書くときのルールです。「CI」の印が付いたものは、[check-domain-model.sh](../../.github/scripts/ci/check-domain-model.sh) が調べます。「CI（目次）」の印は、[check-docs.sh](../../.github/scripts/ci/check-docs.sh) が調べます。
 
 ## 決め方
 
@@ -21,7 +21,7 @@
 - 上の場所のほかには、ファイルを置きません（CI）。名前には、英語の小文字、数字、`-` だけを使います（CI）。
 - 1つのファイルには、「アカウント」「経歴」のような業務のまとまりを1つだけ書きます。
 - 同じ業務の図は、どのフォルダでも同じファイル名にします（例: `use-cases/account.md` と `domain-models/account.md`）。
-- 図を足したら、[docs/domain/README.md](../domain/README.md) の「図の一覧」に載せます（CI）。
+- 図か用語集を足したら、[docs/domain/README.md](../domain/README.md) の「図の一覧」に、リンクで載せます（CI（目次））。
 
 ## 書き方
 
