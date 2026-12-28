@@ -78,6 +78,30 @@ Claude の PR は bot が作るので、この例外を使わず、承認して�
 
 分けるのは、Claude を動かすジョブから App の秘密鍵を使えないようにし、書き込むジョブにも自分の App の鍵だけを渡すためです。リポジトリ全体のシークレットには登録しません。どのブランチのワークフローからも読めてしまうためです。
 
+### Claude のトークンを作り直す
+
+`CLAUDE_CODE_OAUTH_TOKEN` は、Claude を動かすジョブが認証のエラーで失敗したときと、トークンが漏れたときに作り直します。`ai-implement` と `event-storming` に別々に登録しているので、両方に登録し直します。
+
+1. 自分の端末で `claude setup-token` を実行し、表示されたトークンをコピーする。
+2. 次のコマンドを1行ずつ実行し、値を聞かれたら、トークンを貼って Enter を押す。トークンはコマンドに書かない。
+
+   ```bash
+   gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OkochiDesu/kakehashi-backend --env ai-implement
+   gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OkochiDesu/kakehashi-backend --env event-storming
+   ```
+
+3. `ai-implement` を確かめる。Actions の「PR - AI review」の「Run workflow」に、開いている `main` 向けの PR の番号を入力し、`review` ジョブが成功することを見る。
+4. `event-storming` を確かめる。`docs/domain/` のモデルを変える PR が開いていれば、「PR - Domain model check」を同じように動かし、`compare` ジョブと、その中の「Claude がモデルと Miro を比べる」のステップが成功することを見る。
+
+登録し直すときと確かめるときは、次の点に注意します。
+
+- `event-storming` に登録し直さないと、`domain-model-check.yml` だけが古いトークンのまま失敗します。
+- `compare` ジョブが飛ばされたときは、全体が成功と表示されても、確かめたことになりません。モデルを変えていない PR などで飛ばされます（条件は [select-pr.sh](../../.github/scripts/domain-model-check/select-pr.sh)）。
+- Miro のボードを取得できないと、Claude のステップだけが飛ばされ、`compare` ジョブは成功します。このときも、トークンを確かめたことになりません。
+- [設定用のスクリプト](new-repository.md#3-スクリプトで設定を作る)（`setup-repository.sh`）が調べるのは、シークレットの名前があることだけです。「ある」と表示されても、トークンが使えるかは分かりません。
+- トークンの有効期間は1年です（[Claude Code の公式の文書](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token)）。
+- 登録し直しただけで古いトークンが無効になるかは、未確認です。
+
 ### やり取りの文章を開く鍵
 
 Claude とのやり取りの文章は、公開される成果物を通るので、暗号化して渡します。閉めるための証明書は誰に見られてもよく、開ける鍵は `langfuse` だけに置きます。
