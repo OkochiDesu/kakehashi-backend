@@ -15,7 +15,8 @@
 #     4. シェルスクリプトの書き方を調べる … shellcheck
 #     5. スクリプトの試験を行う           … scripts/ の各フォルダと .claude/hooks/ の tests/test-*.sh
 #     6. 文書のリンク切れと、目次への載せ忘れを調べる … scripts/ci/check-docs.sh
-#     7. 開発ツールを入れ、アプリのビルドとテストを行う … actions/setup-toolchain/action.yml
+#     7. ドメインモデルの置き場所と形を調べる … scripts/ci/check-domain-model.sh
+#     8. 開発ツールを入れ、アプリのビルドとテストを行う … actions/setup-toolchain/action.yml
 #
 # 前提
 #   - ジョブの名前「check」は、main の保護で成功を必須にしている。変えると、どの PR もマージできなくなる
@@ -88,6 +89,11 @@ jobs:
       - name: 文書のリンク切れと、目次への載せ忘れを調べる
         if: ${{ !cancelled() }}
         run: bash .github/scripts/ci/check-docs.sh
+
+      # 図の内容は人間が決めるので、失敗しても AI には直させない（ai-fix の fixable_steps に入れない）
+      - name: ドメインモデルの置き場所と形を調べる
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/ci/check-domain-model.sh
 
       - name: 開発ツールを入れる
         id: toolchain

@@ -116,6 +116,7 @@ git grep -nE 'OkochiDesu|okochidesu|kakehashi|Iv23li' -- ':!docs/adr' ':!.github
 
 - `mise run build`
 - `bash .github/scripts/ci/check-docs.sh`
+- `bash .github/scripts/ci/check-domain-model.sh`
 - `.github/scripts/*/tests/` の試験
 - actionlint（ワークフローの書き方の検査）: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:<版>`
 

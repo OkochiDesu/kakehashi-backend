@@ -98,7 +98,7 @@ if (cd "$root" && bash "$scripts/build-map.sh" "$real" > "$work/out" 2>&1); then
   # 地図に載らないファイルに気づけるようにする。失敗したら、collect.jq の「ファイルから作る点」に足すか、載せない理由を確かめて下の一覧に足す
   # 載せないもの: 試験（部品の説明に出る）、フォルダの目次、ADR（部品の説明に出る）、ドメインモデルの図（1つの部品にまとめる）、この地図、精度テストの問題、スキルの付属の文書、道具が作るファイル
   # アプリのコード（src/）も除く。SQL や補助のファイルを足すだけの PR が、.github/ の変更なしでは通らなくなるため
-  skip='/tests/|README\.md$|^docs/(adr|domain|map)/|/cases/|^\.claude/skills/[^/]+/(template\.md|LICENSE|references/)|^\.git(attributes|ignore)$|devcontainer-lock\.json$|^gradle|^src/'
+  skip='/tests/|README\.md$|^docs/(adr|domain|map)/|/cases/|^\.claude/skills/[^/]+/(template\.md|LICENSE|references/|templates/)|^\.git(attributes|ignore)$|devcontainer-lock\.json$|^gradle|^src/'
   check "Git に登録したファイルは、載せないと決めたもの以外、すべて地図に出る" "" \
     "$(comm -23 <(cd "$root" && git ls-files | grep -vE "$skip" | LC_ALL=C sort) <(map "$real" '.nodes[].path // empty' | LC_ALL=C sort) | paste -sd,)"
   # src/ の下は除く。毎日の改善は、docs/map/extra.json を変えずにテストを足すため

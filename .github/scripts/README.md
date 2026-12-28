@@ -129,7 +129,8 @@ Claude が書いたものを調べ、使用量を記録します。Claude を動
 | ファイル | 内容 |
 | --- | --- |
 | [check-docs.sh](ci/check-docs.sh) | 文書のリンク切れと、`docs/` と `.github/docs/` の目次への載せ忘れを調べる |
-| [test-ci.sh](ci/tests/test-ci.sh) | 上のスクリプトを試す |
+| [check-domain-model.sh](ci/check-domain-model.sh) | `docs/domain/` の図が、決めた場所に、決めた形で書かれているか調べる |
+| [test-ci.sh](ci/tests/test-ci.sh) | 上の2つを試す |
 
 ## human-tasks/
 
@@ -265,4 +266,5 @@ for test in .github/scripts/*/tests/test-*.sh .claude/hooks/tests/test-*.sh; do
   bash "$test" || echo "失敗: $test"
 done
 bash .github/scripts/ci/check-docs.sh
+bash .github/scripts/ci/check-domain-model.sh
 ```
