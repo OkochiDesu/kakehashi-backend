@@ -9,7 +9,7 @@
 | [github-app.md](github-app.md) | Claude 用の GitHub App の仕組みと作り方 | GitHub App の設定や権限を変えるとき、Claude の投稿者の名前や鍵で困ったとき |
 | [repository-access.md](repository-access.md) | Issue と PR を作れる人を制限する設定の場所 | Issue や PR を作れる人を変えるとき、知らない人が作れてしまうと分かったとき |
 | [security-settings.md](security-settings.md) | 脆弱性の検査と通知（Dependabot、CodeQL、非公開の報告）の設定と、無効にした機能 | セキュリティの設定を変える・点検するとき、Security タブの警告の出どころを知りたいとき |
-| [github-actions.md](github-actions.md) | ワークフローと Action の仕組み、Action の指定の仕方、トークンの守り方 | ワークフローを書く・変えるとき、Action を追加・更新するとき |
+| [github-actions.md](github-actions.md) | ワークフローと Action の仕組み、Action の指定の仕方、トークンの守り方、Claude のトークンの作り直し方 | ワークフローを書く・変えるとき、Action を追加・更新するとき、Claude のトークンが使えなくなったときか漏れたとき |
 | [kotlin-quality-checks.md](kotlin-quality-checks.md) | ktlint と Kover の手元での実行、違反の直し方、カバレッジのレポートの場所。ArchUnit の構造の規則の一覧、違反の直し方、規則の足し方 | Kotlin のコードを書く・直すとき、`./gradlew build` が ktlint か `ArchitectureTests` で失敗したとき、構造の規則を足すとき |
 | [postgresql-testcontainers.md](postgresql-testcontainers.md) | PostgreSQL を使うテストの動かし方と、Docker が動いていないときのエラーと対処 | DB を使うテストを書く・動かすとき、テストが Docker のエラーで失敗したとき |
 | [miro.md](miro.md) | Miro のボードを読むトークンの作り方、手元と GitHub の置き場所、やめ方 | イベントストーミングのボードを読む設定をするとき、ボードを取得できないとき |
