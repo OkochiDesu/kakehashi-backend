@@ -1,6 +1,6 @@
 # .github/scripts/
 
-ワークフローが呼び出すシェルスクリプト（`setup-repository/` だけは、人間が手元で実行します）。ワークフローには順番、権限、シークレットを書き、処理の中身はここに書きます。
+ワークフローが呼び出すシェルスクリプト（`setup-repository/` と `event-storming/` は、手元で実行します）。ワークフローには順番、権限、シークレットを書き、処理の中身はここに書きます。
 
 ## 名前の付け方
 
@@ -71,6 +71,15 @@
 | --- | --- | --- |
 | [scan-conflicts.sh](pr-conflict-scan/scan-conflicts.sh) | `scan` | 競合している PR を探し、AI に解消させる PR を選ぶ。解消させない PR にはラベルを付けて知らせる |
 | [test-pr-conflict-scan.sh](pr-conflict-scan/tests/test-pr-conflict-scan.sh) | なし（CI と手元で実行する） | 上の1つと、`ai-resolve-conflict.yml` との食い違いを試す |
+
+## event-storming/
+
+Miro のイベントストーミングを、AI が読めるファイルにします。[domain-modeling スキル](../../.claude/skills/domain-modeling/SKILL.md)が使います。ワークフローからは、まだ使っていません。
+
+| ファイル | 呼び出すところ | 内容 |
+| --- | --- | --- |
+| [fetch-board.sh](event-storming/fetch-board.sh) | `domain-modeling` スキル | ボードの付箋、図形、線を取得し、`.ai/event-storming/board.md` に表で書く |
+| [test-event-storming.sh](event-storming/tests/test-event-storming.sh) | なし（CI と手元で実行する） | 上の1つを試す |
 
 ## claude-concurrency/
 
