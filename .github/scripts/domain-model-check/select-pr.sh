@@ -12,7 +12,7 @@
 #     2. 次のどれかに当てはまれば、比べない
 #          - PR が閉じている、main 向けではない、fork から作られた
 #          - CI の後に新しい push があった（新しい方の CI が終わったときに比べる）、下書きである。手動の実行では確かめない
-#          - docs/domain/ のファイルを変えていない（置き場所の説明の README.md と、ボードにない具体例の object-examples.md は数えない）
+#          - docs/domain/ のファイルを変えていない（置き場所の説明の README.md と、ボードにない具体例の object-examples/ は数えない）
 #   結果: ステップの出力に go（true か false）、pr（番号）、sha（比べる版）を書く。変えたファイルを読み取れなければ終了コード 1
 #
 # 使い方: bash .github/scripts/domain-model-check/select-pr.sh
@@ -47,7 +47,7 @@ fi
 
 # 名前を変えて docs/domain/ の外に出したときも、モデルの変更として扱う
 changed=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" \
-  | jq -s '[add[] | .filename, (.previous_filename // empty) | select(startswith("docs/domain/") and (IN("docs/domain/README.md", "docs/domain/object-examples.md") | not))] | length')
+  | jq -s '[add[] | .filename, (.previous_filename // empty) | select(startswith("docs/domain/") and (test("^docs/domain/(README\\.md$|object-examples/)") | not))] | length')
 [ "$changed" -gt 0 ] || skip "docs/domain/ に、Miro と比べる変更がありません"
 
 {

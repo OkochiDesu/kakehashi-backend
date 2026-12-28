@@ -1,12 +1,12 @@
-# infra-0035: ドメインモデルは sudo モデリングの4つの図で表し、Miro ではなく docs/domain/ に Markdown で書く
+# infra-0035: ドメインモデルは sudo モデリングの4種類の図で表し、Miro ではなく docs/domain/ に Markdown で書く
 
 - 状態: 承認
 - 日付: 2026-12-28
 
 ## 決めたこと
 
-- イベントストーミングの後、実装の前に、[sudo モデリング](https://little-hands.hatenablog.com/entry/2022/06/01/ddd-modeling)の4つの図（システム関連図、ユースケース図、オブジェクト図、ドメインモデル図）を作ります。
-- 図は、`docs/domain/` に1つずつ別のファイルで、Mermaid を使って書きます。
+- イベントストーミングの後、実装の前に、[sudo モデリング](https://little-hands.hatenablog.com/entry/2022/06/01/ddd-modeling)の4種類の図（システム関連図、ユースケース図、オブジェクト図、ドメインモデル図）を作ります。
+- 図は、`docs/domain/` の種類ごとのフォルダに、業務のまとまりごとのファイルで置き、Mermaid で書きます。用語集だけは、全体で1つにします。
 - Miro に置くのは、イベントストーミングだけです。
 
 ## 背景
