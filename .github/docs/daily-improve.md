@@ -25,6 +25,27 @@ flowchart TD
 
 **PR だけを閉じて Issue を残すと、次の日からの改善が止まります。**
 
+### 改善が来なくなったとき
+
+最初に、[ラベル「Issue_毎日の改善」の付いた開いている Issue](https://github.com/OkochiDesu/kakehashi-backend/issues?q=is%3Aissue+is%3Aopen+label%3AIssue_%E6%AF%8E%E6%97%A5%E3%81%AE%E6%94%B9%E5%96%84)があるかを見ます。
+
+**開いている Issue があるとき**は、その Issue が閉じるまで次の改善は始まりません。始めなかった日も `daily-improve.yml` の実行は成功と表示され、実行の画面に「前の改善（#番号）が終わっていないので、今日は始めません」と出ます。
+
+Issue から作った PR が開いていれば、上の表のとおりに確認します。Issue のラベルが「Issue_Workflows実行中」なら、終わるまで待ちます。どちらでもなければ（自動実装の失敗など）、Issue のコメントと実行ログで理由を確かめ、次のどちらかを選びます。
+
+- やり直す: リポジトリの持ち主が、Issue に「Issue_Workflows実行依頼」ラベルを付ける
+- 見送る: Issue を「Close as not planned」で閉じる
+
+**開いている Issue がないとき**は、[Actions の「Daily - Improve」](https://github.com/OkochiDesu/kakehashi-backend/actions/workflows/daily-improve.yml)と、その中の最後の実行を開き、次の表で見分けます。
+
+| 画面の表示 | 理由 | すること |
+| --- | --- | --- |
+| ワークフローが無効になっている | 人間が止めた。または、公開のリポジトリで60日間 push がなく、GitHub が止めた | 「Enable workflow」を押す |
+| 実行が成功し、「今日は直すところがありませんでした」と出ている | 直すところがなかった。詳しい理由は、同じ行に続けて出る | 何もしなくてよい |
+| 実行が失敗している | 実行ログで確かめる | 原因を直す |
+
+次の日を待たずに始めたいときは、開いている Issue がなく、ワークフローが有効なことを確かめてから、リポジトリの持ち主が同じ画面の「Run workflow」で実行します。
+
 ## 頼んでよい範囲
 
 [影響レベル](pr-impact.md#影響レベル)が小のファイルのうち、文書とテストだけです。同じ条件のファイル（`files-to-review.jq`）を使うので、レベルの分け方を変えるとここも変わります。
