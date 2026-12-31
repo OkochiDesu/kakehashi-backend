@@ -44,6 +44,7 @@ stateDiagram-v2
 - その Issue から作った PR が開いている間は、ラベルを付けても始まりません。作り直すときは、先に PR を閉じます。
 - 登録するときに「Issue_Workflows実行依頼」を選ぶと、「Issue_作成中」を経ずに始まります。
 - [確認待ちの一覧](../../../issues?q=is%3Aissue+is%3Aopen+label%3AIssue_%E7%A2%BA%E8%AA%8D%E5%BE%85%E3%81%A1)に、人間の判断を待っている Issue が出ます。
+- `main` で失敗したワークフローを知らせる「Actions の失敗: …」の Issue（[仕組み](docs/report-failures.md)）には、状態のラベルが付かず、確認待ちの一覧には出ません。[「Actions の失敗」の一覧](../../../issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22Actions+%E3%81%AE%E5%A4%B1%E6%95%97%22)で確かめます。
 
 ## PR の状態
 
