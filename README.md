@@ -74,6 +74,8 @@ flowchart TD
 | PR に「PR_競合あり」ラベルが付いた | PR のコメントで理由を確かめ、手元で `main` を取り込んで解消するか、手元の Claude Code に頼む |
 | 自分の指摘が直った | 確かめて「Resolve conversation」を押す |
 | 確認用の Issue（「要確認:」）ができた | 対応するなら、回答欄にチェックを付けて「Issue_Workflows実行依頼」ラベルを付ける（「進め方」に手元の Claude Code に頼むよう書かれていれば、ラベルを付けずに頼む）。対応しないなら閉じる |
+| 「Actions の失敗」の Issue ができた | 実行ログで原因を確かめて直し、Issue を閉じる。「Issue_Workflows実行依頼」ラベルは付けない |
+| 「CodeQL のアラート」の Issue ができた | 中身を確かめて「Issue_Workflows実行依頼」ラベルを付ける（本文に手元の Claude Code で直すよう書かれていれば、ラベルを付けずに頼む）。直さないなら、Security タブでアラートを閉じる（Issue は、次の毎日の実行で自動で閉じる） |
 
 ラベルが付く場面と、付かないときにすることは [Issue と PR の状態](.github/status.md) にあります。
 
@@ -123,6 +125,8 @@ flowchart TD
 | 作業の依頼 | 手元の Claude Code。チャットで相談した内容を Issue にする | Issue_確認待ち |
 | 確認用（「要確認:」） | スクリプト。Claude が判断できなかったこと、今回は対応しなかったこと、見つけたバグを、1件ずつ Issue にする | Issue_確認待ち |
 | 毎日の改善（ラベル「Issue_毎日の改善」） | スクリプト。Claude が毎日1つ選んだ、文書か足りないテストの改善（[仕組み](.github/docs/daily-improve.md)） | Issue_確認待ち。すぐに実装が始まる |
+| Actions の失敗（「Actions の失敗: …」） | スクリプト。`main` で失敗したワークフローを毎日調べて、Issue にする（[仕組み](.github/docs/report-failures.md)） | ラベルなし |
+| CodeQL のアラート（「CodeQL のアラート #番号 を直す: …」） | スクリプト。CodeQL のアラートを毎日調べて、Issue にする（[仕組み](.github/docs/codeql-issues.md)） | Issue_確認待ち |
 
 ### Issue と PR の状態
 
